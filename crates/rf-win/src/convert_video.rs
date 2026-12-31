@@ -1135,6 +1135,7 @@ pub fn encoders_cached() -> rf_convert::Encoders {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rf_convert::VideoOptions;
 
     #[test]
     fn a_wav_header_counts_its_bytes() {

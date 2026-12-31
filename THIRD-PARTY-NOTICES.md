@@ -1,6 +1,9 @@
 # Third-party notices
 
-## Inal Sans (embedded in `rustyfiles.exe`)
+WRFE (Windows Rusty File Explorer) is a modified version of the file explorer in rustyfiles by Özer Güzel (gelenmedya),
+https://github.com/gelenmedya/rustyfiles, used under the MIT License (see LICENSE).
+
+## Inal Sans (embedded in `WRFE.exe`)
 
 The interface font is Cal Sans UI 1.500 by Mark Davis (https://github.com/calcom/sans-ui), renamed to Inal Sans,
 converted to TrueType outlines and hinted with ttfautohint. As a Modified Version it stays under the SIL Open Font

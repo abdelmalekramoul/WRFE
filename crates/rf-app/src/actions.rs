@@ -1,7 +1,7 @@
 use gpui::*;
 
 gpui::actions!(
-    WRFE,
+    wrfe,
     [
         GoBack,
         BackspaceBack,
