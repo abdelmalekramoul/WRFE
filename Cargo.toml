@@ -20,7 +20,6 @@ rf-win = { path = "crates/rf-win" }
 wrfe-reg = { path = "crates/wrfe-reg" }
 rf-startup = { path = "crates/rf-startup" }
 rf-glass = { path = "crates/rf-glass" }
-libc = "0.2"
 rf-player = { path = "crates/rf-player" }
 rustdecoder = { path = "crates/rustdecoder" }
 # FilmCraft (MIT OR Apache-2.0): saf Rust kapsayıcı ve kodek çözücüleri, sabit commit.
@@ -220,10 +219,16 @@ panic = "abort"
 strip = true
 debug = false
 
-# Iterating on optimized builds: release without LTO, incremental. A one-line change in rf-app
-# took 144 s with --release (thin LTO links the two exes) against ~10 s in dev (measured by the
-# rustbuilder session). Speed numbers and published builds still come from --release.
-#   cargo build --profile fast -p rf-app   →   target/fast/WRFE.exe
+# Release without LTO, incremental: cargo build --profile fast -p rf-app   →   target/fast/WRFE.exe
+[profile.dll]
+# The DLL other programs load: small, and a fault in it unwinds to `Show`, which hands over to Windows' own window (an abort would end
+# the program that asked).
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+
 [profile.fast]
 inherits = "release"
 lto = false

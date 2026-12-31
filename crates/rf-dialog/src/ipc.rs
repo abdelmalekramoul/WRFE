@@ -1,24 +1,34 @@
-//! Inside the calling app: hand the request to WRFE and wait for the answer without
-//! freezing the app (its messages keep being pumped while the user picks).
+//! Inside the calling app: start WRFE's window and talk with it, without freezing the app (its messages keep being pumped while the
+//! user picks).
 
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{CloseHandle, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, HANDLE, HMODULE, HWND, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, HANDLE, HMODULE, HWND, WAIT_OBJECT_0, WAIT_TIMEOUT,
+};
 use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, PIPE_ACCESS_DUPLEX, ReadFile, WriteFile};
 use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
-use windows::Win32::System::LibraryLoader::{GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetModuleFileNameW, GetModuleHandleExW};
-use windows::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT};
-use windows::Win32::System::Threading::{CreateEventW, GetCurrentProcessId, WaitForSingleObject};
-use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, ASFW_ANY, DispatchMessageW, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, PostQuitMessage, QS_ALLINPUT,
-    TranslateMessage, WM_PAINT, WM_QUIT,
+use windows::Win32::System::LibraryLoader::{
+    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetModuleFileNameW, GetModuleHandleExW,
 };
-use windows::core::{HSTRING, PCWSTR};
+use windows::Win32::System::Pipes::{
+    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS,
+    PIPE_TYPE_BYTE, PIPE_WAIT,
+};
+use windows::Win32::System::Threading::{
+    CREATE_BREAKAWAY_FROM_JOB, CreateEventW, CreateProcessW, GetCurrentProcessId, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, STARTUPINFOW,
+    WaitForSingleObject,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    ASFW_ANY, AllowSetForegroundWindow, DispatchMessageW, IsHungAppWindow, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
+    PeekMessageW, PostQuitMessage, QS_ALLINPUT, TranslateMessage, WM_PAINT, WM_QUIT,
+};
+use windows::core::{HSTRING, PCWSTR, PWSTR};
 
-use crate::proto::{Request, Response};
+use crate::proto::{Event, Msg, Reply, Request};
 
 /// How long WRFE may take to pick up the request (a cold start is well under a second).
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -29,6 +39,16 @@ const LEFT_AT_ONCE: Duration = Duration::from_secs(1);
 /// How long the picker may still take after such a client: Windows' own dialog must not be held back for the whole [`CONNECT_TIMEOUT`]
 /// when it was WRFE after all, and broke off.
 const AFTER_ONE_LEFT: Duration = Duration::from_secs(5);
+
+/// How long WRFE may take from the request to its window (or to the answer of a check without a window).
+const WINDOW_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// The window says something several times a second. Silent for this long, and not answering Windows either, it is taken for hung: the
+/// app gets Windows' own window then. (Silent alone is no sign: a menu of Windows' own holds it, or the PC slept.)
+const HUNG_AFTER: Duration = Duration::from_secs(25);
+
+/// How long the call waits for WRFE's window to go away once all is said, so that the app's own window is not behind it for a moment.
+const GOING: Duration = Duration::from_millis(600);
 
 /// The folder this DLL was loaded from (WRFE.exe sits next to it).
 fn own_dir() -> Option<PathBuf> {
@@ -58,48 +78,58 @@ impl Drop for Handle {
     }
 }
 
-/// Waits for `event` while dispatching the thread's messages. `false` on timeout or WM_QUIT.
-fn pump_until(event: HANDLE, timeout: Option<Duration>) -> bool {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Wait {
+    Done,
+    TimedOut,
+    /// The app is quitting (WM_QUIT, given back to its queue), or the wait failed.
+    Quit,
+}
+
+/// Waits for `event` while dispatching the thread's messages.
+fn pump_until(event: HANDLE, timeout: Option<Duration>) -> Wait {
     let start = Instant::now();
     loop {
         let left = timeout.map(|t| t.saturating_sub(start.elapsed()));
         if left == Some(Duration::ZERO) {
-            return false;
+            return Wait::TimedOut;
         }
-        let ms = left.map_or(u32::MAX, |l| l.as_millis().min(u32::MAX as u128 - 1) as u32);
+        let ms = left.map_or(u32::MAX, |l| l.as_millis().clamp(1, u32::MAX as u128 - 1) as u32);
         let r = unsafe { MsgWaitForMultipleObjectsEx(Some(&[event]), ms, QS_ALLINPUT, MWMO_INPUTAVAILABLE) };
         if r == WAIT_OBJECT_0 {
-            return true;
+            return Wait::Done;
         }
-        if r.0 == WAIT_OBJECT_0.0 + 1 {
-            let mut msg = MSG::default();
-            let mut last_paint = None;
-            unsafe {
-                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
-                    if msg.message == WM_QUIT {
-                        // the app is quitting: give the message back and stop waiting
-                        PostQuitMessage(msg.wParam.0 as i32);
-                        return false;
-                    }
-                    let _ = TranslateMessage(&msg);
-                    DispatchMessageW(&msg);
-                    // In Concat, winit asks for another paint until Show returns. The queue
-                    // may never empty, so check the pipe and the deadline here. Give the
-                    // same window a short break between paints to avoid spinning a CPU core.
-                    let paint = (msg.message == WM_PAINT).then_some(msg.hwnd);
-                    let repeated = paint.is_some() && paint == last_paint;
-                    last_paint = paint;
-                    if WaitForSingleObject(event, u32::from(repeated)) == WAIT_OBJECT_0 {
-                        return true;
-                    }
-                    if timeout.is_some_and(|limit| start.elapsed() >= limit) {
-                        return false;
-                    }
+        if r == WAIT_TIMEOUT {
+            return Wait::TimedOut;
+        }
+        if r.0 != WAIT_OBJECT_0.0 + 1 {
+            return Wait::Quit;
+        }
+        let mut msg = MSG::default();
+        let mut last_paint = None;
+        unsafe {
+            while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                if msg.message == WM_QUIT {
+                    // the app is quitting: give the message back and stop waiting
+                    PostQuitMessage(msg.wParam.0 as i32);
+                    return Wait::Quit;
+                }
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+                // In Concat, winit asks for another paint until Show returns. The queue
+                // may never empty, so check the pipe and the deadline here. Give the
+                // same window a short break between paints to avoid spinning a CPU core.
+                let paint = (msg.message == WM_PAINT).then_some(msg.hwnd);
+                let repeated = paint.is_some() && paint == last_paint;
+                last_paint = paint;
+                if WaitForSingleObject(event, u32::from(repeated)) == WAIT_OBJECT_0 {
+                    return Wait::Done;
+                }
+                if timeout.is_some_and(|limit| start.elapsed() >= limit) {
+                    return Wait::TimedOut;
                 }
             }
-            continue;
         }
-        return false; // timeout or failure
     }
 }
 
@@ -120,9 +150,22 @@ fn abandon(pipe: HANDLE, ov: &OVERLAPPED) {
     }
 }
 
-/// Overlapped read/write of exactly `buf.len()` bytes, pumping messages meanwhile.
-fn io(pipe: HANDLE, event: HANDLE, buf: &mut [u8], write: bool) -> bool {
+/// How a read or a write ended, when it did not go through.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Broken {
+    /// The other end is gone.
+    Gone,
+    /// It took too long.
+    Late,
+    /// The app is quitting.
+    Quit,
+}
+
+/// Overlapped read or write of exactly `buf.len()` bytes, pumping messages meanwhile. `late` is asked every `slice`, with the time
+/// waited so far, whether to give up.
+fn io(pipe: HANDLE, event: HANDLE, buf: &mut [u8], write: bool, slice: Duration, late: &mut dyn FnMut(Duration) -> bool) -> Result<(), Broken> {
     let mut done = 0usize;
+    let start = Instant::now();
     while done < buf.len() {
         let mut ov = OVERLAPPED { hEvent: event, ..Default::default() };
         let mut n = 0u32;
@@ -136,23 +179,29 @@ fn io(pipe: HANDLE, event: HANDLE, buf: &mut [u8], write: bool) -> bool {
         match r {
             Ok(()) => {}
             Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
-                if !pump_until(event, None) {
-                    // (the app is quitting, or the wait failed: the read or write still holds `ov` and `buf`, see `abandon`)
-                    abandon(pipe, &ov);
-                    return false;
+                loop {
+                    match pump_until(event, Some(slice)) {
+                        Wait::Done => break,
+                        Wait::TimedOut if !late(start.elapsed()) => {}
+                        end => {
+                            // (the read or write still holds `ov` and `buf`, see `abandon`)
+                            abandon(pipe, &ov);
+                            return Err(if end == Wait::Quit { Broken::Quit } else { Broken::Late });
+                        }
+                    }
                 }
                 if unsafe { GetOverlappedResult(pipe, &ov, &mut n, false) }.is_err() {
-                    return false;
+                    return Err(Broken::Gone);
                 }
             }
-            Err(_) => return false,
+            Err(_) => return Err(Broken::Gone),
         }
         if n == 0 {
-            return false;
+            return Err(Broken::Gone);
         }
         done += n as usize;
     }
-    true
+    Ok(())
 }
 
 /// 128 bits no other program can guess, for the pipe's name (a private security report: a name of the app's process id and a counter
@@ -182,22 +231,43 @@ fn client_image(pipe: HANDLE) -> Option<PathBuf> {
 }
 
 /// Whether two paths name one file. Each is resolved first: Windows gives the client's image with every junction resolved, while the
-/// sidecar file keeps the path WRFE was started from, and a Scoop install starts it through `scoop\apps\WRFE\current`, a
+/// DLL may have been loaded through one (Scoop starts programs through `scoop\apps\<name>\current`, a
 /// junction to the version's folder, so the two spellings never matched and every app got Windows' own dialog (issue 2173).
 fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
-    let plain = |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().trim_start_matches(r"\\?\").to_string();
+    let plain =
+        |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().trim_start_matches(r"\\?\").to_string();
     plain(a).eq_ignore_ascii_case(&plain(b))
 }
 
-/// Whether `img` is the Microsoft Store edition's own program: `WRFE.exe` in a package of ours under `Program Files\WindowsApps`,
-/// a folder only Windows' installer writes. The Store edition starts through its launcher outside the package (crates/rf-launcher,
-/// `wrfe-open`), whose path is the one in the sidecar file, while the app that answers runs from the package's folder, which
-/// changes with every Store update (notes/design/2026-12-16-store-uninstall-safety.md).
-fn store_package_exe(img: &std::path::Path) -> bool {
-    let Some(pf) = std::env::var_os("ProgramW6432").or_else(|| std::env::var_os("ProgramFiles")) else { return false };
-    let prefix = format!(r"{}\WindowsApps\GelenMedya.wrfe_", std::path::Path::new(&pf).display()).to_lowercase();
-    let img = img.to_string_lossy().trim_start_matches(r"\\?\").to_lowercase();
-    img.starts_with(&prefix) && img.ends_with(r"\WRFE.exe") && !img.contains(r"\..\")
+/// WRFE's program: beside this DLL (an installed copy), or where the file `wrfe-exe.txt` beside it says (a copy being tried out).
+pub fn program() -> Option<PathBuf> {
+    let dir = own_dir()?;
+    Some(dir.join("WRFE.exe"))
+        .filter(|p| p.exists())
+        .or_else(|| std::fs::read_to_string(dir.join("wrfe-exe.txt")).ok().map(|s| PathBuf::from(s.trim())).filter(|p| p.exists()))
+}
+
+/// Starts `exe --pick <pipe>` as a program of its own, not as a part of the app that asked:
+/// * none of the app's open files and connections go along (a listening port the app closed would stay taken by WRFE),
+/// * in WRFE's own folder (in the app's, that folder or its drive could not be removed while WRFE is ready for the next window),
+/// * outside the app's job, where Windows allows that (a game launcher would think the game still runs, or end WRFE with it).
+fn start(exe: &std::path::Path, pipe: &str) -> windows::core::Result<()> {
+    let line = format!("\"{}\" --pick {pipe}", exe.display());
+    let dir = HSTRING::from(exe.parent().unwrap_or(exe).as_os_str());
+    let program = HSTRING::from(exe.as_os_str());
+    let run = |flags: PROCESS_CREATION_FLAGS| {
+        let mut line: Vec<u16> = line.encode_utf16().chain([0]).collect();
+        let si = STARTUPINFOW { cb: std::mem::size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+        let mut pi = PROCESS_INFORMATION::default();
+        // SAFETY: the texts live until the call returns; the two handles it gives are closed at once
+        unsafe {
+            CreateProcessW(&program, Some(PWSTR(line.as_mut_ptr())), None, None, false, flags, None, &dir, &si, &mut pi)?;
+            let _ = CloseHandle(pi.hThread);
+            let _ = CloseHandle(pi.hProcess);
+        }
+        Ok(())
+    };
+    run(CREATE_BREAKAWAY_FROM_JOB).or_else(|_: windows::core::Error| run(PROCESS_CREATION_FLAGS(0)))
 }
 
 #[cfg(test)]
@@ -209,7 +279,7 @@ mod tests {
     use windows::Win32::System::Pipes::{CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT};
     use windows::Win32::System::Threading::CreateEventW;
 
-    use crate::proto::{Request, Response};
+    use crate::proto::{Event, Msg, Reply, Request};
 
     #[test]
     fn the_picker_can_answer_while_the_app_still_has_messages() {
@@ -231,7 +301,7 @@ mod tests {
         }
 
         assert_ne!(unsafe { SetTimer(None, 0, 10, Some(ready)) }, 0);
-        assert!(DONE.with(|event| super::pump_until(event.0, Some(Duration::from_secs(2)))));
+        assert_eq!(DONE.with(|event| super::pump_until(event.0, Some(Duration::from_secs(2)))), super::Wait::Done);
         let pending = unsafe { PeekMessageW(&mut MSG::default(), None, WM_APP, WM_APP, PM_REMOVE) };
         assert!(pending.as_bool(), "The app should still have its next message");
     }
@@ -245,7 +315,8 @@ mod tests {
         (super::Handle(pipe), super::Handle(unsafe { CreateEventW(None, true, false, None) }.unwrap()))
     }
 
-    /// The picker's end: takes the request and answers with one file. The pipe can be busy for a moment, with the client before it.
+    /// The picker's end: takes the request, says that its window is up, and picks one file. The pipe can be busy for a moment, with
+    /// the client before it.
     fn answer(name: &str) {
         let mut f = (0..200)
             .find_map(|_| {
@@ -253,7 +324,10 @@ mod tests {
             })
             .expect("the pipe takes the picker");
         let _: Request = crate::proto::read_msg(&mut f).unwrap();
-        crate::proto::write_msg(&mut f, &Response { ok: true, paths: vec![r"C:\a.txt".into()], filter_index: 1, windows: false }).unwrap();
+        crate::proto::write_msg(&mut f, &Msg { ev: Event::Ready { hwnd: 7 }, ..Default::default() }).unwrap();
+        let _: Reply = crate::proto::read_msg(&mut f).unwrap();
+        crate::proto::write_msg(&mut f, &Msg { ev: Event::Accept { paths: vec![r"C:\a.txt".into()], drop: None }, ..Default::default() }).unwrap();
+        let _: Reply = crate::proto::read_msg(&mut f).unwrap();
         f.flush().unwrap();
     }
 
@@ -273,9 +347,13 @@ mod tests {
                     answer(&name);
                 }
             });
-            let got = super::converse(pipe.0, event.0, &Request::default(), |_| true).expect("the picker's answer");
-            assert!(got.ok && got.paths.len() == 1, "{visitors} before the picker");
+            let (mut window, first) = super::converse(pipe, event, &Request::default(), |_| true).expect("the picker's answer");
+            assert_eq!(first.ev, Event::Ready { hwnd: 7 }, "{visitors} before the picker");
+            window.reply(&Reply::default()).unwrap();
+            assert!(matches!(window.next().unwrap().ev, Event::Accept { paths, .. } if paths.len() == 1));
+            window.reply(&Reply::default()).unwrap();
             picker.join().unwrap();
+            assert_eq!(window.next(), Err(super::Broken::Gone));
         }
     }
 
@@ -289,23 +367,11 @@ mod tests {
             std::thread::sleep(Duration::from_millis(200));
             drop(f);
         });
-        assert!(super::converse(pipe.0, event.0, &Request::default(), |_| false).is_none());
+        assert!(super::converse(pipe, event, &Request::default(), |_| false).is_none());
         other.join().unwrap();
     }
 
-    /// The same file through a junction (as Scoop's `current` folder is) is the same file; another file is not.
-    /// The Store edition's program answers from its package's folder; a look-alike elsewhere does not.
-    #[test]
-    fn only_wrfe_in_our_package_folder_is_the_store_edition() {
-        let pf = std::path::PathBuf::from(std::env::var_os("ProgramW6432").or_else(|| std::env::var_os("ProgramFiles")).unwrap());
-        let ours = pf.join(r"WindowsApps\GelenMedya.wrfe_1.3.0.0_x64__3p6vatfpyx9c6\WRFE.exe");
-        assert!(super::store_package_exe(&ours));
-        assert!(super::store_package_exe(std::path::Path::new(&format!(r"\\?\{}", ours.display()))));
-        assert!(!super::store_package_exe(&pf.join(r"WindowsApps\Other.app_1.0.0.0_x64__x\WRFE.exe")));
-        assert!(!super::store_package_exe(&pf.join(r"WindowsApps\GelenMedya.wrfe_1.3.0.0_x64__3p6vatfpyx9c6\other.exe")));
-        assert!(!super::store_package_exe(std::path::Path::new(r"C:\Users\x\AppData\Local\WindowsApps\GelenMedya.wrfe_1\WRFE.exe")));
-    }
-
+    /// The same file through a junction is the same file; another file is not.
     #[test]
     fn a_path_through_a_junction_names_the_same_file() {
         let root = std::env::temp_dir().join(format!("rf-dialog-junction-{}", std::process::id()));
@@ -325,18 +391,56 @@ mod tests {
     }
 }
 
-/// Asks WRFE. `None`: it couldn't be reached or broke off (the caller shows Windows'
-/// own dialog instead).
-pub fn pick(req: &Request, owner: HWND) -> Option<Response> {
+/// WRFE's window, up and talking.
+pub struct Window {
+    pipe: Handle,
+    event: Handle,
+    hwnd: isize,
+}
+
+impl Window {
+    /// The next thing that happens in it. The time without a limit: the user takes as long as the user takes.
+    pub fn next(&mut self) -> Result<Msg, Broken> {
+        let hwnd = self.hwnd;
+        self.read(Duration::from_secs(5), &mut |waited| {
+            waited >= HUNG_AFTER && hwnd != 0 && unsafe { IsHungAppWindow(HWND(hwnd as *mut c_void)) }.as_bool()
+        })
+    }
+
+    fn read(&mut self, slice: Duration, late: &mut dyn FnMut(Duration) -> bool) -> Result<Msg, Broken> {
+        let mut len = [0u8; 4];
+        io(self.pipe.0, self.event.0, &mut len, false, slice, late)?;
+        let mut body = vec![0u8; u32::from_le_bytes(len).min(16 << 20) as usize];
+        io(self.pipe.0, self.event.0, &mut body, false, slice, late)?;
+        let msg: Msg = serde_json::from_slice(&body).map_err(|e| {
+            crate::log(&format!("pick: a line this DLL does not understand: {e}"));
+            Broken::Gone
+        })?;
+        if let Event::Ready { hwnd } = msg.ev {
+            self.hwnd = hwnd;
+        }
+        Ok(msg)
+    }
+
+    pub fn reply(&mut self, r: &Reply) -> Result<(), Broken> {
+        let mut message = Vec::new();
+        crate::proto::write_msg(&mut message, r).map_err(|_| Broken::Gone)?;
+        io(self.pipe.0, self.event.0, &mut message, true, Duration::from_secs(5), &mut |waited| waited >= HUNG_AFTER)
+    }
+
+    /// All is said: waits a moment for the window to be gone (WRFE closes its end then).
+    pub fn let_go(mut self) {
+        let _ = self.read(GOING, &mut |_| true);
+    }
+}
+
+/// Starts WRFE and hands it the request: its window and the first thing it says. `None`: it can't be reached, or broke off (the caller
+/// shows Windows' own window instead).
+pub fn open(req: &Request) -> Option<(Window, Msg)> {
     static N: AtomicU32 = AtomicU32::new(0);
     let name = format!(r"\\.\pipe\wrfe-pick-{}-{}-{}", unsafe { GetCurrentProcessId() }, N.fetch_add(1, Ordering::Relaxed), unguessable());
-    // next to the DLL (a dev build), or where the sidecar file says (the registered copy)
-    let dir = own_dir()?;
-    let exe = Some(dir.join("WRFE.exe"))
-        .filter(|p| p.exists())
-        .or_else(|| std::fs::read_to_string(dir.join("wrfe-exe.txt")).ok().map(|s| PathBuf::from(s.trim())).filter(|p| p.exists()));
-    let Some(exe) = exe else {
-        crate::log(&format!("pick: no WRFE.exe found from {}", dir.display()));
+    let Some(exe) = program() else {
+        crate::log(&format!("pick: no WRFE.exe found from {}", own_dir().unwrap_or_default().display()));
         return None;
     };
     unsafe {
@@ -354,63 +458,57 @@ pub fn pick(req: &Request, owner: HWND) -> Option<Response> {
             ),
         );
         if pipe.0.is_invalid() {
+            crate::log("pick: no pipe");
             return None;
         }
         let event = Handle(CreateEventW(None, true, false, None).ok()?);
         // WRFE's window has to come to the front over this app
         let _ = AllowSetForegroundWindow(ASFW_ANY);
-        if let Err(e) = std::process::Command::new(&exe).args(["--pick", &name]).spawn() {
+        if let Err(e) = start(&exe, &name) {
             crate::log(&format!("pick: can't start {}: {e}", exe.display()));
             return None;
         }
-
-        let _ = owner;
-        // only WRFE itself may answer (a private security report: another program that connected first could hand the app a
-        // forged answer)
-        converse(pipe.0, event.0, req, |img| same_file(img, &exe) || store_package_exe(img))
+        // only WRFE itself may answer (another program that connected first could hand the app a forged answer)
+        converse(pipe, event, req, |img| same_file(img, &exe))
     }
 }
 
-/// Waits for WRFE on `pipe`, hands it the request and takes its answer. `ours`: whether a client's program is WRFE.
+/// Waits for WRFE on `pipe`, hands it the request and takes the first thing it says. `ours`: whether a client's program is WRFE.
 ///
-/// A client that connects and is gone at once is not the end (issue 8092): on that PC something opened the pipe 50 to 80 ms after
-/// `WRFE.exe --pick <pipe>` was started, and closed it again before the running WRFE got to it. Merely asking whether a
-/// path exists does that to a pipe, and the path stands on a command line where anything that looks at new processes finds it. The
-/// request was then written to nobody and every app got Windows' own dialog. The pipe is made free again and the picker, which is
-/// still on its way, takes it.
-fn converse(pipe: HANDLE, event: HANDLE, req: &Request, ours: impl Fn(&std::path::Path) -> bool) -> Option<Response> {
+/// A client that connects and is gone at once is not the end: merely asking whether a path exists does that to a pipe, and the path
+/// stands on a command line where anything that looks at new processes finds it. The pipe is made free again and WRFE, which is still
+/// on its way, takes it.
+fn converse(pipe: Handle, event: Handle, req: &Request, ours: impl Fn(&std::path::Path) -> bool) -> Option<(Window, Msg)> {
     let mut message = Vec::new();
     crate::proto::write_msg(&mut message, req).ok()?;
+    let mut window = Window { pipe, event, hwnd: 0 };
     let mut deadline = Instant::now() + CONNECT_TIMEOUT;
     loop {
-        if !connect(pipe, event, deadline.saturating_duration_since(Instant::now())) {
+        let (p, ev) = (window.pipe.0, window.event.0);
+        if !connect(p, ev, deadline.saturating_duration_since(Instant::now())) {
             return None;
         }
         let connected = Instant::now();
-        match client_image(pipe) {
+        match client_image(p) {
             Some(img) if ours(&img) => {}
             other => {
                 crate::log(&format!("pick: the pipe's other end is not WRFE ({:?}); Windows' dialog instead", other));
                 return None;
             }
         }
-        let mut len = [0u8; 4];
-        if io(pipe, event, &mut message, true) && io(pipe, event, &mut len, false) {
-            let mut body = vec![0u8; u32::from_le_bytes(len).min(16 << 20) as usize];
-            crate::log(&format!("pick: answer of {} bytes", body.len()));
-            if !io(pipe, event, &mut body, false) {
+        let sent = io(p, ev, &mut message, true, WINDOW_TIMEOUT, &mut |_| true);
+        match sent.and_then(|_| window.read(WINDOW_TIMEOUT, &mut |_| true)) {
+            Ok(first) => return Some((window, first)),
+            Err(Broken::Gone) if connected.elapsed() < LEFT_AT_ONCE => {}
+            Err(e) => {
+                crate::log(&format!("pick: WRFE took the request and gave no window ({e:?})"));
                 return None;
             }
-            return serde_json::from_slice(&body).ok();
-        }
-        if connected.elapsed() >= LEFT_AT_ONCE {
-            crate::log("pick: the answer didn't arrive (pipe closed)");
-            return None;
         }
         crate::log("pick: a client connected and left at once, waiting for the picker");
         deadline = deadline.min(connected + AFTER_ONE_LEFT);
         // (without this the pipe stays with the client that is gone, and nobody else can connect)
-        if unsafe { DisconnectNamedPipe(pipe) }.is_err() {
+        if unsafe { DisconnectNamedPipe(p) }.is_err() {
             return None;
         }
     }
@@ -424,7 +522,7 @@ fn connect(pipe: HANDLE, event: HANDLE, limit: Duration) -> bool {
         Ok(()) => true,
         Err(e) if e.code() == ERROR_PIPE_CONNECTED.to_hresult() => true,
         Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
-            let came = pump_until(event, Some(limit));
+            let came = pump_until(event, Some(limit)) == Wait::Done;
             if !came {
                 crate::log("pick: WRFE didn't connect");
                 // (the connect still holds `ov` on this stack, see `abandon`)

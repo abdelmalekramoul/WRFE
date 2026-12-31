@@ -1,5 +1,5 @@
-//! What the DLL asks WRFE and what it gets back, over a named pipe: a little-endian u32
-//! length, then that many bytes of JSON.
+//! What the DLL (inside the app that asks) and WRFE (the window) say to each other over a named pipe, each time a little-endian u32
+//! length and that many bytes of JSON: one [`Request`], then the window's [`Msg`]s, each answered with a [`Reply`].
 
 use std::io::{Read, Write};
 
@@ -21,39 +21,239 @@ pub struct Filter {
     pub spec: String,
 }
 
+/// The number both sides must agree on. A program that still has an older DLL loaded after an update speaks another one: WRFE then
+/// answers "use Windows' own window", which every version understands ([`Event::Windows`] and [`Msg`] keep their shape).
+pub const PROTO: u32 = 1;
+
+/// The options an app sets on the window (FILEOPENDIALOGOPTIONS), those WRFE acts on.
+pub mod fos {
+    pub const STRICTFILETYPES: u32 = 0x4;
+    pub const NOCHANGEDIR: u32 = 0x8;
+    pub const PICKFOLDERS: u32 = 0x20;
+    pub const NOVALIDATE: u32 = 0x100;
+    pub const ALLOWMULTISELECT: u32 = 0x200;
+    pub const PATHMUSTEXIST: u32 = 0x800;
+    pub const FILEMUSTEXIST: u32 = 0x1000;
+    pub const CREATEPROMPT: u32 = 0x2000;
+    pub const SHAREAWARE: u32 = 0x4000;
+    pub const NOREADONLYRETURN: u32 = 0x8000;
+    pub const NOTESTFILECREATE: u32 = 0x1_0000;
+    pub const HIDEPINNEDPLACES: u32 = 0x4_0000;
+    pub const NODEREFERENCELINKS: u32 = 0x10_0000;
+    pub const OKBUTTONNEEDSINTERACTION: u32 = 0x20_0000;
+    pub const DONTADDTORECENT: u32 = 0x200_0000;
+    pub const FORCESHOWHIDDEN: u32 = 0x1000_0000;
+    pub const FORCEPREVIEWPANEON: u32 = 0x4000_0000;
+    pub const OVERWRITEPROMPT: u32 = 0x2;
+}
+
+/// What an app added to the window with IFileDialogCustomize.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Kind {
+    #[default]
+    Button,
+    Check,
+    Edit,
+    Text,
+    Separator,
+    Combo,
+    /// A list of round option buttons.
+    Radio,
+    Menu,
+    /// The arrow beside the Open / Save button (EnableOpenDropDown).
+    OpenDrop,
+    /// A named group (StartVisualGroup); its members carry its id in [`Control::group`].
+    Group,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct Item {
+    pub id: u32,
+    pub label: String,
+    pub enabled: bool,
+    pub visible: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct Control {
+    pub id: u32,
+    pub kind: Kind,
+    pub label: String,
+    pub enabled: bool,
+    pub visible: bool,
+    pub group: Option<u32>,
+    /// Stands beside the Open / Save button instead of with the others.
+    pub prominent: bool,
+    pub items: Vec<Item>,
+    /// A check box's tick.
+    pub on: bool,
+    /// The chosen item of a list, a radio group or the Open button's arrow.
+    pub chosen: Option<u32>,
+    /// What an edit box holds.
+    pub text: String,
+    /// Goes up each time the APP sets the value (tick, choice, text). The window keeps what the user did until it sees a higher one.
+    pub rev: u32,
+}
+
+/// A folder the app added to the window's places (AddPlace).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct Place {
+    pub name: String,
+    pub path: String,
+}
+
+/// A value the app may set again while the window is up. `rev` 0: not set since the window opened.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct Set<T> {
+    pub rev: u32,
+    pub value: T,
+}
+
+impl<T> Set<T> {
+    pub fn put(&mut self, value: T) {
+        self.rev += 1;
+        self.value = value;
+    }
+}
+
+/// Everything about the window that the app can change while it is up. The DLL sends it whole after a change.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct Look {
+    pub title: String,
+    pub ok_label: String,
+    pub cancel_label: String,
+    /// The words beside the name box (SetFileNameLabel).
+    pub name_label: String,
+    pub filters: Vec<Filter>,
+    /// Without the dot ("txt"); added on save when the name has no extension.
+    pub default_ext: String,
+    pub controls: Vec<Control>,
+    pub places: Vec<Place>,
+    pub options: u32,
+    /// Set while the window is up only (its first values are in [`Request`]).
+    pub name: Set<String>,
+    pub folder: Set<String>,
+    pub filter_index: Set<u32>,
+    /// The way of showing the files: FOLDERVIEWMODE and the icon size in pixels (0: the mode's own).
+    pub view: Set<(u32, u32)>,
+}
+
+impl Look {
+    pub fn has(&self, option: u32) -> bool {
+        self.options & option != 0
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 pub struct Request {
+    pub proto: u32,
     pub mode: Mode,
     /// Several files may be picked (open only).
     pub multi: bool,
-    pub title: String,
-    pub ok_label: String,
     /// Folder to start in (the app's choice, else its default).
     pub folder: Option<String>,
     pub file_name: String,
-    pub filters: Vec<Filter>,
     /// 1-based, like the COM API.
     pub filter_index: u32,
-    /// Without the dot ("txt"); added on save when the name has no extension.
-    pub default_ext: String,
     pub overwrite_prompt: bool,
     /// The calling app's window (the picker stays above it).
     pub owner: isize,
     /// The calling app's exe name, for the window title.
     pub app: String,
+    /// The app is a 32-bit program.
+    pub small: bool,
     /// Open only: the app takes a FOLDER as the answer too, and this is what its OK button says while a folder is the choice
-    /// ("Select Folder"). Empty: files only, as an Open dialog is. See [`folder_label_from`]. (A DLL older than this field does not
-    /// send it.)
-    #[serde(default)]
+    /// ("Select Folder"). Empty: files only, as an Open dialog is. See [`folder_label_from`].
     pub folder_label: String,
     /// Whether `folder` is the app's own choice (it called SetFolder, or named a file with its path), or only a default (its
-    /// SetDefaultFolder, Windows' memory of the last folder, nothing). `None` from a DLL older than this field. A default gives way
-    /// to the folder last picked in for this app, as Windows' own dialog does with its memory (HANO on Discord, 2026-12-05).
-    #[serde(default)]
+    /// SetDefaultFolder, Windows' memory of the last folder, nothing). A default gives way to the folder last picked in for this app,
+    /// as Windows' own dialog does with its memory.
     pub folder_from_app: Option<bool>,
-    /// The app asked that its files stay out of the recent items (FOS_DONTADDTORECENT). (A DLL older than this field does not send it.)
-    #[serde(default)]
+    /// The app asked that its files stay out of the recent items (FOS_DONTADDTORECENT).
     pub not_recent: bool,
+    /// The id the app gave this window (SetClientGuid), empty for none: each one remembers its own last folder.
+    pub client: String,
+    /// The app asked to forget what was remembered (ClearClientData).
+    pub forget: bool,
+    /// Answer at once, without a window, with this file: the setup program's own check of the whole way.
+    pub probe: Option<String>,
+    pub look: Look,
+}
+
+/// What happens in the window. Everything is told by the window and answered by the DLL with one [`Reply`], except the last word
+/// ([`Event::Cancel`], [`Event::Windows`]), which gets none.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub enum Event {
+    /// Nothing happened: asks whether the app changed something by itself. Sent a few times a second.
+    #[default]
+    Tick,
+    /// The window is on screen.
+    Ready { hwnd: isize },
+    /// Another folder is shown. The app may refuse it: the window then goes back.
+    Folder { path: String },
+    Selection { paths: Vec<String> },
+    /// Another file type was chosen (which one: [`Msg::filter_index`]).
+    Type,
+    Button { id: u32 },
+    Check { id: u32, on: bool },
+    Item { id: u32, item: u32 },
+    /// A menu of the app's is about to open.
+    Activating { id: u32 },
+    Text { id: u32, text: String },
+    /// The file to save is there already.
+    Overwrite { path: String },
+    /// The user pressed Open / Save. `drop`: with this item of the button's arrow.
+    Accept { paths: Vec<String>, drop: Option<(u32, u32)> },
+    Cancel,
+    /// Use Windows' own window, now.
+    Windows,
+}
+
+/// One line from the window: what happened, and what the window holds at that moment.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct Msg {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub filter_index: u32,
+    #[serde(default)]
+    pub view: (u32, u32),
+    /// How many things the folder shows.
+    #[serde(default)]
+    pub count: u32,
+    pub ev: Event,
+}
+
+/// Why an event was turned down.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Why {
+    /// The app said no (and tells the user itself).
+    #[default]
+    App,
+    /// Another program has the file open.
+    InUse,
+    /// No right to write in that folder.
+    NoPermission,
+    WriteProtected,
+    ReadOnly,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Answer {
+    #[default]
+    Go,
+    /// Overwriting only: put the usual question to the user.
+    Ask,
+    No(Why),
+    /// The app closed the window (IFileDialog::Close).
+    Close,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct Reply {
+    pub answer: Answer,
+    /// The window as the app wants it now, when that changed since the last reply.
+    pub look: Option<Look>,
 }
 
 /// Whether an app that showed an Open dialog also takes a folder from it, from what its OK button says for each kind of selection.
@@ -67,17 +267,6 @@ pub struct Request {
 pub fn folder_label_from(for_folder: &str, for_file: &str) -> String {
     let (folder, file) = (for_folder.trim(), for_file.trim());
     if folder.is_empty() || folder == file { String::new() } else { folder.to_string() }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
-pub struct Response {
-    pub ok: bool,
-    pub paths: Vec<String>,
-    pub filter_index: u32,
-    /// The user chose Windows' own dialog for this app ("Use Windows' dialog for this app", issue 371): the DLL shows it now, set
-    /// up as the app asked. (A WRFE older than this field does not send it.)
-    #[serde(default)]
-    pub windows: bool,
 }
 
 /// The programs whose Open / Save windows stay Windows' own (issue 371: "a per-app blacklist ... One incompatible app wouldn't
@@ -184,39 +373,6 @@ pub fn first_ext(spec: &str) -> Option<String> {
     spec.split(';').map(str::trim).find_map(|p| p.strip_prefix("*.").filter(|e| !e.is_empty() && !e.contains(['*', '?'])).map(str::to_string))
 }
 
-/// How one pick ends, as the dialog's `Show` sees it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PickEnd {
-    /// The app took the pick: the dialog returns it.
-    Taken,
-    /// The app's OnFileOk refused it (S_FALSE): Windows' dialog stays open, so it is asked again.
-    Refused,
-    /// The user dismissed the dialog.
-    Cancelled,
-    /// WRFE cannot answer: Windows' own dialog.
-    Windows,
-}
-
-/// The end of one pick: what the picker answered (`None`: it could not be reached or broke off),
-/// and whether a sink refused the choice in OnFileOk.
-///
-/// WHY (issue 2251, Claude desktop: the Open dialog closed and the app got no file): a refused
-/// pick, and a success that named no path, both ended as the user's own Cancel. `Show` returned
-/// ERROR_CANCELLED, the caller could not tell that from a dismissal, and the selection was
-/// dropped without a word. A cancel is only a cancel when the picker says so: a refused pick is
-/// asked again (Windows' dialog stays open on S_FALSE) and a success with no path falls back to
-/// Windows' dialog.
-pub fn pick_end(answer: Option<&Response>, refused: bool) -> PickEnd {
-    match answer {
-        None => PickEnd::Windows,
-        Some(r) if r.windows => PickEnd::Windows,
-        Some(r) if !r.ok => PickEnd::Cancelled,
-        Some(r) if r.paths.is_empty() => PickEnd::Windows,
-        Some(_) if refused => PickEnd::Refused,
-        Some(_) => PickEnd::Taken,
-    }
-}
-
 /// The nearest folder at or above `folder` that exists, `None` when none of them does: what a dialog starts in when the app asks
 /// for a folder that has gone (a drive that is not connected, a folder deleted since the app remembered it) instead of failing to
 /// open. Windows' own dialog does the same (issue 589). `is_dir` is the disk's answer, given as an argument so that a test needs no
@@ -266,14 +422,6 @@ mod tests {
         assert_eq!(folder_label_from("Import", " Import "), "");
     }
 
-    #[test]
-    fn a_request_from_an_older_dll_has_no_folder_label() {
-        let mut v = serde_json::to_value(Request::default()).unwrap();
-        v.as_object_mut().unwrap().remove("folder_label");
-        let r: Request = serde_json::from_value(v).unwrap();
-        assert_eq!(r.folder_label, "");
-    }
-
     /// The DLL lives inside other programs, where a panic ends the program: whatever comes down the pipe (cut short, a wild length,
     /// bytes that are not JSON, JSON of the wrong shape) is an error, never a panic.
     #[test]
@@ -294,37 +442,36 @@ mod tests {
                 bytes[..4].copy_from_slice(&len.to_le_bytes());
             }
             let _ = super::read_msg::<Request>(&mut bytes.as_slice());
-            let _ = super::read_msg::<Response>(&mut bytes.as_slice());
+            let _ = super::read_msg::<Msg>(&mut bytes.as_slice());
+            let _ = super::read_msg::<Reply>(&mut bytes.as_slice());
         }
         let mut wrong_shape = Vec::new();
-        super::write_msg(&mut wrong_shape, &serde_json::json!({ "mode": 7, "paths": "x" })).unwrap();
-        assert!(super::read_msg::<Response>(&mut wrong_shape.as_slice()).is_err());
+        super::write_msg(&mut wrong_shape, &serde_json::json!({ "answer": 7, "look": "x" })).unwrap();
+        assert!(super::read_msg::<Reply>(&mut wrong_shape.as_slice()).is_err());
         let huge = (u32::MAX).to_le_bytes();
         assert!(super::read_msg::<Request>(&mut huge.as_slice()).is_err());
     }
 
     #[test]
     fn round_trip() {
-        let r = Request { mode: Mode::Save, title: "Kaydet".into(), filters: vec![Filter { name: "Metin".into(), spec: "*.txt".into() }], filter_index: 1, ..Default::default() };
+        let r = Request {
+            mode: Mode::Save,
+            look: Look { title: "Kaydet".into(), filters: vec![Filter { name: "Metin".into(), spec: "*.txt".into() }], ..Default::default() },
+            filter_index: 1,
+            ..Default::default()
+        };
         let mut buf = Vec::new();
         write_msg(&mut buf, &r).unwrap();
         assert_eq!(read_msg::<Request>(&mut buf.as_slice()).unwrap(), r);
     }
 
-    /// Issue 2251: "cancelled" is only the user's dismissal. A pick the app refused in OnFileOk is
-    /// asked again (Windows' dialog stays open), and a success that names no path is no answer at
-    /// all, never a cancel that drops the selection.
+    /// Whatever version the other side has, it understands "use Windows' own window".
     #[test]
-    fn a_cancel_is_only_the_users_dismissal() {
-        let picked = Response { ok: true, paths: vec![r"C:\Users\me\a.txt".into()], filter_index: 1, windows: false };
-        assert_eq!(pick_end(Some(&picked), false), PickEnd::Taken);
-        assert_eq!(pick_end(Some(&picked), true), PickEnd::Refused, "OnFileOk refused it: asked again, not cancelled");
-        let empty = Response { paths: Vec::new(), ..picked.clone() };
-        assert_eq!(pick_end(Some(&empty), false), PickEnd::Windows, "a success with no path is no answer, not a cancel");
-        let cancelled = Response { ok: false, paths: Vec::new(), filter_index: 1, windows: false };
-        assert_eq!(pick_end(Some(&cancelled), false), PickEnd::Cancelled);
-        assert_eq!(pick_end(None, false), PickEnd::Windows, "no answer: Windows' dialog");
-        assert_eq!(pick_end(Some(&Response { windows: true, ..Default::default() }), false), PickEnd::Windows, "the user chose Windows' dialog");
+    fn the_way_out_is_the_same_line_in_every_version() {
+        let line = serde_json::to_string(&Msg { ev: Event::Windows, ..Default::default() }).unwrap();
+        assert!(line.contains(r#""ev":"Windows""#), "{line}");
+        assert_eq!(serde_json::from_str::<Msg>(r#"{"ev":"Windows"}"#).unwrap().ev, Event::Windows);
+        assert_eq!(serde_json::from_str::<Msg>(r#"{"ev":"Cancel","later":1}"#).unwrap().ev, Event::Cancel);
     }
 
     #[test]
