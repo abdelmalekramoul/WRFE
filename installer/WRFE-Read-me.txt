@@ -40,7 +40,8 @@ WHAT WRFE CANNOT DO
 - Programs that run "as administrator" keep Windows' window.
 - Some programs may keep Windows' window: very old programs with their own window, apps from the Microsoft Store, and a short list of
   programs that WRFE leaves alone on purpose.
-- PCs with "Smart App Control" switched on, and ARM PCs, cannot use the replacement. WRFE still works as a file explorer there.
+- On a PC with "Smart App Control" switched on, Windows will probably block WRFE completely, because it is not signed.
+- ARM PCs cannot use the replacement.
 - It needs 64-bit Windows 10 or 11. It serves both 64-bit and 32-bit programs.
 - The words added for WRFE are in English and Arabic only.
 
