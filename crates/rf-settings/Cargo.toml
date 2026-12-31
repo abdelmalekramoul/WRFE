@@ -19,8 +19,5 @@ dirs.workspace = true
 rf-win.workspace = true
 windows.workspace = true
 
-[target.'cfg(target_os = "linux")'.dependencies]
-rf-linux.workspace = true
-
 [dev-dependencies]
 rf-i18n = { workspace = true, features = ["test-threads"] }

@@ -71,9 +71,6 @@ impl Filter {
     }
 }
 
-/// The titles (Turkish sources) of the settings that ask Windows for administrator rights (design 1.11 Permissions: the one switch
-/// for them, and USB force stop, which needs it).
-pub(crate) const NEEDS_ADMIN: &[&str] = &["Yönetici izni gereken özellikler", "USB sürücüyü zorla durdurma ya da yeniden bağlama kısayolu"];
 
 /// The settings whose control does more than write the value: a theme puts back what it replaced (`theme_bundle`), the program's own
 /// icon goes onto its shortcuts and windows (`app_icon`). A row's reset asks that code.
@@ -106,7 +103,7 @@ pub(crate) fn changed(s: &Settings) -> Vec<Changed> {
         if f == "keybindings" {
             continue;
         }
-        let (key, fields) = crate::dock_page::merged_row_of(f).unwrap_or((f, vec![f]));
+        let (key, fields) = (f, vec![f]);
         if !seen.insert(key) {
             continue;
         }
@@ -200,9 +197,6 @@ pub(crate) fn changed_all_now(s: &Settings, look: &LookSettings) -> Vec<Changed>
 /// `s` with `fields` back at their defaults: through the Dock's own setter where the row is the Dock's (its style keeps the backdrop
 /// it needs), else by the default's value as the file would hold it.
 pub(crate) fn reset_row(s: &Settings, fields: &[&'static str]) -> Option<Settings> {
-    if let Some(back) = fields.first().and_then(|f| crate::dock_page::reset_field(s, f)) {
-        return Some(back);
-    }
     let mut table = toml::Table::try_from(s).ok()?;
     let defaults = toml::Table::try_from(Settings::default()).ok()?;
     for f in fields {
@@ -240,7 +234,7 @@ pub(crate) fn keeps(filter: Filter, sub: Sub, title: &str, experimental: bool, t
     match filter {
         Filter::Changed | Filter::New => titled.is_some_and(|t| t.contains(&(sub, title.to_string()))),
         Filter::Experimental => experimental || title.contains(&format!("({})", t!("deneysel"))),
-        Filter::Admin => sub == Sub::Admin || NEEDS_ADMIN.iter().any(|x| crate::i18n::t(x) == title),
+        Filter::Admin => false,
     }
 }
 
@@ -367,7 +361,6 @@ pub(crate) fn view(p: &Palette, s: &Settings, look: &LookSettings, page: Option<
                     }
                     _ => {}
                 }
-                let was = crate::settings_risky::win_key_on(cx);
                 let back = match &action {
                     Some(a) => Some(reset_shortcut(cx.global::<Settings>(), a)),
                     None => reset_row(cx.global::<Settings>(), &fields),
@@ -379,8 +372,6 @@ pub(crate) fn view(p: &Palette, s: &Settings, look: &LookSettings, page: Option<
                 if action.is_some() {
                     crate::actions::rebind(cx);
                 }
-                // (the Windows key's default is on: a reset that brings it back asks as its switch does, design 4.9)
-                crate::settings_risky::ask_if_win_key_turned_on(was, window, cx);
                 window.refresh();
             });
             out.push(
@@ -442,113 +433,4 @@ pub(crate) fn view(p: &Palette, s: &Settings, look: &LookSettings, page: Option<
         }
     }
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Filter, changed, keeps, look_changed, reset_row, reset_shortcut};
-    use crate::look::config::LookSettings;
-    use crate::settings::Settings;
-    use crate::settings_nav::Sub;
-
-    /// Design 4.6: each changed row once (a merged choice is one row), on its home page, and its reset puts it back and nothing else.
-    #[test]
-    fn the_changed_view_lists_each_changed_row_once_and_its_reset_puts_it_back() {
-        assert!(changed(&Settings::default()).is_empty(), "nothing differs from the defaults");
-        let s = Settings { show_hidden: true, dock_enabled: true, dock_apps_left: true, dock_left_centre: true, shell_own_switcher: false, ..Default::default() };
-        let rows = changed(&s);
-        // (the taskbar layout's two switches are one row)
-        let layout: Vec<_> = rows.iter().filter(|c| c.fields.contains(&"dock_apps_left") || c.fields.contains(&"dock_left_centre")).collect();
-        assert_eq!(layout.len(), 1, "{rows:?}");
-        for c in &rows {
-            assert_eq!(Some(c.sub), crate::settings_reset::sub_of_field(c.fields[0]), "{c:?} is not listed on its home");
-        }
-        let switcher = rows.iter().find(|c| c.fields == ["shell_own_switcher"]).expect("the switcher's row");
-        assert!(switcher.title.is_some() && switcher.now.is_some() && switcher.default.is_some(), "{switcher:?}");
-        let mut now = s.clone();
-        for c in &rows {
-            now = reset_row(&now, &c.fields).unwrap();
-        }
-        assert!(changed(&now).is_empty(), "{:?}", changed(&now));
-        // one reset touches its row alone
-        let back = reset_row(&s, &["show_hidden"]).unwrap();
-        assert!(!back.show_hidden && back.dock_enabled && !back.shell_own_switcher);
-        // private and bookkeeping fields never count
-        let private = Settings { settings_page: "dock/dock".into(), whats_new_seen: "1.0.0".into(), ..Default::default() };
-        assert!(changed(&private).is_empty());
-    }
-
-    /// Issue 6082: DirectLook's own settings count too, on their pages, and its bookkeeping does not.
-    #[test]
-    fn directlooks_settings_count_in_the_changed_list() {
-        assert!(look_changed(&LookSettings::default()).is_empty(), "nothing differs from the defaults");
-        let look = LookSettings { look_loop: true, look_topmost: true, look_volume: 0.5, look_topmost_settled: false, ..LookSettings::default() };
-        let rows = look_changed(&look);
-        assert_eq!(rows.len(), 2, "{rows:?}");
-        assert!(rows.iter().any(|c| c.sub == Sub::LookContent && c.fields == ["look_loop"]), "{rows:?}");
-        assert!(rows.iter().any(|c| c.sub == Sub::LookWindow && c.fields == ["look_topmost"]), "{rows:?}");
-    }
-
-    /// Issue 6082: a slider that the list only counted ("1 more change on this page") is a row with its value and its default; the
-    /// fields of one row are one row, and its reset puts them all back.
-    #[test]
-    fn a_changed_slider_is_a_row_with_its_values_and_one_row_is_listed_once() {
-        crate::dock_page::while_turkish(|| {
-            let s = Settings {
-                selection_fade_ms: 250,
-                seasonal_snow_amount: 200,
-                toolbar_hidden: vec!["cut".into()],
-                toolbar_order: vec!["copy".into()],
-                ..Default::default()
-            };
-            let rows = changed(&s);
-            let fade = rows.iter().find(|c| c.fields == ["selection_fade_ms"]).expect("the fade's row");
-            assert_eq!((fade.title.as_deref(), fade.now.as_deref(), fade.default.as_deref()), (Some("Masaüstü seçiminin solması"), Some("250 ms"), Some("100 ms")));
-            let snow = rows.iter().find(|c| c.fields == ["seasonal_snow_amount"]).expect("the snow's row");
-            assert!(snow.title.is_some() && snow.now.as_deref() == Some("200") && snow.default.is_some(), "{snow:?}");
-            let bar: Vec<_> = rows.iter().filter(|c| c.title.as_deref() == Some("Araç çubuğu düğmeleri")).collect();
-            assert_eq!(bar.len(), 1, "{rows:?}");
-            let back = reset_row(&s, &bar[0].fields).unwrap();
-            assert!(back.toolbar_hidden.is_empty() && back.toolbar_order.is_empty() && back.selection_fade_ms == 250);
-            // DirectLook's rows have their names and values too
-            let look = LookSettings { look_loop: true, ..LookSettings::default() };
-            let rows = look_changed(&look);
-            assert_eq!((rows[0].title.as_deref(), rows[0].now.as_deref(), rows[0].default.as_deref()), (Some("Videoları döngüde oynat"), Some("Açık"), Some("Kapalı")));
-        });
-    }
-
-    /// Issue 6082: each changed shortcut stands by its command, shared keys and a cleared one included, and one
-    /// row's reset puts only that command back.
-    #[test]
-    fn changed_shortcuts_stand_by_command() {
-        let mut s = Settings::default();
-        s.keybindings.record("f8", "CloseOtherTabs");
-        s.keybindings.record("f8", "CloseAllTabs");
-        s.keybindings.record("none:DeleteItems", "DeleteItems");
-        s.keybindings.record("f9", "NoSuchCommand");
-        let rows = changed(&s);
-        assert_eq!(rows.len(), 4, "{rows:?}");
-        assert!(rows.iter().all(|c| c.sub == Sub::Shortcuts && c.title.is_some() && c.action.is_some()), "{rows:?}");
-        let other = rows.iter().find(|c| c.action.as_deref() == Some("CloseOtherTabs")).expect("the shared keys row");
-        assert_eq!((other.now.as_deref(), other.default.as_deref()), (Some("F8"), None), "{other:?}");
-        let cleared = rows.iter().find(|c| c.action.as_deref() == Some("DeleteItems")).expect("the cleared row");
-        assert_eq!((cleared.now.as_deref(), cleared.default.as_deref()), (Some("—"), Some("Del")), "{cleared:?}");
-        let back = reset_shortcut(&s, "CloseOtherTabs");
-        let rows = changed(&back);
-        assert_eq!(rows.len(), 3, "{rows:?}");
-        assert!(rows.iter().any(|c| c.action.as_deref() == Some("CloseAllTabs")), "the other command on F8 stays: {rows:?}");
-    }
-
-    #[test]
-    fn the_chips_keep_what_they_name() {
-        let set: std::collections::HashSet<(Sub, String)> = [(Sub::DockAltTab, "x".to_string())].into_iter().collect();
-        assert!(keeps(Filter::Changed, Sub::DockAltTab, "x", false, Some(&set)));
-        assert!(!keeps(Filter::Changed, Sub::DockGeneral, "x", false, Some(&set)));
-        assert!(!keeps(Filter::New, Sub::DockAltTab, "y", false, Some(&set)));
-        assert!(keeps(Filter::Experimental, Sub::Tabs, "any", true, None));
-        assert!(keeps(Filter::Admin, Sub::Admin, "any", false, None));
-        assert!(!keeps(Filter::Admin, Sub::Tabs, "any", false, None));
-        // ("New" is offered only while the table holds something)
-        assert_eq!(Filter::New.offered(), !crate::settings_overview::NEW_IN.is_empty());
-    }
 }

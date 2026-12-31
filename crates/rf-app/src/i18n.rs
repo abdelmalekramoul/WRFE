@@ -25,3 +25,22 @@ pub fn set(lang: Lang) {
 pub fn set_layout(dir: crate::settings::LayoutDirection, lang: Lang) {
     gpui::set_layout_rtl(dir.is_rtl(lang));
 }
+
+/// For tests that compare texts: the interface language is one process-wide value and one test switches it for a few milliseconds,
+/// so a test that reads the source texts runs its body again when the language was not that one all the way through.
+#[cfg(test)]
+pub(crate) fn while_turkish(body: impl Fn()) {
+    for _ in 0..400 {
+        if is_tr() {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(&body));
+            if is_tr() {
+                if let Err(e) = result {
+                    std::panic::resume_unwind(e);
+                }
+                return;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("the interface language did not settle on the source language");
+}

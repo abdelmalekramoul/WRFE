@@ -1119,7 +1119,7 @@ impl PropsView {
             if let Some(d) = &link {
                 if let Err(e) = rf_win::shortcut::save(&paths[0], d) {
                     if rf_win::shortcut::is_access_denied(&e) {
-                        crate::admin_helper::save_shortcut(&paths[0], d)?;
+                        return Err(t!("Bu kısayolu değiştirmek yönetici izni ister").to_string());
                     } else {
                         return Err(named(&paths[0], &format!("{e:#}")));
                     }

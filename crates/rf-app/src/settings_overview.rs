@@ -33,34 +33,18 @@ const fn tile(id: &'static str, title: Option<&'static str>, home: Option<Sub>) 
     Tile { id, title, home }
 }
 
-/// The twelve, in the FAQ's order (design 1.H): how rustyfiles runs, glass, the icons' growth, the update channel, the taskbar that
-/// slides up, HyperIsland, Alt+Tab, live wallpapers, every command, every tray icon, the taskbar layout, where folders from other
-/// programs open.
-pub(crate) const MOST_ASKED: [Tile; 12] = [
-    tile("preset:run_mode", Some("rustyfiles nasıl çalışsın"), Some(Sub::WindowsExplorer)),
+/// The most asked ones: the Open and Save windows, glass, every command in the menu, where folders from other programs open.
+pub(crate) const MOST_ASKED: [Tile; 4] = [
+    tile("preset:dialogs", Some("Aç / Kaydet pencerelerinde WRFE"), Some(Sub::WindowsDialogs)),
     tile("preset:glass", Some("Cam"), Some(Sub::AppearanceGlass)),
-    tile("dock_magnify", None, None),
-    tile("beta_updates", Some("Güncelleme kanalı"), None),
-    tile("shell_taskbar_fully_hidden", None, None),
-    tile("dock_hyperisland", None, None),
-    // (the switcher's own switch since M28, the Alt+Tab page's hero)
-    tile("shell_own_switcher", None, None),
-    tile("desktop_live_wallpaper", None, None),
     tile("menu_show_all", Some("Tüm komutları göster"), None),
-    tile("dock_tray_all_icons", None, None),
-    tile("dock_apps_left", None, None),
     tile("launch_in_new_window", Some("Başka programlardan açılan klasörler şurada açılsın"), None),
 ];
 
 /// The features' hero switches as chips (design 4.10): the field (or `org:` the organizer's own file), the name, the icon.
-pub(crate) const FEATURES: [(&str, &str, L); 8] = [
-    ("dock_enabled", "Dock", L::PanelBottom),
-    ("shell_desktop_cover", "Masaüstü", L::Monitor),
+pub(crate) const FEATURES: [(&str, &str, L); 3] = [
     ("directlook_enabled", "DirectLook", L::Eye),
     ("quick_search", "HyperSearch", L::Search),
-    ("dock_hyperisland", "HyperIsland", L::Sparkles),
-    ("cursor_blur", "HyperMouse", L::MousePointer),
-    ("ferry_enabled", "Ferry", L::Send),
     ("org:auto_enabled", "Dosya düzenleyici", L::WandSparkles),
 ];
 
@@ -120,21 +104,13 @@ fn on_off(on: bool) -> &'static str {
 
 /// A tile's value in words and its live control (`None`: the tile only goes to its home).
 fn value_and_control(id: &'static str, p: &Palette, s: &Settings, cx: &mut App) -> (String, Option<AnyElement>) {
-    use crate::settings_view::{glass_preset_name, glass_preset_select, launch_window_choices, launch_window_control, run_mode_words_now, sw, update_channel_control, update_channels};
+    use crate::settings_view::{glass_preset_name, glass_preset_select, launch_window_choices, launch_window_control, sw};
     match id {
-        "preset:run_mode" => (run_mode_words_now(s, cx).unwrap_or_default().to_string(), None),
+        "preset:dialogs" => (on_off(crate::wrfe_link::state().dialogs64).to_string(), None),
         "preset:glass" => (glass_preset_name(crate::glass_preset::of(s)).to_string(), Some(glass_preset_select(p, s))),
-        "beta_updates" => (update_channels().into_iter().find(|(c, _)| *c == s.beta_updates).map(|(_, l)| l).unwrap_or_default(), Some(update_channel_control(p, s))),
         "menu_show_all" => (on_off(s.menu_show_all).to_string(), Some(sw("menu-all", p, s.menu_show_all, |s, v| s.menu_show_all = v))),
         "launch_in_new_window" => (launch_window_choices().into_iter().find(|(c, _)| *c == s.launch_in_new_window).map(|(_, l)| l).unwrap_or_default(), Some(launch_window_control(p, s))),
-        "desktop_live_wallpaper" => match crate::desktop_page::switch_of(s, id) {
-            Some((on, set)) => (on_off(on).to_string(), Some(sw("desktop-live-wallpaper", p, on, set))),
-            None => (String::new(), None),
-        },
-        _ => match crate::dock_page::mirror(p, s, id) {
-            Some((control, value)) => (value.unwrap_or_default(), Some(control)),
-            None => (String::new(), None),
-        },
+        _ => (String::new(), None),
     }
 }
 
@@ -243,10 +219,8 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         let was = words.map(|w| format!(" · {}", t!("Önceki değer: {v}").replace("{v}", &w))).unwrap_or_default();
         let line = format!("{}{was} · {}", rf_core::format::datetime(at), path_text(sub));
         let undo = button(("ov-undo", i), p, t!("Geri al"), move |window, cx| {
-            let was = crate::settings_risky::win_key_on(cx);
             undo(&field, &old, cx);
-            // (an undo that turns the Windows key back on asks as its switch does, design 4.9)
-            crate::settings_risky::ask_if_win_key_turned_on(was, window, cx);
+            window.refresh();
         });
         out.push(row(p, crate::settings_keys::title_now(&title, s), line, vec![undo, go_button(p, ("ov-recent", i), sub, Some(title))]));
     }
@@ -285,13 +259,10 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
 /// A feature's state: on, and whether its switch can be used now (the Dock's, while the shell holds it on, cannot).
 fn feature_state(id: &str, s: &Settings, cx: &mut App) -> (bool, bool) {
     match id {
-        "shell_desktop_cover" => crate::desktop_page::switch_of(s, id).map_or((false, false), |(on, _)| (on, true)),
         "directlook_enabled" => (s.directlook_enabled, true),
         "quick_search" => (s.quick_search, true),
-        "cursor_blur" => (s.cursor_blur, true),
-        "ferry_enabled" => (s.ferry_enabled, true),
         "org:auto_enabled" => (crate::organizer::state(cx).file.auto_enabled, true),
-        _ => crate::dock_page::switch_of(s, id).map_or((false, false), |(on, live, _)| (on, live)),
+        _ => (false, false),
     }
 }
 
@@ -299,21 +270,10 @@ fn feature_state(id: &str, s: &Settings, cx: &mut App) -> (bool, bool) {
 /// own file).
 fn set_feature(id: &'static str, on: bool, window: &mut Window, cx: &mut App) {
     match id {
-        "shell_desktop_cover" => {
-            if let Some((_, set)) = crate::desktop_page::switch_of(cx.global::<Settings>(), id) {
-                settings::update(cx, |s| set(s, on));
-            }
-        }
         "directlook_enabled" => crate::settings_view::set_directlook(on, window, cx),
         "quick_search" => settings::update(cx, |s| s.quick_search = on),
-        "cursor_blur" => settings::update(cx, |s| s.cursor_blur = on),
-        "ferry_enabled" => settings::update(cx, |s| s.ferry_enabled = on),
         "org:auto_enabled" => crate::organizer::update(cx, |f| f.auto_enabled = on),
-        _ => {
-            if let Some((_, _, set)) = crate::dock_page::switch_of(cx.global::<Settings>(), id) {
-                settings::update(cx, |s| set(s, on));
-            }
-        }
+        _ => {}
     }
     window.refresh();
 }
@@ -406,13 +366,9 @@ fn recordable(field: &str) -> bool {
         && crate::settings_view::row_of_id(field).is_some_and(|r| r.1.is_some())
 }
 
-/// The record a changed field is kept under and the fields that record holds: the field alone, or for a field of a merged choice
-/// (the taskbar layout, the scroll choice) that choice's row with all its switches (`dock_page::merged_row_of`).
+/// The record a changed field is kept under and the fields that record holds: the field alone.
 fn record_of(field: &str) -> (String, Vec<String>) {
-    match crate::dock_page::merged_row_of(field) {
-        Some((main, fields)) => (main.to_string(), fields.into_iter().map(str::to_string).collect()),
-        None => (field.to_string(), vec![field.to_string()]),
-    }
+    (field.to_string(), vec![field.to_string()])
 }
 
 /// The list of last changes after `before` became `after` (`None`: nothing worth keeping changed): each changed record once, the
@@ -485,143 +441,5 @@ pub(crate) fn note_changes(s: &Settings, cx: &mut App) {
     let at = chrono::Local::now().timestamp_millis();
     if let Some(list) = recorded(&before, &now, &s.settings_recent, at, recordable) {
         cx.defer(move |cx| settings::update(cx, |s| s.settings_recent = list));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{FEATURES, MOST_ASKED, recorded, target, with_old_value};
-    use crate::settings::Settings;
-    use crate::settings_spec::{Role, place_of};
-
-    /// Guard 11 of the design (5.2) for the Overview (M26): every tile and chip mirrors a setting that exists, and goes to that
-    /// setting's home; a field's tile is not a home of its own (nothing is placed on the Overview, so it resets nothing).
-    #[test]
-    fn every_tile_points_at_an_existing_setting_and_its_home() {
-        let en: std::collections::HashSet<&str> = crate::i18n_en::EN.iter().map(|(k, _)| *k).collect();
-        let mut ids = std::collections::HashSet::new();
-        for t in &MOST_ASKED {
-            assert!(ids.insert(t.id), "{} has two tiles", t.id);
-            let (sub, _, _) = target(t);
-            if let Some(title) = t.title {
-                assert!(en.contains(title), "{title} has no English");
-                assert!(include_str!("settings_view.rs").contains(&format!("t!(\"{title}\")")), "{title} is the title of no row");
-            }
-            if t.id.starts_with("preset:") {
-                assert!(t.home.is_some() && t.title.is_some(), "{}: a preset names its page and its card", t.id);
-                continue;
-            }
-            let place = place_of(t.id).unwrap_or_else(|| panic!("{} is no setting", t.id));
-            assert_ne!(place.role, Role::Bookkeeping, "{}", t.id);
-            assert_eq!(Some(sub), crate::settings_reset::sub_of_field(t.id), "{}: the tile goes to another page than its home", t.id);
-            assert!(t.title.is_some() || crate::settings_view::row_of_id(t.id).is_some_and(|r| r.1.is_some()), "{}: no title", t.id);
-        }
-        assert_eq!(MOST_ASKED.len(), 12);
-        for (id, ..) in FEATURES.iter().filter(|f| !f.0.starts_with("org:")) {
-            let place = place_of(id).unwrap_or_else(|| panic!("{id} is no setting"));
-            assert_ne!(place.role, Role::Bookkeeping, "{id}");
-        }
-        assert!(crate::settings_reset::fields_on(crate::settings_nav::Sub::Overview).is_empty(), "the Overview is the home of nothing");
-    }
-
-    /// The last changes: each changed field once, newest first, with its old value; bookkeeping left out; at most twenty; a field
-    /// changed again takes its place at the top. Undo puts the old value back, also one the file wrote no key for.
-    #[test]
-    fn recently_changed_keeps_the_old_values_and_undo_puts_them_back() {
-        let d = Settings::default();
-        let before = toml::Table::try_from(&d).unwrap();
-        let s = Settings { show_hidden: !d.show_hidden, starts: 9, ..Default::default() };
-        let after = toml::Table::try_from(&s).unwrap();
-        let keep = |f: &str| f != "starts";
-        let list = recorded(&before, &after, &[], 5, keep).unwrap();
-        assert_eq!(list.len(), 1, "{list:?}");
-        assert_eq!(list[0].0, "show_hidden");
-        assert_eq!(list[0].2, 5);
-        assert!(recorded(&after, &after, &list, 6, keep).is_none(), "nothing changed, nothing kept");
-        // undo
-        let back = with_old_value(&s, "show_hidden", &list[0].1).unwrap();
-        assert_eq!(back.show_hidden, d.show_hidden);
-        assert_eq!(back.starts, 9, "only the field goes back");
-        // a field with no key before (an empty old value) loses its key again
-        let t = toml::Table::new();
-        let mut later = t.clone();
-        later.insert("some_colour".into(), toml::Value::String("#FFFFFF".into()));
-        let l = recorded(&t, &later, &[], 1, |_| true).unwrap();
-        assert_eq!(l[0], ("some_colour".to_string(), String::new(), 1));
-        // the cap, and a field changed again moves to the top
-        let many: Vec<(String, String, i64)> = (0..25).map(|i| (format!("f{i}"), String::new(), i)).collect();
-        let l = recorded(&before, &after, &many, 99, keep).unwrap();
-        assert_eq!(l.len(), 20);
-        assert_eq!(l[0].0, "show_hidden");
-        let again = recorded(&after, &before, &l, 100, keep).unwrap();
-        assert_eq!(again.iter().filter(|e| e.0 == "show_hidden").count(), 1);
-        assert_eq!(again[0], ("show_hidden".to_string(), list_value(&after, "show_hidden"), 100));
-        // the default's own tiles' fields are recordable settings
-        for f in ["show_hidden", "menu_show_all"] {
-            assert!(super::recordable(f), "{f}");
-        }
-        assert!(!super::recordable("starts") && !super::recordable("settings_recent") && !super::recordable("window"));
-        // a merged choice (design 4.7) is one change of its row, whichever of its switches changed, and its Undo puts all of them
-        // back: the taskbar layout's 0 to 1 changes only dock_left_centre, which has no row of its own.
-        // Linux uses a dock_page stub without the taskbar layout or scroll volume helpers (#5071).
-        #[cfg(windows)]
-        {
-            let layout = |v: u8| {
-                let mut s = Settings::default();
-                crate::dock_page::set_taskbar_layout(&mut s, v);
-                s
-            };
-            let (zero, one) = (layout(0), layout(1));
-            let l = recorded(&toml::Table::try_from(&zero).unwrap(), &toml::Table::try_from(&one).unwrap(), &[], 7, super::recordable).unwrap();
-            assert_eq!(l.len(), 1, "{l:?}");
-            assert_eq!(l[0].0, "dock_apps_left");
-            let back = with_old_value(&one, &l[0].0, &l[0].1).unwrap();
-            assert_eq!(crate::dock_page::taskbar_layout_of(&back), 0);
-            // the scroll choice from "the app's volume" to "the system's": one record, and Undo turns the overall switch off again (with
-            // only dock_scroll_volume put back, both would be on and read as the system's volume still)
-            let app = Settings { dock_scroll_volume: true, dock_scroll_volume_overall: false, ..Default::default() };
-            let mut system = app.clone();
-            crate::dock_page::set_scroll_volume(&mut system, 2);
-            assert_ne!(crate::dock_page::scroll_volume_of(&system), crate::dock_page::scroll_volume_of(&app));
-            let l = recorded(&toml::Table::try_from(&app).unwrap(), &toml::Table::try_from(&system).unwrap(), &[], 8, super::recordable).unwrap();
-            assert_eq!(l.iter().map(|e| e.0.as_str()).collect::<Vec<_>>(), ["dock_scroll_volume"]);
-            let back = with_old_value(&system, &l[0].0, &l[0].1).unwrap();
-            assert_eq!((back.dock_scroll_volume, back.dock_scroll_volume_overall), (true, false));
-            // what Tab does, from the round to the other pane: one record, and Undo gives the round back
-            let round = Settings { tab_focus_cycle: true, ..Default::default() };
-            let other = Settings { tab_switches_panes: true, ..Default::default() };
-            let l_tab = recorded(&toml::Table::try_from(&round).unwrap(), &toml::Table::try_from(&other).unwrap(), &[], 9, super::recordable).unwrap();
-            assert_eq!(l_tab.iter().map(|e| e.0.as_str()).collect::<Vec<_>>(), ["tab_focus_cycle"]);
-            let back = with_old_value(&other, &l_tab[0].0, &l_tab[0].1).unwrap();
-            assert_eq!((back.tab_focus_cycle, back.tab_switches_panes), (true, false));
-            // a merged row's other field that has a row of its own (the style's maximized backdrop) stays a record of its own
-            assert!(crate::dock_page::merged_row_of("dock_maximized_backdrop").is_none());
-            // the old value in words, as the row says it (design 4.6): a labelled switch, the Dock's merged choice, the scroll's
-            let rows = super::recent_rows(&Settings { settings_recent: vec![l[0].clone(), list[0].clone()], ..system.clone() });
-            let words: Vec<Option<String>> = rows.into_iter().map(|r| r.and_then(|r| r.2)).collect();
-            let tr = |on: bool| if on { crate::t!("Açık") } else { crate::t!("Kapalı") }.to_string();
-            assert_eq!(words, [Some(crate::t!("Uygulamanın sesi").to_string()), Some(tr(d.show_hidden))]);
-        }
-    }
-
-    fn list_value(t: &toml::Table, f: &str) -> String {
-        let mut one = toml::Table::new();
-        one.insert(f.to_string(), t.get(f).unwrap().clone());
-        toml::to_string(&one).unwrap()
-    }
-
-    /// Design 4.3 (M31): a NEW_IN version marks the running version's settings, its betas too, and no other version's.
-    #[test]
-    fn a_new_in_version_is_the_running_one_or_its_beta() {
-        assert!(super::new_in_this_version("1.3.5", "1.3.5-beta.2"));
-        assert!(super::new_in_this_version("1.3.5", "1.3.5"));
-        assert!(!super::new_in_this_version("1.3.4", "1.3.5"));
-        for (f, v) in super::NEW_IN {
-            assert!(crate::settings_view::row_of_id(f).is_some_and(|r| r.1.is_some()), "{f} has no row to mark");
-            assert!(!v.is_empty());
-        }
-        if super::NEW_IN.is_empty() {
-            assert!(!super::is_new_title("Dock boyutu"));
-        }
     }
 }

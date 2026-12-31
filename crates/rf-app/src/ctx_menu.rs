@@ -71,50 +71,12 @@ pub(crate) fn find_bridge() {
     }
 }
 
-/// The add-on RustyTree's id in `addons.json`, and the name of the key it writes for "Scan with RustyTree" in Windows' menu, which
-/// is that entry's verb (told by it: the entry's text is in RustyTree's language).
-const RUSTYTREE: &str = "rustytree";
 
-static HAS_RUSTYTREE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Looks whether RustyTree is installed: at the start and after an add-on came or went, so that a menu does not ask the disk for it
-/// while it opens. Reads a file: call it off the interface thread.
-pub(crate) fn find_rustytree() {
-    HAS_RUSTYTREE.store(crate::addons::installed(RUSTYTREE).is_some(), std::sync::atomic::Ordering::Relaxed);
-}
 
-/// Whether the menu of the folder or drive `dir` has our "Scan with RustyTree" row. (The caller knows about archives.)
-pub(crate) fn scans_with_rustytree(dir: &std::path::Path, cx: &App) -> bool {
-    rustytree_row_wanted(cx.global::<crate::settings::Settings>().menu.rustytree, HAS_RUSTYTREE.load(std::sync::atomic::Ordering::Relaxed), dir)
-}
 
-/// Not for a folder on an FTP site or a server's list of shares: neither is a folder RustyTree could read.
-fn rustytree_row_wanted(on: bool, installed: bool, dir: &std::path::Path) -> bool {
-    on && installed && !rf_win::ftp::is_remote(dir) && rf_win::network::server_root(dir).is_none()
-}
 
-/// "Scan with RustyTree": the add-on, started on `dir`.
-pub(crate) fn rustytree_row(dir: &std::path::Path) -> Item {
-    let dir = dir.to_path_buf();
-    Item::action(t!("RustyTree ile tara"), icon(L::LayoutPanelLeft), move |_, cx| {
-        let dir = dir.clone();
-        cx.spawn(async move |cx| {
-            // (asked now, not kept from before: an update of the add-on moves its program)
-            let Some(exe) = cx.background_spawn(async { crate::addons::program(RUSTYTREE) }).await else {
-                log::warn!("rustytree: no program to start");
-                return;
-            };
-            // the folder is an argument of its own, so a space in it or the backslash of `D:\` needs no care
-            let _ = cx.update(|cx| crate::addons_page::start_program_with(exe, vec![dir], cx));
-        })
-        .detach();
-    })
-}
 
-/// Whether `it` is the entry RustyTree itself puts in Windows' menu: left out of "Show more options" where our own row stands.
-fn is_rustytree_entry(it: &ShellItem) -> bool {
-    it.verb.eq_ignore_ascii_case(RUSTYTREE)
-}
 
 #[cfg(windows)]
 fn bridge_file(items: &[PathBuf], single_dir: bool, in_archive: bool) -> Option<&PathBuf> {
@@ -147,26 +109,6 @@ fn bridge_row(me: &Me, exe: &'static PathBuf, path: PathBuf) -> Item {
     }))
 }
 
-/// "Pin to Start" for one shortcut, while the dock's own Start is in use (issue 4730). The dock does the pinning.
-#[cfg(windows)]
-fn pin_to_start_row(me: &Me, items: &[PathBuf], single_dir: bool, in_archive: bool, cx: &App) -> Option<Item> {
-    let s = cx.global::<crate::settings::Settings>();
-    let [link] = items else { return None };
-    if !(crate::dock::parts::dock_runs(s) && s.dock_own_start && rf_win::dock::startpins::takes(link, single_dir)) || in_archive || rf_win::ftp::is_remote(link) {
-        return None;
-    }
-    let link = link.clone();
-    Some(Item::action(t!("Başlat'a sabitle"), icon(L::Pin), act(me, move |_, w, cx| {
-        let link = link.clone();
-        cx.spawn_in(w, async move |this, cx| {
-            // (a notice: `show_error` puts its text in place of the folder's list)
-            if !cx.background_spawn(async move { crate::dock::control::send_pin_path(&link) }).await {
-                let _ = this.update_in(cx, |_, w, cx| crate::prompt::notice(t!("Başlat'a sabitle"), t!("Başlat'a sabitlenemedi.").into(), w, cx));
-            }
-        })
-        .detach();
-    })))
-}
 
 /// A menu action that runs on the folder view.
 fn act(me: &Me, f: impl Fn(&mut FolderView, &mut Window, &mut Context<FolderView>) + 'static) -> impl Fn(&mut Window, &mut App) + 'static {
@@ -290,7 +232,7 @@ impl FolderView {
             if background || self.selected_is_single_dir() {
                 menu.items.push(Item::action(t!("Yapıştır"), icon(L::ClipboardPaste), act(&me, move |v, w, cx| {
                     if background { v.paste(w, cx); } else { v.paste_into_selected(w, cx); }
-                })).enabled(crate::ops::cloud_clipboard() || crate::archive_view::can_paste_files()));
+                })).enabled(crate::archive_view::can_paste_files()));
             }
             if background {
                 menu.items.push(Item::action(t!("Yenile"), icon(L::RotateCw), act(&me, |v, _, cx| v.refresh(cx))));
@@ -386,8 +328,6 @@ impl FolderView {
         // Our own "Set as desktop background" stands for one picture: Windows' row of the same name goes then (issue 2007: both were
         // listed). With several pictures it stays, since Windows makes a slideshow of them and ours does not.
         let own_wallpaper = !background && items.len() == 1 && rf_win::fileactions::is_image(&items[0]);
-        // (as `items_menu` decides it: the row and the entry it replaces go together)
-        let own_scan = !background && items.len() == 1 && self.selected_is_single_dir() && scans_with_rustytree(&items[0], cx);
         let MenuJob { first: rx, later: rx_later, open_with: rx_ow } = job;
         let menu_weak = menu_view.downgrade();
         // "Open with" on its own thread (issue 2115, 2756): it must not wait for the menu job above.
@@ -484,9 +424,6 @@ impl FolderView {
                         if own_wallpaper {
                             shell.retain(|it| !it.verb.eq_ignore_ascii_case("setdesktopwallpaper"));
                         }
-                        if own_scan {
-                            shell.retain(|it| !is_rustytree_entry(it));
-                        }
                         split_shell_items(&me, session, shell, background, &send_names, cx)
                     }
                     Err(e) => {
@@ -496,11 +433,7 @@ impl FolderView {
                 };
                 let _ = _open_with;
                 // (inalterm as the terminal: Windows Terminal's packaged "Open in Terminal" goes; our row, named inalterm, stays)
-                let mut packaged = packaged;
-                if rf_win::shell::is_inalterm_selected() {
-                    packaged.retain(|p| !rf_win::pkgverbs::is_windows_terminal_family(&p.family));
-                }
-                let more = with_packaged(packaged, more, &cx.global::<crate::settings::Settings>().menu, &names);
+                                let more = with_packaged(packaged, more, &cx.global::<crate::settings::Settings>().menu, &names);
                 let inline = cx.global::<crate::settings::Settings>().menu.effective_inline_more();
                 if let Some(m) = menu_weak.upgrade() {
                     m.update(cx, |m, cx| {
@@ -626,7 +559,7 @@ impl FolderView {
         if self.location().path().is_some_and(|p| rf_win::network::server_root(p).is_some()) {
             return Vec::new();
         }
-        let paste_ok = crate::ops::cloud_clipboard() || crate::archive_view::can_paste();
+        let paste_ok = crate::archive_view::can_paste();
         if !with_items {
             let paste_ok = paste_ok && !self.lists_shares();
             return vec![
@@ -795,7 +728,7 @@ impl FolderView {
         {
             v.push(bridge_row(me, exe, file.clone()));
         }
-        if explorer_theme && (crate::ops::cloud_clipboard() || crate::archive_view::can_paste()) {
+        if explorer_theme && crate::archive_view::can_paste() {
             v.push(
                 Item::action(
                     t!("Yapıştır"),
@@ -861,12 +794,7 @@ impl FolderView {
                 cx.emit(FolderEvent::OpenInNewTab(Location::DiskUsage(d.clone())))
             })));
         }
-        // (in the short menu too: whoever installs the add-on wants it at hand, and its own entry was a submenu away)
-        if single_dir && !in_archive && scans_with_rustytree(&target_dir, cx) {
-            v.push(rustytree_row(&target_dir));
-        }
         #[cfg(windows)]
-        v.extend(pin_to_start_row(me, items, single_dir, in_archive, cx));
         match pin_kind(items, single_dir).filter(|_| mp.pin) {
             Some(false) => {
                 let d = target_dir.clone();
@@ -1072,18 +1000,6 @@ impl FolderView {
         if full && mp.convert && !in_archive && folders && let Some(rows) = folder_convert_rows(items) {
             v.push(Item::sub(t!("Resimleri dönüştür"), icon(L::Replace), rows));
         }
-        // a .torrent file, with HyperDownload installed: downloaded next to it
-        if items.len() == 1
-            && items[0].extension().is_some_and(|e| e.eq_ignore_ascii_case("torrent"))
-            && items[0].is_file()
-            && crate::addons::installed(crate::hyperdownload::ID).is_some()
-        {
-            let file = items[0].clone();
-            v.push(Item::action(t!("hyperdownload ile indir"), icon(L::Download), move |_, cx| {
-                let dir = file.parent().map(|d| d.to_path_buf()).unwrap_or_default();
-                crate::hyperdownload::download_torrent(file.clone(), dir, cx)
-            }));
-        }
         let extract_from = v.len();
         if mp.compress && !items.is_empty() && items.iter().all(|p| rf_archive::is_supported(p)) {
             v.push(extract_item(items, cx));
@@ -1123,9 +1039,6 @@ impl FolderView {
             let shelf_items = items.to_vec();
             v.push(Item::action(t!("Rafa ekle"), icon(L::Inbox), act(me, move |_, _, cx| cx.emit(FolderEvent::AddToShelf(shelf_items.clone())))).hint(crate::keymap_editor::menu_keys("Ctrl+Shift+S", cx)));
         }
-        if !in_archive && crate::ferry::running(cx) {
-            v.push(Item::sub(t!("Ferry ile gönder"), icon(L::Send), crate::ferry::menu_items(items, cx)));
-        }
         if !self.is_search() && !in_archive && crate::bulk_rename::can_bulk_rename(items) {
             let b = items.to_vec();
             v.push(Item::action(t!("Toplu yeniden adlandır…"), icon(L::PencilLine), act(me, move |_, _, cx| cx.emit(FolderEvent::BulkRename(b.clone())))).hint("F2"));
@@ -1157,9 +1070,6 @@ impl FolderView {
             ));
         }
         if single_dir && can_open_terminal(&target_dir) {
-            if let Some(row) = inalterm_row(&target_dir) {
-                v.push(row);
-            }
         }
         if self.home_target().is_some() {
             // Home's recent items: take one off this list (issue 2360). The file stays, and Windows' own recent items are left
@@ -1284,10 +1194,6 @@ impl FolderView {
         if !in_archive && !shares {
             v.push(Item::action(t!("Kısayol yapıştır"), icon(L::ClipboardPaste), act(me, |v, w, cx| v.paste_shortcuts(w, cx))).enabled(rf_win::clipboard::has_files()));
         }
-        // HyperDownload installed: a link downloaded into this folder (it was only in the command palette)
-        if !in_archive && !shares && !rf_win::ftp::is_remote(dir) && crate::addons::installed(crate::hyperdownload::ID).is_some() {
-            v.push(Item::action(t!("Bağlantıdan indir…"), icon(L::Download), act(me, |v, w, cx| v.download_from_link(w, cx))));
-        }
         // the other pane to this folder (issue 2881); a folder's own menu has "Open in other pane" for the folder clicked
         if self.dual {
             let here = self.location().clone();
@@ -1317,9 +1223,6 @@ impl FolderView {
                 cx.emit(FolderEvent::OpenInNewTab(Location::DiskUsage(d.clone())))
             })));
         }
-        if !in_archive && !shares && !self.is_search() && scans_with_rustytree(dir, cx) {
-            v.push(rustytree_row(dir));
-        }
         let show_hidden = self.filter.show_hidden;
         if mp.show_hidden {
             v.push(Item::action(t!("Gizli öğeleri göster"), icon(L::Eye), act(me, |v, _, cx| v.toggle_hidden(cx))).checked(show_hidden).hint(crate::keymap_editor::menu_keys("Ctrl+H", cx)));
@@ -1336,9 +1239,6 @@ impl FolderView {
                 .hint(crate::keymap_editor::menu_keys("Ctrl+Shift+`", cx)),
                 &d,
             ));
-            if let Some(row) = inalterm_row(dir) {
-                v.push(row);
-            }
         }
         // the folder organizer: only where the folder has rules
         if !self.is_search() && crate::organizer::has_rules_for(dir, cx) {
@@ -1407,36 +1307,13 @@ fn with_admin_terminal(row: Item, dir: &std::path::Path) -> Item {
 pub(crate) fn terminal_rows(dir: &std::path::Path) -> Vec<Item> {
     let d = dir.to_path_buf();
     let mut rows = vec![with_admin_terminal(Item::action(terminal_labels().0, icon(L::SquareTerminal), move |_, _| open_terminal(d.clone())), dir)];
-    rows.extend(inalterm_row(dir));
     rows
 }
 
-/// The "Open in inalterm" row beside the terminal's own, with its administrator button: only while inalterm is installed and is NOT
-/// the terminal chosen. When it is, the terminal row itself is inalterm's (`terminal_labels`) and a second one showed the same row
-/// twice (the user, 2026-12-23); and the row had no way to start inalterm as administrator.
-fn inalterm_row(dir: &std::path::Path) -> Option<Item> {
-    if !inalterm_row_wanted(crate::addons::installed(INALTERM).is_some(), rf_win::shell::is_inalterm_selected()) {
-        return None;
-    }
-    let (d, a) = (dir.to_path_buf(), dir.to_path_buf());
-    Some(
-        Item::action(t!("inalterm'de aç"), icon(L::SquareTerminal), move |_, _| open_in_inalterm(d.clone()))
-            .side(L::ShieldCheck, t!("inalterm'de yönetici olarak aç"), true, move |_, _| open_in_inalterm_admin(a.clone())),
-    )
-}
 
-/// Whether the menus get a row of inalterm's own next to the terminal row (see `inalterm_row`).
-fn inalterm_row_wanted(installed: bool, chosen_terminal: bool) -> bool {
-    installed && !chosen_terminal
-}
 
-/// The terminal rows' names: "Open in inalterm" while inalterm is rustyfiles' terminal (it replaces Windows Terminal's own row in
-/// the menus, user 2026-12-23), else "Open in terminal". (open, as administrator)
+/// The terminal rows' names (open, as administrator).
 pub(crate) fn terminal_labels() -> (&'static str, &'static str) {
-    #[cfg(windows)]
-    if rf_win::shell::is_inalterm_selected() {
-        return (t!("inalterm'de aç"), t!("inalterm'de yönetici olarak aç"));
-    }
     (t!("Terminalde aç"), t!("Terminalde yönetici olarak aç"))
 }
 
@@ -1599,8 +1476,6 @@ pub enum BarMenu {
     Compress,
     /// The optional Extract button: the "Çıkar" submenu for the selected archives (discussion 677).
     Extract,
-    /// The optional Ferry button: the "Ferry ile gönder" submenu for the selection, the devices nearby in one click.
-    Ferry,
 }
 
 impl FolderView {
@@ -1659,14 +1534,6 @@ impl FolderView {
                     }
                     extract_menu(&sel)
                 }
-            }
-            BarMenu::Ferry => {
-                let sel = self.selection_paths();
-                // (members of an archive have no file of their own to send, as in the right-click menu)
-                if sel.is_empty() || sel.iter().any(|p| crate::archive_view::split(p).is_some() && !p.exists()) {
-                    return;
-                }
-                crate::ferry::menu_items(&sel, cx)
             }
             BarMenu::More(no_room) => {
                 // (what it holds: `MORE_KEYS`, less what `more_left_out` takes away)
@@ -2629,10 +2496,6 @@ pub(crate) fn can_open_terminal(dir: &std::path::Path) -> bool {
 }
 
 pub(crate) fn open_terminal(d: PathBuf) {
-    if rf_win::shell::is_inalterm_selected() && crate::addons::installed(INALTERM).is_some() {
-        open_in_inalterm(d);
-        return;
-    }
     std::thread::spawn(move || {
         if can_open_terminal(&d) {
             let _ = rf_win::shell::open_terminal(&d);
@@ -2640,51 +2503,12 @@ pub(crate) fn open_terminal(d: PathBuf) {
     });
 }
 
-/// The terminal add-on's id in `addons.json` (inalterm, `gelenmedya/inalterm`).
-pub(crate) const INALTERM: &str = "inalterm";
 
-/// What inalterm is started with: the folder, and rustyfiles' theme and language, so its window matches from its first frame (as
-/// HyperTask is started, `dock::actions::addon_launch`). The folder is an argument of its own, so a space in it needs no quoting.
-fn inalterm_args(dir: &std::path::Path, lang: &str, theme: crate::settings::ThemePref) -> Vec<std::ffi::OsString> {
-    vec!["--cwd".into(), dir.as_os_str().to_owned(), "--theme".into(), theme.code().into(), "--lang".into(), lang.into()]
-}
 
-/// "Open in inalterm": the terminal add-on, started in `d`. Off the UI thread, as [`open_terminal`]; only where a terminal can start.
-pub(crate) fn open_in_inalterm(d: PathBuf) {
-    let args = inalterm_args(&d, crate::i18n::active().code(), crate::settings::theme_override());
-    std::thread::spawn(move || {
-        if !can_open_terminal(&d) {
-            return;
-        }
-        let Some(exe) = crate::addons::program(INALTERM) else { return };
-        if let Err(e) = std::process::Command::new(&exe).args(&args).spawn() {
-            log::warn!("inalterm: could not start {}: {e}", exe.display());
-        }
-    });
-}
 
-/// "Open in inalterm as administrator" (Windows asks for permission). Off the UI thread, as [`open_in_inalterm`].
-pub(crate) fn open_in_inalterm_admin(d: PathBuf) {
-    let args: Vec<String> = inalterm_args(&d, crate::i18n::active().code(), crate::settings::theme_override()).iter().map(|a| a.to_string_lossy().into_owned()).collect();
-    std::thread::spawn(move || {
-        if !can_open_terminal(&d) {
-            return;
-        }
-        let Some(exe) = crate::addons::program(INALTERM) else { return };
-        if let Err(e) = rf_win::shell::run_elevated(&exe, &args, &d) {
-            log::warn!("inalterm (admin): could not start {}: {e:#}", exe.display());
-        }
-    });
-}
 
 /// "Open in Terminal as administrator" (Windows asks for permission). Off the UI thread, as [`open_terminal`].
 pub(crate) fn open_terminal_admin(d: PathBuf) {
-    // inalterm as the terminal chosen: it is the one that starts as administrator (the user, 2026-12-18: the row opened Windows
-    // Terminal whatever was chosen)
-    if rf_win::shell::is_inalterm_selected() && crate::addons::installed(INALTERM).is_some() {
-        open_in_inalterm_admin(d);
-        return;
-    }
     std::thread::spawn(move || {
         if can_open_terminal(&d)
             && let Err(e) = rf_win::shell::open_terminal_admin(&d)
@@ -3282,13 +3106,6 @@ mod terminal_tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    #[test]
-    fn inalterm_gets_the_folder_theme_and_language() {
-        let dir = Path::new(r"C:\Users\x\a folder");
-        let args = super::inalterm_args(dir, "ru-RU", crate::settings::ThemePref::Black);
-        let want: Vec<std::ffi::OsString> = ["--cwd", r"C:\Users\x\a folder", "--theme", "black", "--lang", "ru-RU"].iter().map(Into::into).collect();
-        assert_eq!(args, want, "the folder stays one argument, spaces and all");
-    }
 
     #[test]
     fn only_ctrl_shift_click_opens_the_terminal_as_administrator() {
@@ -3693,8 +3510,8 @@ pub(crate) fn names_of_target(target: &ShellTarget) -> Vec<String> {
 }
 
 /// Fills the "more" submenu of an open menu with the shell's items for `target` (sidebar,
-/// drives…); `me` receives "Rename" if the shell asks for it. `own_scan`: the menu has our "Scan with RustyTree" row.
-pub fn load_shell_more(menu: WeakEntity<fluent_menu::MenuView>, target: ShellTarget, own_scan: bool, me: Me, cx: &mut App) {
+/// drives…); `me` receives "Rename" if the shell asks for it.
+pub fn load_shell_more(menu: WeakEntity<fluent_menu::MenuView>, target: ShellTarget, me: Me, cx: &mut App) {
     let inline = !cx.global::<crate::settings::Settings>().menu.shell_submenu;
     // When shell extensions are listed inline, hold "more" back before `present_menu` runs (the popup waits up to
     // `SHELL_WAIT` whenever a "more" row is present), so a slow shell never flashes "Show more options" first.
@@ -3713,7 +3530,7 @@ pub fn load_shell_more(menu: WeakEntity<fluent_menu::MenuView>, target: ShellTar
             let pending = match r {
                 Ok((session, shell)) => {
                     let is_hidden = |it: &ShellItem| !it.verb.is_empty() && HIDDEN_VERBS.contains(&it.verb.to_ascii_lowercase().as_str());
-                    let keep: Vec<ShellItem> = shell.into_iter().filter(|it| !is_hidden(it) && !(own_scan && is_rustytree_entry(it))).collect();
+                    let keep: Vec<ShellItem> = shell.into_iter().filter(|it| !is_hidden(it)).collect();
                     let items = to_items(&me, session, &tidy(keep), cx);
                     Pending::Ready(Rc::new(without_hidden_commands(items, &cx.global::<crate::settings::Settings>().menu, &names)))
                 }
@@ -4247,32 +4064,8 @@ mod move_to_tests {
 
 #[cfg(test)]
 mod shell_group_menu_tests {
-    #[test]
-    fn rustytree_gets_a_row_for_folders_it_can_read() {
-        let wanted = |on, installed, dir: &str| super::rustytree_row_wanted(on, installed, std::path::Path::new(dir));
-        assert!(wanted(true, true, r"C:\Demo\my folder"));
-        assert!(wanted(true, true, "D:\\"));
-        assert!(!wanted(false, true, r"C:\Demo"), "switched off in Settings");
-        assert!(!wanted(true, false, r"C:\Demo"), "not installed");
-        assert!(!wanted(true, true, "ftp://host/folder"));
-        assert!(!wanted(true, true, "sftp://host/folder"));
-    }
 
-    #[test]
-    fn rustytrees_own_entry_is_told_by_its_key_not_by_its_text() {
-        let item = |label: &str, verb: &str| super::ShellItem { id: 0, label: label.into(), hint: None, mnemonic: None, verb: verb.into(), icon: None, enabled: true, checked: false, separator: false, children: vec![], deferred: None };
-        assert!(super::is_rustytree_entry(&item("Przeskanuj w RustyTree", "RustyTree")));
-        assert!(!super::is_rustytree_entry(&item("Scan with RustyTree", "")));
-        assert!(!super::is_rustytree_entry(&item("Scan with RustyTree", "another")));
-    }
 
-    #[test]
-    fn inalterm_gets_a_row_of_its_own_only_when_it_is_not_the_terminal() {
-        // (when it is the terminal chosen, the terminal row already is inalterm's: a second one doubled it, the user 2026-12-23)
-        assert!(super::inalterm_row_wanted(true, false));
-        assert!(!super::inalterm_row_wanted(true, true));
-        assert!(!super::inalterm_row_wanted(false, false));
-    }
 
     #[test]
     fn several_items_at_a_root_get_a_real_archive_name() {

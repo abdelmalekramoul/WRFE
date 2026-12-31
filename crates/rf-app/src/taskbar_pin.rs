@@ -61,7 +61,7 @@ fn ask(window: &mut Window, cx: &mut App) {
     let origin = window.window_handle();
     window.refresh();
     cx.spawn(async move |cx| {
-        let ready = cx.background_executor().spawn(async { taskbar_pin::prepare(crate::installer::window_app_id()) }).await;
+        let ready = cx.background_executor().spawn(async { taskbar_pin::prepare(crate::about::window_app_id()) }).await;
         let answer = match ready {
             Ok(true) => match taskbar_pin::ask() {
                 Ok(answer) => answer.await.map(Some),

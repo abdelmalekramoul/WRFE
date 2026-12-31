@@ -255,53 +255,8 @@ pub(crate) fn theme_preview(p: &Palette, v: View, theme: crate::settings::ThemeP
     frame(light, p.border).child(body).into_any_element()
 }
 
-/// Dock style, as `dock_page::style_of` numbers it: three islands, one bar while a window is maximised, always one bar, one island.
-pub(crate) fn dock_style_preview(p: &Palette, v: View, style: u8) -> AnyElement {
-    let island = p.text_secondary.opacity(0.55);
-    let mut s = screen(p);
-    if style == 3 {
-        return s.child(v.mid(16., 44., PREVIEW_W - 32., 8., island)).into_any_element();
-    }
-    if style == 1 {
-        // a maximised window above the bar
-        s = s.child(v.wide(0., 0., 40., p.selection));
-    }
-    if style >= 1 {
-        s = s.child(v.wide(2., 43., 10., p.text_secondary.opacity(0.30)));
-    }
-    s.child(v.left(8., 44., 22., 8., island)).child(v.mid(38., 44., 40., 8., island)).child(v.right(86., 44., 22., 8., island)).into_any_element()
-}
 
-/// Taskbar layout, as `dock_page::taskbar_layout_of` numbers it: Start at the left and the apps in the middle, both in the middle,
-/// everything at the left.
-pub(crate) fn taskbar_preview(p: &Palette, v: View, layout: u8) -> AnyElement {
-    let start = p.accent;
-    let app = p.text_secondary.opacity(0.7);
-    let (start_x, apps_x) = match layout {
-        1 => (36., 46.),
-        2 => (6., 16.),
-        _ => (6., 42.),
-    };
-    let start = if layout == 1 { v.mid(start_x, 44., 8., 8., start) } else { v.left(start_x, 44., 8., 8., start) };
-    let mut s = screen(p).child(v.wide(2., 42., 12., p.text_secondary.opacity(0.25))).child(start);
-    for i in 0..4 {
-        let x = apps_x + i as f32 * 10.;
-        s = s.child(if layout == 2 { v.left(x, 44., 8., 8., app) } else { v.mid(x, 44., 8., 8., app) });
-    }
-    s.into_any_element()
-}
 
-/// Dock position: at the bottom, the top, the left or the right edge (0..3 as the position entry numbers them).
-pub(crate) fn position_preview(p: &Palette, v: View, at: u8) -> AnyElement {
-    let dock = p.text_secondary.opacity(0.55);
-    let bar = match at {
-        1 => v.mid(20., 8., 74., 8., dock),
-        2 => v.left(6., 10., 8., 42., dock),
-        3 => v.right(PREVIEW_W - 14., 10., 8., 42., dock),
-        _ => v.mid(20., 44., 74., 8., dock),
-    };
-    screen(p).child(bar).into_any_element()
-}
 
 /// A preview that is the choice's icon (Space opens: three programs, nothing to draw of them).
 pub(crate) fn icon_preview(p: &Palette, ic: L) -> AnyElement {
@@ -315,7 +270,6 @@ pub(crate) fn glass_preview(p: &Palette, v: View, preset: Option<crate::glass_pr
     let mut s = frame(p.accent.opacity(0.25), p.border).child(v.wide(0., 14., 6., p.accent.opacity(0.6))).child(v.wide(0., 27., 6., p.text.opacity(0.35))).child(v.wide(0., 45., 6., p.accent.opacity(0.6)));
     let (window_glass, dock_glass) = match preset {
         Some(Preset::Everywhere) => (true, true),
-        Some(Preset::DockOnly) => (false, true),
         Some(Preset::None) => (false, false),
         None => (true, false),
     };
@@ -425,44 +379,5 @@ fn undo_note(cx: &mut App) {
     }
     if let Ok(back) = Settings::parse_lenient_pub(&toml::to_string(&now).unwrap_or_default()) {
         settings::update(cx, move |s| *s = back);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{View, card_columns, changed_besides, columns, note_text};
-    use crate::settings::Settings;
-
-    /// The cards fill the row: side by side where they fit, on even lines where they don't, each at least 132 px wide.
-    #[test]
-    fn cards_share_the_row() {
-        assert_eq!(card_columns(898., 4), 4);
-        assert_eq!(card_columns(552., 4), 4);
-        // three would fit: two and two instead of three and one
-        assert_eq!(card_columns(551., 4), 2);
-        assert_eq!(card_columns(450., 3), 3);
-        assert_eq!(card_columns(400., 5), 2);
-        assert_eq!(card_columns(100., 4), 1);
-        assert_eq!(columns(898., 12, 96.), 8);
-        // the narrowest card shows the previews as they are written; a wide one larger, but no taller than a card should be
-        assert_eq!(View::of(552., 4), View { w: 116., h: 56., k: 1. });
-        let wide = View::of(898., 3);
-        assert!(wide.w > 270. && wide.h == 96., "{wide:?}");
-        // the page not measured yet
-        assert_eq!((card_columns(0., 4), View::of(0., 4).k), (4, 1.));
-    }
-
-    /// The line names what else a pick changed and leaves out the row's own fields.
-    #[test]
-    fn a_pick_says_what_else_it_changed() {
-        let d = Settings::default();
-        let mut s = d.clone();
-        s.dock_backdrop_always = true;
-        s.dock_reserve = !d.dock_reserve;
-        assert_eq!(changed_besides(&d, &s, &["dock_backdrop_always", "dock_maximized_backdrop"]), ["dock_reserve"]);
-        crate::dock_page::while_turkish(|| {
-            assert!(note_text(&["dock_reserve"]).contains("Dock için ekranda yer ayır"), "{}", note_text(&["dock_reserve"]));
-        });
-        assert!(changed_besides(&d, &d, &[]).is_empty());
     }
 }

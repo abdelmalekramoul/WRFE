@@ -110,8 +110,7 @@ pub struct DiskUsageView {
 impl DiskUsageView {
     pub fn new(root: PathBuf, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
-            // on a spinning NTFS disk with the administrator switch on, the file table comes first (#1155); the walk is the fallback
-            scan: Some(DiskScan::start_with(root.clone(), crate::admin_helper::fast_tree)),
+            scan: Some(DiskScan::start(root.clone())),
             root,
             progress: (0, 0),
             tree: None,
@@ -143,7 +142,7 @@ impl DiskUsageView {
             return;
         }
         self.reopen = self.tree.as_ref().map(|t| t.path(self.cur));
-        self.scan = Some(DiskScan::start_with(self.root.clone(), crate::admin_helper::fast_tree));
+        self.scan = Some(DiskScan::start(self.root.clone()));
         self.tree = None;
         self.progress = (0, 0);
         self.cur = 0;
@@ -510,7 +509,7 @@ fn category_of(t: &DiskTree, id: u32) -> icons::Category {
 }
 
 fn count(n: u64) -> String {
-    crate::bench_view::count(n)
+    crate::preview::group(n)
 }
 
 impl Render for DiskUsageView {

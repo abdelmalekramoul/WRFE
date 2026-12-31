@@ -75,10 +75,6 @@ impl Here {
         if !cx.try_global::<Settings>()?.quick_search_commands {
             return None;
         }
-        #[cfg(windows)]
-        if cx.active_window().is_some_and(|w| w.downcast::<crate::shell::desktop::DesktopView>().is_some()) {
-            return Some((TargetKind::Desktop, 0));
-        }
         Some(rf_win::look::target::foreground_target()).filter(|(kind, _)| matches!(kind, TargetKind::Desktop | TargetKind::Explorer))
     }
 

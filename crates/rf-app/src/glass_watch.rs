@@ -110,39 +110,7 @@ pub fn panel_fill(dark: bool, fallback: bool) -> gpui::Hsla {
     rf_ui::glass::panel_fill(dark, fallback, crate::settings::glass_available(), None)
 }
 
-/// [`panel_fill`] for the dock's popups: with Settings > Dock > "Flat background" a popup that has no glass is a solid panel, not
-/// the dense see-through one (there is nothing blurred behind it, and the switch asks for no glass at all).
-pub fn dock_panel_fill(dark: bool, fallback: bool) -> gpui::Hsla {
-    let plain = crate::dock::look::plain();
-    let flat = plain || crate::dock::look::popup_no_glass();
-    if crate::dock::look::follows_app_theme() {
-        if !fallback {
-            let theme_dark = match crate::settings::theme_override() {
-                crate::settings::ThemePref::Light => false,
-                crate::settings::ThemePref::Dark | crate::settings::ThemePref::Black => true,
-                crate::settings::ThemePref::System => dark,
-            };
-            return rf_ui::glass::panel_fill(dark, false, true, crate::themes::popup_card(theme_dark));
-        }
-        let p = crate::dock::look::app_theme(dark);
-        let mut c = if !flat && p.custom_card {
-            p.card_bg
-        } else {
-            gpui::rgb(crate::dock::look::solid_bar_rgb(&p).0).into()
-        };
-        c.a = if plain || !crate::settings::glass_available() { 1.0 } else { rf_ui::tokens::popup::DOCK_WASH };
-        return c;
-    }
-    flat_panel_fill(dark, fallback, flat)
-}
 
-fn flat_panel_fill(dark: bool, fallback: bool, flat: bool) -> gpui::Hsla {
-    let mut c = panel_fill(dark, fallback);
-    if fallback && flat {
-        c.a = 1.0;
-    }
-    c
-}
 
 /// The glass behind one popup window (menu level, dropdown list, flyout). Lives in the popup's view: dropping it, or [`release`],
 /// takes the glass off the window.
@@ -167,60 +135,13 @@ impl PopupGlass {
         Self::start_with(hwnd, dark, true)
     }
 
-    /// [`start_panel`](Self::start_panel) for a small panel that wants a THIN edge: the glass's rim band is at most `rim_cap` CSS px
-    /// wide (`rf_win::glass::set_rim_cap`, set before the window is attached; it goes when the glass is released).
-    pub fn start_panel_thin_rim(hwnd: isize, dark: bool, rim_cap: f32) -> PopupGlass {
-        rf_win::glass::set_rim_cap(hwnd, Some(rim_cap));
-        Self::start_with(hwnd, dark, true)
-    }
 
-    /// [`start_panel`](Self::start_panel) for a panel that is a SHAPE inside its window while an island grows into it (the dock's
-    /// `grow_host.rs`): the glass is `shape` (x, y, w, h in the window's device px) with `radius_px`, cuts its own corners, and the
-    /// caller moves both with `rf_win::glass::set_options`. The system's rounding is not asked for here: the caller has put it away
-    /// (`rf_win::dock::grow::set_frameless`).
-    pub fn start_panel_shaped(hwnd: isize, dark: bool, shape: [f32; 4], radius_px: f32) -> PopupGlass {
-        let opts = rf_win::glass::GlassOptions { dark, radius_px: Some(radius_px), cut_corners: true, shape: Some(shape), shadow: None, notch_ear: None };
-        Self::start_with_options(hwnd, dark, true, Some(opts))
-    }
 
-    /// [`start_panel`](Self::start_panel) for a popup of the dock: with "Flat background" on there is no glass, the popup keeps its
-    /// solid fill ([`dock_panel_fill`]).
-    pub fn start_dock_panel(hwnd: isize, dark: bool) -> PopupGlass {
-        Self::flat_or(hwnd, || Self::start_panel(hwnd, dark))
-    }
 
-    /// [`start_panel_thin_rim`](Self::start_panel_thin_rim) for a popup of the dock, see [`start_dock_panel`](Self::start_dock_panel).
-    pub fn start_dock_panel_thin_rim(hwnd: isize, dark: bool, rim_cap: f32) -> PopupGlass {
-        Self::flat_or(hwnd, || Self::start_panel_thin_rim(hwnd, dark, rim_cap))
-    }
 
-    /// [`start_dock_panel`](Self::start_dock_panel) for a panel of an island (Start, the calendar...) that opens in a window of its own,
-    /// whose corners the system cuts: the nearest it has to Settings > Dock > "Corner roundness of the panels", 8 px at most. The glass
-    /// follows them. (A panel that grows out of an island cuts its own, `grow_host.rs`. Menus, tips and the panels of others keep theirs.)
-    pub fn start_island_panel(hwnd: isize, dark: bool) -> PopupGlass {
-        let radius = rf_win::dock::layout::panel_radius();
-        if hwnd != 0 && radius != rf_win::dock::layout::PANEL_RADIUS {
-            rf_win::window::set_corners_near(hwnd, radius);
-        }
-        Self::start_dock_panel(hwnd, dark)
-    }
 
-    /// [`start_panel_shaped`](Self::start_panel_shaped) for a popup of the dock, see [`start_dock_panel`](Self::start_dock_panel).
-    pub fn start_dock_panel_shaped(hwnd: isize, dark: bool, shape: [f32; 4], radius_px: f32) -> PopupGlass {
-        Self::flat_or(hwnd, || Self::start_panel_shaped(hwnd, dark, shape, radius_px))
-    }
 
-    /// Whether a panel of the dock opened now gets glass (see [`start_dock_panel`](Self::start_dock_panel)).
-    pub fn dock_panel_gets_glass() -> bool {
-        crate::settings::glass_available() && !crate::dock::look::plain() && !crate::dock::look::popup_no_glass()
-    }
 
-    fn flat_or(hwnd: isize, glassy: impl FnOnce() -> PopupGlass) -> PopupGlass {
-        if crate::dock::look::plain() || crate::dock::look::popup_no_glass() {
-            return Self::without_glass(hwnd);
-        }
-        glassy()
-    }
 
     /// A popup that never gets glass: it keeps its plain fill and the engine is not asked.
     /// While the dock follows the app's theme a dock panel's window is reused across opens and may still hold the glass of a HyperGlass material the
@@ -593,14 +514,6 @@ mod tests {
         assert!(!m.recover_after_wake());
     }
 
-    #[test]
-    fn with_a_flat_dock_a_popup_without_glass_is_solid_and_one_over_glass_is_not_touched() {
-        for dark in [true, false] {
-            assert_eq!(flat_panel_fill(dark, true, true).a, 1.0);
-            assert_eq!(flat_panel_fill(dark, true, false), panel_fill(dark, true));
-            assert_eq!(flat_panel_fill(dark, false, true), panel_fill(dark, false));
-        }
-    }
 
     #[test]
     fn a_popup_window_without_a_handle_keeps_its_fill_and_does_not_crash() {

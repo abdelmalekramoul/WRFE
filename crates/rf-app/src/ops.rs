@@ -22,114 +22,13 @@ use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use crate::folder_view::{FolderView, RenameInput};
 use rf_win::ctxmenu::{ExtraItem, MENU_NEW_FOLDER, MENU_NEW_TEXT};
 
-#[cfg(windows)]
-use crate::hyperdrive::transfer::edit::{self, Edit};
 
-#[cfg(windows)]
-fn cloud_edit(
-    view: WeakEntity<FolderView>, (generation, folder): (u64, rf_core::hyperdrive::CloudPath), edit: Edit, cx: &mut App,
-) {
-    use crate::status_center;
-    let address = folder.address();
-    let mut folders = std::collections::HashSet::from([address.clone()]);
-    let mut listed = Vec::new();
-    let title = match &edit {
-        Edit::Create { base, .. } => format!("{base} — {}", folder.name()),
-        Edit::Rename { old, new, dir } => {
-            if *dir {
-                folders.extend(folder.child(old).map(|p| p.address()));
-                folders.extend(folder.child(new).map(|p| p.address()));
-            }
-            format!("{} — {old} → {new}", t!("Yeniden adlandır"))
-        }
-        Edit::Delete(items) => {
-            for (name, dir) in items {
-                if let Some(p) = folder.child(name) {
-                    if *dir { folders.insert(p.address()); }
-                    listed.push(p.address());
-                }
-            }
-            let what = if items.len() == 1 { items[0].0.clone() } else { crate::i18n::items(items.len()) };
-            format!("{} — {what}", t!("Siliniyor"))
-        }
-    };
-    let title = format!("hyperdrive · {title}");
-    let rename = matches!(&edit, Edit::Create { .. }) && crate::settings::starts_rename_after_create(cx.global::<crate::settings::Settings>());
-    let (tx, rx) = std::sync::mpsc::channel();
-    let id = status_center::start_with_id(cx, title, move |tracker| {
-        let mut selected = None;
-        let result = edit::run(generation, folder, edit, &tracker, &mut selected);
-        if let Some(name) = selected { let _ = tx.send(name); }
-        result
-    }, Some(Box::new(move |ok, cx| {
-        if ok && crate::hyperdrive::is_current(generation) && let Ok(name) = rx.try_recv() {
-            let _ = view.update(cx, |v, _| {
-                if v.location().cloud_address() == Some(address.as_path()) {
-                    v.expect_new_item_listed(name, rename);
-                }
-            });
-        }
-        // A cancelled move or purge can already have changed part of the tree.
-        crate::workspace::reread_cloud(&folders, cx);
-    })));
-    status_center::mark_cloud(cx, id);
-    status_center::set_names(cx, id, &listed);
-}
 
-// A cloud copy is private to this process. The clipboard thread orders it
-// with ordinary cuts and pastes, including a Ctrl+V immediately after Ctrl+X.
-#[cfg(windows)]
-struct CloudClip {
-    sequence: u32,
-    generation: u64,
-    paths: Vec<PathBuf>,
-    kind: Transfer,
-}
 
-#[cfg(windows)]
-static CLOUD_CLIP: parking_lot::Mutex<Option<CloudClip>> = parking_lot::Mutex::new(None);
 
-#[cfg(windows)]
-fn current_clip() -> parking_lot::MutexGuard<'static, Option<CloudClip>> {
-    let mut clip = CLOUD_CLIP.lock();
-    if clip.as_ref().is_some_and(|c| c.sequence != rf_win::clipboard::sequence() || !crate::hyperdrive::is_current(c.generation)) {
-        *clip = None;
-    }
-    clip
-}
 
-pub(crate) fn cloud_clipboard() -> bool {
-    #[cfg(windows)]
-    { current_clip().is_some() }
-    #[cfg(not(windows))]
-    { false }
-}
 
-pub(crate) fn cancel_cloud_cut() -> bool {
-    #[cfg(windows)]
-    {
-        let mut clip = current_clip();
-        if clip.as_ref().is_some_and(|c| c.kind == Transfer::Move) {
-            *clip = None;
-            return true;
-        }
-    }
-    false
-}
 
-fn cloud_paste() -> Option<(Vec<PathBuf>, Transfer)> {
-    #[cfg(windows)]
-    {
-        let mut clip = current_clip();
-        let c = clip.as_ref()?;
-        if c.kind == Transfer::Move {
-            return Some((clip.take()?.paths, Transfer::Move));
-        }
-        Some((c.paths.clone(), c.kind))
-    }
-    #[cfg(not(windows))]
-    { None }
-}
 
 const MENU_NEW_TAB: u32 = 1;
 const MENU_PIN: u32 = 2;
@@ -151,15 +50,11 @@ const MENU_OTHER_MOVE: u32 = 20;
 const MENU_EXTRACT_SMART: u32 = 21;
 const MENU_EXTRACT_PICK: u32 = 22;
 const MENU_TERMINAL_ADMIN: u32 = 23;
-const MENU_HYPERDOWNLOAD: u32 = 24;
-const MENU_FERRY: u32 = 25;
 const MENU_COPY_NAME: u32 = 26;
 const MENU_COPY_STEM: u32 = 27;
 const MENU_REMOVE_TAG: u32 = 28;
 const MENU_REFRESH: u32 = 29;
 const MENU_CLEAR_TAGS: u32 = 30;
-/// The rows of the classic menu's second menu for Ferry: a device nearby each, then the settings.
-const MENU_FERRY_BASE: u32 = 10_000;
 
 /// Whether one of our own rows in the classic menu ([`FolderView::show_native_menu`]) is shown under Settings › Context menu, by
 /// the same switches as in our right-click menu (`ctx_menu`): issue 620, with "Always the classic Windows menu" on the rows switched
@@ -686,25 +581,6 @@ impl FolderView {
     }
 
     pub fn copy_to_clipboard(&mut self, kind: Transfer, _window: &mut Window, cx: &mut Context<Self>) {
-        #[cfg(windows)]
-        if self.location().cloud_address().is_some() {
-            let Some(generation) = crate::hyperdrive::transfer::generation() else { return };
-            let paths = self.transfer_sources();
-            if paths.is_empty() { return }
-            crate::cut_marks::cutting(None);
-            let (tx, rx) = oneshot::channel();
-            rf_win::sta::run_clipboard(move |owner| {
-                if let Ok(sequence) = rf_win::clipboard::clear_with_sequence(owner) {
-                    *CLOUD_CLIP.lock() = Some(CloudClip { sequence, generation, paths, kind });
-                }
-                let _ = tx.send(());
-            });
-            cx.spawn(async move |_, cx| {
-                let _ = rx.await;
-                cx.update(|cx| cx.refresh_windows());
-            }).detach();
-            return;
-        }
         if matches!(self.location(), rf_core::Location::Shell { .. }) {
             // items of a phone: copied out with the shell's engine; a cut deletes them from the device once they were pasted
             crate::shell_view::copy_items(cx, self.selection_shell(), kind == rf_win::fileops::Transfer::Move);
@@ -1104,25 +980,9 @@ impl FolderView {
     fn paste_now(&mut self, dir: PathBuf, origin: AnyWindowHandle, cx: &mut Context<Self>) {
         // GetClipboardData can block on a slow source app (delayed rendering).
         let (tx, rx) = oneshot::channel();
-        let server = rf_win::ftp::is_remote(&dir);
         rf_win::sta::run_clipboard(move |owner| {
-            let private = if server { None } else { cloud_paste() };
-            let _ = tx.send(private.or_else(|| rf_win::clipboard::get_files(owner).map_err(|e| log::warn!("paste: {e:#}")).ok().flatten()));
+            let _ = tx.send(rf_win::clipboard::get_files(owner).map_err(|e| log::warn!("paste: {e:#}")).ok().flatten());
         });
-        if rf_core::hyperdrive::is_cloud(&dir) {
-            // No shell, text, image or virtual-file fallback for a cloud destination.
-            cx.spawn(async move |_, cx| {
-                if let Ok(Some((paths, kind))) = rx.await {
-                    let cut = paths.clone();
-                    cx.update(|cx| crate::status_center::transfer_paste(cx, origin, kind, paths, dir, move |arrived, _| {
-                        if !arrived.is_empty() && !cut.iter().any(|p| rf_core::hyperdrive::is_cloud(p)) {
-                            crate::cut_marks::pasted(kind, &cut);
-                        }
-                    }));
-                }
-            }).detach();
-            return;
-        }
         if rf_win::ftp::is_remote(&dir) {
             // FTP or SFTP: upload the clipboard files, folders with all they hold (the panes there are read again when it is over)
             let url = dir.to_string_lossy().into_owned();
@@ -1170,14 +1030,6 @@ impl FolderView {
                             return;
                         }
                     }
-                    // a link on the clipboard, with HyperDownload installed: offered for download into this folder
-                    if let Pasted::Text(text) = &made
-                        && crate::hyperdownload::is_link(text.trim())
-                        && crate::addons::installed(crate::hyperdownload::ID).is_some()
-                    {
-                        crate::hyperdownload::offer_pasted_link(text.trim().to_string(), dir.clone(), cx);
-                        return;
-                    }
                     // a picture or text: a file of it here, with the rename box on it (issue 151)
                     if !matches!(&made, Pasted::Text(t) if t.trim().is_empty()) {
                         paste_as_file(made, dir.clone(), this.clone(), cx);
@@ -1197,9 +1049,6 @@ impl FolderView {
                     });
                 };
                 match clip {
-                    Some((paths, kind)) if paths.iter().any(|p| rf_core::hyperdrive::is_cloud(p)) => {
-                        crate::status_center::transfer_paste(cx, origin, kind, paths, dir, select);
-                    }
                     // items cut in the Recycle Bin: the shell restores them here under their own names (`rf_win::recycle::cut`)
                     #[cfg(target_os = "linux")]
                     Some((paths, _)) if paths.iter().any(|p| rf_win::recycle::in_bin(p)) => {
@@ -1292,37 +1141,8 @@ impl FolderView {
 
     /// Deletes the selection, asking first per Settings → "Confirm before deleting".
     pub fn delete_selected(&mut self, permanent: bool, window: &mut Window, cx: &mut Context<Self>) {
-        #[cfg(windows)]
-        if self.location().cloud_address().is_some() {
-            let Some(target) = self.cloud_target() else { return };
-            let items = self.cloud_selection();
-            if items.is_empty() { return }
-            let what = if items.len() == 1 { format!("“{}”", items[0].0) } else { crate::i18n::items(items.len()) };
-            let mut message = format!("{what} — {}\n\n{}", target.1.address().display(), t!("Silinen öğeler Windows Geri Dönüşüm Kutusu'na taşınmaz. Bu işlem rustyfiles içinde geri alınamaz."));
-            if items.iter().any(|(_, dir)| *dir) {
-                message.push(' ');
-                message.push_str(t!("Seçili klasörlerin tüm içeriği de silinecek."));
-            }
-            let view = cx.entity().downgrade();
-            crate::prompt::show(t!("hyperdrive üzerinden silinsin mi?"), Some(message), None, vec![
-                crate::prompt::Button::new(t!("Sil"), crate::prompt::Kind::Danger, move |_, _, cx| {
-                    cloud_edit(view.clone(), target.clone(), Edit::Delete(items.clone()), cx);
-                    Ok(())
-                }),
-                crate::prompt::Button::cancel(),
-            ], window, cx);
-            return;
-        }
         if self.shell_dest().is_some() {
             self.delete_in_shell(window, cx);
-            return;
-        }
-        if !permanent && matches!(self.location(), rf_core::Location::Downloads) {
-            if let Some(dv) = self.downloads.clone() {
-                dv.update(cx, |v, cx| {
-                    v.delete_selected(window, cx);
-                });
-            }
             return;
         }
         let paths = match (self.location(), self.analysis()) {
@@ -1496,13 +1316,6 @@ impl FolderView {
 
     /// New folder or text file in a folder of the file system (or an archive, or an FTP server), then its rename box.
     pub fn create_new_here(&mut self, folder: bool, cx: &mut Context<Self>) {
-        #[cfg(windows)]
-        if self.location().cloud_address().is_some() {
-            let Some(target) = self.cloud_target() else { return };
-            let base = if folder { t!("Yeni klasör") } else { t!("Yeni metin belgesi") }.to_string();
-            cloud_edit(cx.entity().downgrade(), target, Edit::Create { base, dir: folder }, cx);
-            return;
-        }
         if self.shell_read_only(cx) {
             return;
         }
@@ -1774,8 +1587,6 @@ impl FolderView {
 
     pub fn begin_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.location().cloud_address().is_some() {
-            #[cfg(windows)]
-            if self.cloud_target().is_none() || self.selected.len() > 1 { return }
         } else if self.shell_read_only(cx) {
             return;
         }
@@ -1885,20 +1696,6 @@ impl FolderView {
             let msg = format!("{}\n\n{}", new_name, crate::t!("Dosya adı şu karakterleri içeremez: \\ / : * ? \" < > | ve nokta ile bitemez."));
             crate::prompt::notice(title, msg, window, cx);
             cx.notify();
-            return false;
-        }
-        #[cfg(windows)]
-        if self.location().cloud_address().is_some() {
-            cx.notify();
-            let Some(target) = self.cloud_target() else { return false };
-            if new_name.is_empty() || new_name == old { return true }
-            let dir = self.entry(ei).is_dir();
-            let confirm = confirm_extension_change(&old, &new_name, dir, window, cx);
-            cx.spawn(async move |this, cx| {
-                if let Some(reply) = confirm && !reply.await.unwrap_or(false) { return }
-                let edit = Edit::Rename { old, new: new_name, dir };
-                let _ = cx.update(|cx| cloud_edit(this, target, edit, cx));
-            }).detach();
             return false;
         }
         // Inside an archive: rewrite the archive with the new name. An archive file ITSELF splits as its own root, with an empty
@@ -2047,7 +1844,7 @@ impl FolderView {
                 item(MENU_REFRESH, t!("Yenile\tCtrl+R")),
                 ExtraItem { enabled: !shares, ..item(MENU_NEW_FOLDER, t!("Yeni klasör\tCtrl+Shift+N")) },
                 ExtraItem { enabled: !shares, ..item(MENU_NEW_TEXT, t!("Yeni metin belgesi")) },
-                ExtraItem { id: MENU_PASTE, label: t!("Yapıştır\tCtrl+V").into(), enabled: !shares && (cloud_clipboard() || crate::archive_view::can_paste()) },
+                ExtraItem { id: MENU_PASTE, label: t!("Yapıştır\tCtrl+V").into(), enabled: !shares && crate::archive_view::can_paste() },
                 item(MENU_TERMINAL, crate::ctx_menu::terminal_labels().0),
                 item(MENU_TERMINAL_ADMIN, crate::ctx_menu::terminal_labels().1),
                 item(MENU_COPY_PATH, t!("Yolu kopyala")),
@@ -2082,14 +1879,6 @@ impl FolderView {
                 }
                 v.push(item(MENU_EXTRACT_PICK, t!("Şuraya çıkar…")));
             }
-            // a .torrent file, with HyperDownload installed, as in our menu (issue 641)
-            if items.len() == 1
-                && items[0].extension().is_some_and(|e| e.eq_ignore_ascii_case("torrent"))
-                && items[0].is_file()
-                && crate::addons::installed(crate::hyperdownload::ID).is_some()
-            {
-                v.push(item(MENU_HYPERDOWNLOAD, t!("hyperdownload ile indir")));
-            }
             v.push(item(MENU_ZIP, t!("ZIP olarak sıkıştır")));
             v.push(item(MENU_7Z, t!("7z olarak sıkıştır")));
             v.push(item(MENU_TAGS, t!("Etiketle…")));
@@ -2099,11 +1888,6 @@ impl FolderView {
                 v.push(item(MENU_CLEAR_TAGS, t!("Tüm etiketleri kaldır")));
             }
             v.push(item(MENU_SHELF, t!("Rafa ekle\tCtrl+Shift+S")));
-            // as in our own menu, where it is a submenu (issue 1074: "Send with Ferry" was missing with "Always the classic
-            // Windows menu" on); here it opens a second menu with the devices, as "Tag…" does
-            if crate::ferry::running(cx) && !items.iter().any(|p| crate::archive_view::split(p).is_some() && !p.exists()) {
-                v.push(item(MENU_FERRY, t!("Ferry ile gönder")));
-            }
             if self.dual {
                 if single_dir {
                     v.push(item(MENU_OTHER_OPEN, t!("Diğer panelde aç")));
@@ -2157,7 +1941,7 @@ impl FolderView {
             });
             // Read the clipboard right here on the shell thread; the UI starts the transfer.
             let clip = if r == MenuOutcome::Custom(MENU_PASTE) {
-                cloud_paste().or_else(|| rf_win::clipboard::get_files(owner).ok().flatten())
+                rf_win::clipboard::get_files(owner).ok().flatten()
             } else {
                 None
             };
@@ -2227,12 +2011,6 @@ impl FolderView {
                     crate::status_center::extract_to(cx, tag_items.clone(), to);
                 }
                 MenuOutcome::Custom(MENU_EXTRACT_PICK) => crate::status_center::extract_pick(cx, tag_items.clone()),
-                MenuOutcome::Custom(MENU_HYPERDOWNLOAD) => {
-                    if let Some(file) = tag_items.first() {
-                        let dir = file.parent().map(|d| d.to_path_buf()).unwrap_or_default();
-                        crate::hyperdownload::download_torrent(file.clone(), dir, cx)
-                    }
-                }
                 MenuOutcome::Custom(id @ (MENU_ZIP | MENU_7Z)) => {
                     let format = if id == MENU_ZIP { rf_archive::Format::Zip } else { rf_archive::Format::SevenZ };
                     if let Some(first) = tag_items.first() {
@@ -2263,7 +2041,6 @@ impl FolderView {
                     crate::tags::update(cx, |t| t.clear(&tag_items));
                     cx.notify();
                 }
-                MenuOutcome::Custom(MENU_FERRY) => v.ferry_menu(tag_items.clone(), cx),
                 MenuOutcome::Custom(MENU_SHELF) => cx.emit(crate::folder_view::FolderEvent::AddToShelf(tag_items.clone())),
                 MenuOutcome::Custom(MENU_OTHER_OPEN) => {
                     cx.emit(crate::folder_view::FolderEvent::OpenInOtherPane(rf_core::Location::Path(target_dir.clone())))
@@ -2287,88 +2064,10 @@ impl FolderView {
         .detach();
     }
 
-    #[cfg(windows)]
-    pub(crate) fn open_cloud_files(&self, items: &[u32], cx: &mut Context<Self>) {
-        let Some((generation, folder)) = self.cloud_target() else { return };
-        let files: Vec<_> = items.iter().filter_map(|&i| {
-            let entry = self.entries.get(i as usize).filter(|e| !e.is_dir())?;
-            folder.child(&entry.name)
-        }).collect();
-        if files.is_empty() { return; }
-        let sort = self.sort;
-        let view = cx.entity().downgrade();
-        crate::hyperdrive::transfer::temp::tracked(generation, files, cx, move |result, cx| {
-            let Some(mut copies) = result else { return };
-            let Some(view) = view.upgrade() else { return };
-            if view.read(cx).cloud_target() != Some((generation, folder)) { return; }
-            std::thread::spawn(move || {
-                if crate::hyperdrive::transfer::generation() != Some(generation) { return; }
-                copies.retain();
-                if copies.paths.len() == 1 {
-                    if rf_win::openrules::open_in_order(&copies.paths[0], sort.key, sort.dir == rf_core::SortDir::Asc).is_err() {
-                        log::warn!("hyperdrive: could not open the downloaded file");
-                    }
-                } else {
-                    rf_win::openrules::open_many(std::mem::take(&mut copies.paths), sort);
-                }
-            });
-        });
-    }
 
-    #[cfg(windows)]
-    fn drag_cloud_files(&self, grabbed: u32, window: &mut Window, cx: &mut Context<Self>) {
-        use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
-        let Some((generation, folder)) = self.cloud_target() else { return };
-        let Some(button) = rf_win::dnd::held_drag_button() else { return };
-        let items = self.cloud_selection();
-        if items.iter().any(|(_, dir)| *dir) {
-            crate::prompt::notice(t!("hyperdrive dosya aktarımı"), t!("Klasörleri aktarmak için Kopyala ve Yapıştır komutlarını kullanın.").to_string(), window, cx);
-            return;
-        }
-        let Some(entry) = self.entries.get(grabbed as usize) else { return };
-        let Some(first) = folder.child(&entry.name) else { return };
-        let files: Vec<_> = items.into_iter().filter_map(|(name, _)| folder.child(&name)).collect();
-        if !files.contains(&first) { return; }
-        let files = from_grabbed(files, Some(&first));
-        let ui_thread = unsafe {
-            let _ = windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
-            windows::Win32::System::Threading::GetCurrentThreadId()
-        };
-        let finished = Arc::new(AtomicBool::new(false));
-        let done = finished.clone();
-        let cancel = crate::hyperdrive::transfer::temp::tracked(generation, files, cx, move |result, _| {
-            done.store(true, Ordering::Relaxed);
-            let Some(mut copies) = result else { return };
-            // The first drag waits for the STA's hidden window to be created.
-            std::thread::spawn(move || rf_win::sta::run_drag(move |owner| {
-                if crate::hyperdrive::transfer::generation() != Some(generation) || !rf_win::dnd::drag_button_down(button) { return; }
-                match rf_win::dnd::drag_downloads(owner, ui_thread, &copies.paths, button) {
-                    Ok(effect) if effect.0 != 0 => copies.retain(),
-                    Ok(_) => {}
-                    Err(_) => log::warn!("hyperdrive: could not drag downloaded files"),
-                }
-            }));
-        });
-        if let Some(cancel) = cancel {
-            // A release over another window never reaches our mouse-up handler.
-            cx.spawn(async move |_, cx| {
-                while !finished.load(Ordering::Relaxed) && !cancel.load(Ordering::Relaxed) {
-                    if !rf_win::dnd::drag_button_down(button) {
-                        cancel.store(true, Ordering::Relaxed);
-                        break;
-                    }
-                    cx.background_executor().timer(std::time::Duration::from_millis(16)).await;
-                }
-            }).detach();
-        }
-    }
 
     /// Starts an OLE drag of the selection (to Explorer, the desktop, another tab…). `grabbed`: the entry the press was on.
     pub fn start_drag_out(&mut self, grabbed: u32, _window: &mut Window, _cx: &mut Context<Self>) {
-        #[cfg(windows)]
-        if self.location().cloud_address().is_some() {
-            return self.drag_cloud_files(grabbed, _window, _cx);
-        }
         let items = from_grabbed(self.selection_paths(), self.path_of(grabbed).as_ref());
         // Members of an archive: Windows' own ZIP folder would hand them over as virtual files, which our windows (and many programs)
         // cannot take, so a drop on the sidebar did nothing. Up to a size they are extracted first and dragged as real files, as WinRAR
@@ -2650,42 +2349,6 @@ impl FolderView {
         .detach();
     }
 
-    /// Second popup of the classic menu's "Send with Ferry": the devices nearby, and Ferry's settings (issue 1074).
-    pub fn ferry_menu(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
-        let peers = crate::ferry::peers(cx);
-        let mut items: Vec<ExtraItem> = peers.iter().enumerate().map(|(i, p)| ExtraItem { id: MENU_FERRY_BASE + i as u32, label: p.name.clone(), enabled: true }).collect();
-        if items.is_empty() {
-            items.push(ExtraItem { id: MENU_FERRY_BASE - 1, label: t!("Yakında cihaz yok").to_string(), enabled: false });
-        }
-        let settings_id = MENU_FERRY_BASE + peers.len() as u32;
-        items.push(ExtraItem { id: settings_id, label: t!("Ferry ayarları…").to_string(), enabled: true });
-        let (tx, rx) = oneshot::channel::<Option<u32>>();
-        rf_win::sta::run(move |owner| {
-            #[cfg(windows)]
-            let pos = {
-                let mut pt = POINT::default();
-                unsafe {
-                    let _ = GetCursorPos(&mut pt);
-                }
-                (pt.x, pt.y)
-            };
-            #[cfg(not(windows))]
-            let pos = (0, 0);
-            let _ = tx.send(rf_win::ctxmenu::show_simple(owner, pos, &items));
-        });
-        cx.spawn(async move |_, cx| {
-            if let Ok(Some(id)) = rx.await {
-                cx.update(|cx| {
-                    if id == settings_id {
-                        crate::ferry::open_settings(cx);
-                    } else if let Some(peer) = id.checked_sub(MENU_FERRY_BASE).and_then(|i| peers.get(i as usize)) {
-                        crate::ferry::send(peer, paths.clone(), cx);
-                    }
-                });
-            }
-        })
-        .detach();
-    }
 
     pub fn pin(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
         // (issue 2027: a pin left every listing on Loading for good; these lines say how far it got)

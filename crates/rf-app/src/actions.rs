@@ -70,7 +70,6 @@ gpui::actions!(
         RenameItem,
         NewFolder,
         NewTextFile,
-        DownloadFromLink,
         ShowContextMenu,
         CopyPath,
         CopyName,
@@ -745,8 +744,6 @@ mod tests {
     #[test]
     fn saved_shortcuts_keep_their_action_names() {
         assert_eq!(NewTab.name(), "rustyfiles::NewTab");
-        #[cfg(windows)]
-        assert_eq!(crate::shell::desktop::IconsLarge.name(), "rustyfiles_desktop::IconsLarge");
     }
 
     fn key(keys: &str) -> Keystroke {
@@ -828,7 +825,7 @@ mod tests {
 
     #[test]
     fn parent_backspace_excludes_settings_and_other_non_list_pages() {
-        for page in [Location::Settings, Location::Home, Location::Downloads, Location::RecycleBin, Location::DiskUsage("C:\\test".into())] {
+        for page in [Location::Settings, Location::Home, Location::RecycleBin, Location::DiskUsage("C:\\test".into())] {
             for filter in [None, Some(true)] {
                 assert!(!parent_backspace_target(&page, false, filter, true, false, true));
             }

@@ -1496,7 +1496,7 @@ impl Places {
                 // and comes back once it is reconnected (the same switch the Dock's eject panel uses).
                 if std::env::var_os("RUSTYFILES_EJECT_FAKE").is_some() {
                     drives.retain(|d| d.letter != 'Z');
-                    if !crate::stopped_drives::is_stopped('Z', cx) {
+                    {
                         drives.push(Drive {
                             root: PathBuf::from("Z:\\"),
                             letter: 'Z',
@@ -1522,8 +1522,6 @@ impl Places {
                 p.pinned = pinned;
                 p.user_folders = user_folders;
                 p.drives = drives;
-                // a drive that is back in the active list (replugged or reconnected) leaves the disconnected rows
-                crate::stopped_drives::retain_present(&p.drives, cx);
                 p.libraries = libraries;
                 p.network = network;
                 p.loaded = true;

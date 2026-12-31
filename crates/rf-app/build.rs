@@ -24,6 +24,7 @@ fn build_info() {
     };
     println!("cargo:rustc-env=RUSTYFILES_COMMIT={hash}{}", if dirty { "+" } else { "" });
     println!("cargo:rustc-env=RUSTYFILES_BUILT={secs}");
+    println!("cargo:rustc-env=WRFE_BUILT={secs}");
     println!("cargo:rerun-if-env-changed=RUSTYFILES_STAMP_BUILD");
     // a new commit or a checkout rebuilds the stamp: HEAD, the branch it points at, packed refs
     // (refs live in the common dir when this is a worktree)

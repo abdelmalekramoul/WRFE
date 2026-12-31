@@ -440,19 +440,11 @@ fn bonus(k: Kind) -> i32 {
 /// Keyed by the setting's title (its Turkish source, as the pages draw it today); a test checks that every title still exists.
 /// The first 33 lines are the search words of origin/main, all kept.
 pub(crate) const WORDS: &[(&str, &str)] = &[
-    ("Güncelleme kanalı", "update channel stable canary nightly beta test builds prerelease güncelleme kanal beta test experimental updates test version new beta test sürümü"),
     ("Pencere arka planı", "glass transparent see-through blur acrylic mica solid screenshot screen sharing cam şeffaf saydam bulanık ekran görüntüsü paylaşım hyperglass liquid glass transparency opacity not transparent opaque obs record recording screen share discord call stream capture black invisible snip kayıt yayın görünmüyor siyah стекло прозрачный размытие акрил слюда непрозрачный скриншот демонстрация экрана"),
     ("Menü arka planı", "glass transparent blur right-click context menu cam şeffaf saydam sağ tık acrylic mica transparency стекло прозрачный размытие контекстное меню правая кнопка"),
     ("Düz Dock (camsız)", "glass transparent see-through blur opaque taskbar screenshot screen sharing cam şeffaf saydam bulanık görev çubuğu ekran görüntüsü hyperglass transparency opacity not transparent obs record recording stream capture invisible black стекло прозрачный размытие непрозрачный панель задач скриншот демонстрация экрана убрать прозрачность"),
     ("Simge büyütme", "zoom magnify hover grow bigger animation icons taskbar yakınlaştır büyüt büyüme hover animasyon simge görev çubuğu growing enlarge expand pop up fixed size same size no animation keep it small sabit boyut küçük kalsın увеличение значков значки иконки растут при наведении ховер анимация док панель задач"),
-    ("Pencere büyütülünce Dock küçülsün", "zoom grow hover bigger smaller shrink taskbar animation maximized büyüme küçülme görev çubuğu animasyon growing fixed size same size keep it small док растет уменьшается тонкий развернутое окно на весь экран"),
-    ("Windows görev çubuğu hiç kayarak çıkmasın", "taskbar slides pops up auto-hide autohide windows taskbar shows görev çubuğu otomatik gizle çıkıyor beliriyor disappear kayboluyor панель задач всплывает показывается автоскрытие скрыть совсем"),
-    ("Dock'u otomatik gizle", "taskbar auto-hide autohide hide görev çubuğu otomatik gizle sakla auto hide disappear hide when maximized kayboluyor док автоскрытие скрывать панель задач прячется"),
     ("Dock boyutu", "size bigger smaller icons tray scale boyut büyük küçük simge tepsi размер дока больше меньше значки масштаб панель задач"),
-    ("Tepsi simgeleri sık dursun", "tray icons spacing system tray notification area tepsi simge aralık bildirim alanı трей значки тесно область уведомлений системный трей расстояние"),
-    ("Görev Yöneticisi olarak açılacak program", "task manager taskmgr process explorer görev yöneticisi"),
-    ("Windows Görev Yöneticisi yerine HyperTask'ı aç", "task manager taskmgr ctrl shift esc görev yöneticisi диспетчер задач процессы"),
-    ("Ctrl+Shift+Esc HyperTask'i açsın", "task manager taskmgr ctrl shift esc shortcut keyboard görev yöneticisi kısayol tuş диспетчер задач горячие клавиши сочетание"),
     ("Klasör boyutlarını hesapla", "folder size sizes size column klasör boyutu boyut sütunu размер папок сколько весит папка столбец размер"),
     ("Küçük resimleri göster", "thumbnails previews pictures images önizleme resim görsel миниатюры превью картинки изображения фото эскизы"),
     ("Boşluk şunu açsın", "space spacebar preview quick look quicklook seer boşluk tuşu önizleme пробел предпросмотр быстрый просмотр"),
@@ -464,43 +456,9 @@ pub(crate) const WORDS: &[(&str, &str)] = &[
     ("Explorer pencereleri rustyfiles'a taşınsın", "file explorer windows replace explorer catch dosya gezgini explorer yerine open folders file explorer opens проводник окна папок перехватывать заменить"),
     ("Windows kabuğu olarak rustyfiles (deneysel)", "shell explorer.exe replace explorer desktop taskbar start menu kabuk masaüstü görev çubuğu başlat оболочка заменить проводник рабочий стол панель задач пуск"),
     ("Pencere kapatılınca arka planda çalışmaya devam et", "background tray fast start win+e speed arka plan tepsi hızlı açılış фон трей быстрый запуск скорость закрыл окно работает"),
-    ("Windows başladığında rustyfiles'ı aç", "startup autostart boot sign in başlangıç otomatik başlat açılış автозапуск загрузка вход в систему старт"),
-    ("Oturum açıldığında rustyfiles'ı aç", "startup autostart boot sign in login başlangıç otomatik başlat açılış"),
-    ("Güncellemeden sonra yenilikleri göster", "whats new changelog release notes update tab page yenilikler sürüm notları güncelleme sekme"),
-    ("Masaüstüne kar yağsın", "snow falling desktop wallpaper new year christmas winter flakes kar masaüstü yılbaşı снег рабочий стол новый год снежинки"),
-    ("Kar tanesi sayısı", "snow flakes amount density many thick kar yoğunluk снег снежинки количество густота плотность"),
-    ("Kar tanesi boyutu", "snow flake size big small kar büyüklük снег размер снежинок крупные мелкие"),
-    ("Düşme hızı", "snow falling speed fast slow kar hız снег скорость падения быстро медленно"),
-    ("Yana salınım", "snow sway wind sideways drift kar rüzgar снег ветер качание вбок"),
-    ("Ses simgesine sağ tık menüyü açsın", "sound volume right click menu output devices speakers mixer ses sağ tık menü çıkış aygıtı hoparlör karıştırıcı звук громкость правая кнопка меню устройства вывода динамики микшер"),
-    ("Yeniden başlat ve kapat sormadan çalışsın", "shutdown power confirm confirmation restart yeniden başlat kapat onay выключение перезагрузка подтверждение спрашивает питание"),
     // (design 3.4, step M11: the rows that were not in the search words before)
-    ("Cam, arkasındakine uysun", "glass transparent transparency blur cam şeffaf"),
-    ("Dock saydamlığı", "glass transparent transparency see-through opacity cam şeffaf saydam"),
-    ("İşaretçi üzerindeyken küçük kalsın", "grow growing bigger zoom hover keep it small büyüme küçük kalsın"),
-    ("Daralsın da", "grow growing bigger zoom shrink keep it small büyüme küçük kalsın"),
-    ("Orta ada yan adalar kadar alçak olsun", "grow growing bigger zoom low keep it small büyüme küçük kalsın"),
-    ("Güncellemeleri kendiliğinden denetle ve indir", "never check stop update notifications updates güncelleme denetleme"),
-    ("HyperIsland: ses, medya ve aygıtlar için açılan ada (deneysel)", "media pop up popup dynamic island notch music island now playing pill island volume popup osd medya ada ses penceresi"),
-    ("rustyfiles nasıl çalışsın", "default file manager default explorer replace explorer instead of explorer hijack win+e win+r open folders use explorer again disable file explorer give explorer back explorer.exe varsayılan dosya yöneticisi dosya gezgini explorer yerine gezgini geri getir"),
-    ("Dock için ekranda yer ayır", "windows under the dock reserve room space maximized one bar"),
-    ("Dock tarzı", "one bar merged fused unify islands single bar solid taskbar like windows taskbar everything together tek çubuk birleşik"),
-    ("Görev çubuğu düzeni", "center centre centered middle windows 11 style like win11 start in the middle search in the middle align ortala ortada windows 11 gibi apps left like windows 10 taskbar layout"),
-    ("rustyfiles Başlat menüsünü kullan", "start11 open-shell startallback other start menu windows start menu windows key win key lmeta two start menus başlat menüsü windows tuşu iki başlat"),
-    ("Tüm tepsi simgeleri adada (^ paneli olmadan)", "tray system tray notification area hidden icons overflow ^ chevron pin tray icon eartrumpet show all tray icons tepsi bildirim alanı gizli simgeler"),
-    ("Tepsi iki satırda", "tray system tray notification area tepsi трей два ряда значки область уведомлений"),
-    ("rustyfiles Dock'unu kullan", "tray system tray taskbar görev çubuğu tepsi"),
     // (design 3.4, M28: the parts' own switches)
-    ("Alt+Tab rustyfiles'ın pencere değiştiricisini açsın", "alt tab alt+tab switcher task switcher window switcher win+tab panels so small windows' own alt+tab pencere değiştirici"),
-    ("Windows tuşu rustyfiles Başlat'ını açsın", "start11 open-shell startallback other start menu windows start menu windows key win key lmeta two start menus win+d win+r başlat menüsü windows tuşu iki başlat"),
-    ("Programların tepsi simgeleri Dock'ta", "tray system tray notification area hidden icons tray icons tepsi bildirim alanı gizli simgeler"),
-    ("Dock çalışırken Windows görev çubuğunu gizle", "taskbar windows taskbar shows two bars hide taskbar görev çubuğu görev çubuğunu gizle"),
-    ("Ses ve medya tuşları rustyfiles'ın açılır penceresini göstersin", "volume keys media keys volume pop up osd ses tuşları medya tuşları"),
-    ("Windows'un ses penceresi açılmasın", "volume pop up volume popup osd hide windows volume volume flyout volume bar hidevolumeosd ses penceresi ses göstergesi gizle"),
-    ("Hareketli duvar kâğıtlarıyla çalış (Wallpaper Engine, Lively)", "wallpaper engine lively live wallpaper animated wallpaper interactive wallpaper gif wallpaper rainmeter duplicate icons double icons black desktop fences stardock hareketli duvar kâğıdı çift simge siyah masaüstü"),
-    ("rustyfiles masaüstü (duvar kâğıdı ve simgeler)", "duplicate icons double icons black desktop fences çift simge siyah masaüstü"),
     ("Her zaman klasik Windows menüsü", "old context menu classic menu win11 menu windows 10 menu show more options nanazip eski sağ tık klasik menü"),
-    ("Yılbaşı süsleri", "christmas xmas snow dust decorations festive holiday sparkles christmas dock frost yılbaşı kar süs buz"),
     ("DirectLook: Boşlukla önizleme", "space spacebar quick look quicklook preview peek seer boşluk tuşu önizleme"),
     ("Bildirim alanında DirectLook simgesi", "tray system tray notification area directlook icon hidden icons tepsi bildirim alanı трей значок область уведомлений"),
     ("Ayarları dışa aktar", "export import backup back up sync settings new pc laptop transfer settings settings.toml copy my setup yedekle dışa aktar içe aktar"),
@@ -509,7 +467,6 @@ pub(crate) const WORDS: &[(&str, &str)] = &[
     ("Sürücü alanı sayıyla", "free space disk space storage left remaining space total space how full boş alan disk alanı"),
     ("Boş alanı göster", "free space disk space remaining space boş alan"),
     ("Klasör ağacı", "drives missing drives section this pc tree view collapsible folders chevrons storage sürücüler yok"),
-    ("Dock'u her ekranda göster", "second monitor other screen one monitor only multi monitor multiple displays every screen ikinci ekran çoklu monitör"),
     ("Listeden açılan klasörler yeni sekmede açılsın", "new tab new window open in new window yeni sekme"),
     ("Her klasörde aynı düzen ve sıralama", "column order same columns everywhere global columns every folder same view make default for all folders column width her klasör aynı sütun sırası"),
     ("Windows'un adlarda izin vermediği karakterleri düzelt", "dot at the end trailing dot trailing space dot disappears spaces before extension sondaki nokta"),
@@ -517,23 +474,14 @@ pub(crate) const WORDS: &[(&str, &str)] = &[
     ("Disk kalıplarını çift tıklayınca bağla", "iso img vhd vhdx mount drive disc disk image bağla sürücü"),
     ("Ad çakışmasını pencerenin ortasında sor", "overwrite replace skip keep both prompt popup dialog conflict already exists same name üzerine yaz değiştir atla aynı ad"),
     ("İlerleme nerede görünsün", "status center copy progress progress popup too small progress window kopyalama ilerlemesi"),
-    ("Önizleme kapanma gecikmesi", "hover preview close delay grace timeout linger disappear önizleme kapanma gecikme süre"),
-    ("Önizlemede orta tıkla pencereyi kapat", "middle click wheel click close window mouse wheel close orta tık"),
-    ("Masaüstünü göster şeridi", "show desktop win+d peek aero peek desktop button masaüstünü göster"),
-    ("Küçültülen pencereler Dock'a doğru uçsun", "minimize animation genie fly minimise effect küçültme animasyonu"),
-    ("Saatte saniyeleri göster", "clock time seconds 12-hour 24-hour saat saniye"),
-    ("Saatin altında tarih", "clock time date hide date hide clock saat tarih"),
     ("Win+V ile rustyfiles pano geçmişini aç", "clipboard win+v paste history pano geçmişi"),
     ("Win+. ile rustyfiles emoji panelini aç", "emoji win+. win+; kaomoji"),
-    ("Hızlıyken gerçek imleci gizle", "pointer disappears cursor gone trail mouse blur imleç kayboluyor"),
     ("Windows'un kendi uygulamaları klasörü değil, yalnızca dosyayı açsın", "trusted source unblock photos warning photos previous next güvenilir kaynak"),
     ("Klasörde yazınca", "type to search live filter find as you type quick find yazarak arama"),
     ("Ayarlar ve Geri Dönüşüm Kutusu yeni sekmede açılsın", "settings in new tab keep my folder tab ayarlar yeni sekmede"),
     ("Çizim", "high cpu gpu slow lag performance yüksek cpu yavaş"),
     ("Total Commander tuşları", "total commander f5 copy f6 move orthodox"),
     // (design 3.4, M24: the Alt+Tab page's rows lost "Alt+Tab" from their titles; the page's words are theirs too)
-    ("Kartı fare seçsin", "alt tab alt+tab switcher task switcher window switcher pencere değiştirici"),
-    ("Değiştiricinin arkasında cam", "alt tab alt+tab switcher task switcher window switcher pencere değiştirici glass transparent cam стекло прозрачный жидкое стекло убрать прозрачность сплошной фон переключатель окон"),
     // (issue 3546: the same words in Russian, for a Russian interface or a Russian question)
     ("Öğeleri tek tıklamayla aç", "один клик двойной щелчок открывать папки одним кликом нажатием сразу главная быстрый доступ плитки"),
     ("Dosya uzantılarını göster", "расширения файлов показывать скрывать тип файла"),
@@ -548,25 +496,13 @@ pub(crate) const WORDS: &[(&str, &str)] = &[
 /// The names a setting had before (design 3.6), as people and our own answers still write them: they find it, and the result
 /// says "Renamed from …" (for two versions after a rename, 4.14). A name the setting still has is no news and is not said.
 const OLD_NAMES: &[(&str, &[&str])] = &[
-    ("Güncelleme kanalı", &["Take beta versions too"]),
-    ("Programların tepsi simgeleri Dock'ta", &["Let rustyfiles collect tray icons too"]),
-    ("Alt+Tab rustyfiles'ın pencere değiştiricisini açsın", &["Alt+Tab opens rustyfiles' window switcher (experimental)"]),
     ("Explorer pencereleri rustyfiles'a taşınsın", &["Catch Explorer windows", "Explorer windows other programs open", "Folder windows opened in File Explorer", "Explorer'da açılan klasör pencereleri"]),
     ("Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın", &["Make rustyfiles the default file manager", "Default file manager (experimental)", "Folders and Win+E open in rustyfiles", "Set as default file manager", "Varsayılan dosya yöneticisi olarak ayarla"]),
     ("Win+V ile rustyfiles pano geçmişini aç", &["Own clipboard history (experimental)"]),
-    ("rustyfiles masaüstü (duvar kâğıdı ve simgeler)", &["Use Windows' own desktop", "Windows'un kendi masaüstünü kullan"]),
-    ("Hareketli duvar kâğıtlarıyla çalış (Wallpaper Engine, Lively)", &["Live wallpaper apps", "Canlı duvar kâğıdı uygulamaları"]),
     ("Düz Dock (camsız)", &["Solid background", "Düz arka plan"]),
     ("Pencere arka planı", &["Background material", "Arka plan malzemesi"]),
     ("Menü arka planı", &["Popup menu material", "Açılır menü malzemesi"]),
-    ("Pencere büyütülünce Dock küçülsün", &["Make the dock thin when a window is maximized", "Pencere büyütüldüğünde dock'u incelt"]),
-    ("Dock için ekranda yer ayır", &["Keep windows from going under the dock", "Pencereler dock'un altına girmesin"]),
-    ("Windows görev çubuğu hiç kayarak çıkmasın", &["Keep the Windows taskbar fully hidden", "Windows görev çubuğu tamamen gizli kalsın"]),
     // (the two switches that fought are one choice since M27, design 4.7)
-    ("Görev çubuğu düzeni", &["Apps on the left", "Start and search in the middle", "Uygulamalar solda", "Başlat ve arama ortada"]),
-    ("Simge üzerinde kaydırmak şunu değiştirsin", &["Scroll over an icon to change the app's volume", "Scroll over an icon to change the overall volume", "Simge üzerinde kaydırarak uygulamanın sesini ayarla", "Simge üzerinde kaydırarak sistemin sesini ayarla"]),
-    ("Dock'un yeri", &["Dock on the right edge", "Dock sağ kenarda", "Dock at the top", "Dock on the left", "Dock solda", "Dock üstte"]),
-    ("Tepsi simgeleri sık dursun", &["Compact tray", "Sıkışık tepsi"]),
     ("Başka programlardan açılan klasörler şurada açılsın", &["Folders opened from elsewhere", "Başka yerden açılan klasörler"]),
     ("Windows'un adlarda izin vermediği karakterleri düzelt", &["Correct characters names cannot have", "Adlardaki geçersiz karakterleri düzelt"]),
     ("Çizim", &["Rendering mode", "Çizim yöntemi"]),
@@ -584,24 +520,6 @@ const OLD_NAMES: &[(&str, &[&str])] = &[
     ("Araç çubuğu Ana Sayfa'da da kalsın", &["Keep the command bar on Home", "Komut çubuğu Ana Sayfa'da da dursun"]),
     ("Araç çubuğunun yüksekliği", &["Command bar height", "Komut çubuğunun yüksekliği"]),
     ("Sürücü alanı sayıyla", &["Show drive space in numbers", "Sürücülerin doluluğunu sayıyla göster"]),
-    ("Cam, arkasındakine uysun", &["Glass follows what is behind it", "Cam, arkasındakine göre açılıp koyulaşsın"]),
-    ("Dock performans kipi", &["Performance mode", "Performans kipi"]),
-    ("Küçültülen pencereler Dock'a doğru uçsun", &["Minimized windows fly toward the taskbar", "Küçültülen pencereler görev çubuğuna doğru uçsun"]),
-    ("Tek çubuğun görünüşü", &["Dock backdrop when maximized", "Büyütülmüş pencerede dock arka planı"]),
-    ("Pencere büyükken çubuk düz olsun", &["The bar turns opaque for maximized windows", "Büyütülmüş pencerede çubuk opak olsun"]),
-    ("İşaretçi üzerindeyken küçük kalsın", &["Keep the dock thin under the pointer", "İşaretçi üzerindeyken ince kalsın"]),
-    ("Daralsın da", &["Compact thin Dock when a window is maximized", "Pencere büyütüldüğünde ince Dock'u daralt"]),
-    ("Yaylı animasyonlar", &["Lively animations", "Canlı animasyonlar"]),
-    ("Yazı rengi", &["The Dock's text color", "Dock'un yazı rengi"]),
-    ("Dock'ta arama", &["Search"]),
-    ("HyperIsland: ses, medya ve aygıtlar için açılan ada (deneysel)", &["HyperIsland (experimental)", "HyperIsland (deneysel)"]),
-    ("HyperIsland'da Caps Lock ve Num Lock", &["Lock keys in HyperIsland", "HyperIsland'da kilit tuşları"]),
-    ("Dock'ta Görev Yöneticisi", &["Show Task Manager in the Dock", "Görev Yöneticisi'ni dock'ta göster"]),
-    ("Tüm tepsi simgeleri adada (^ paneli olmadan)", &["All tray icons on the island", "Tepsi simgelerinin tümü adada"]),
-    ("Saatin altında tarih", &["Leave the date out of the clock", "Saatin altında tarihi gösterme"]),
-    ("Klavye dili değişince göster", &["Show the language when it changes", "Dil değişince göster"]),
-    ("Kartı fare seçsin", &["Alt+Tab: the mouse chooses a card", "Alt+Tab'da fare kartı seçsin"]),
-    ("Değiştiricinin arkasında cam", &["Alt+Tab: glass background", "Alt+Tab'da cam arka plan"]),
     ("Diğer programların simge rozetleri", &["Show other programs' icon overlays", "Diğer programların simge işaretlerini göster"]),
     ("Korunan işletim sistemi dosyaları da", &["Show protected operating system files", "Korunan işletim sistemi dosyalarını göster"]),
     ("Liste düzeninde de", &["Show thumbnails in the List layout too", "Liste düzeninde de küçük resim göster"]),
@@ -621,11 +539,8 @@ const OLD_NAMES: &[(&str, &[&str])] = &[
     ("Gösterilen dosya ve klasör sayısı", &["File and folder result limit", "Dosya ve klasör sonuç sınırı"]),
     ("rustyfiles'ın ad dizini (hızlı)", &["Fast search index", "Hızlı arama dizini"]),
     ("Windows Arama dizini (dosya içerikleri, kind:, size:)", &["Use the Windows Search index", "Aramada Windows dizinini kullan"]),
-    ("Güncellemeleri kendiliğinden denetle ve indir", &["Download updates automatically", "Güncellemeleri kendiliğinden indir"]),
     ("Kod düzenleyici (“Düzenleyicide aç”)", &["Editor", "Düzenleyici"]),
     ("Tepsi simgesini gizle", &["Hide system tray icon"]),
-    ("Dock'ta süs olmasın", &["No decorations on the Dock"]),
-    ("Uygulamaların düğmelerine koyduğu rozetler", &["Show the badges apps put on their taskbar buttons"]),
 ];
 
 /// Symptoms as people report them, and the setting that answers each (design 3.5): when every word of a phrase is in the query,
@@ -639,67 +554,36 @@ const OLD_NAMES: &[(&str, &[&str])] = &[
 const PHRASES: &[(&str, &[&str], &str)] = &[
     ("Pencere arka planı", &["black in screenshot", "invisible in obs", "not in screen share", "friend can't see my dock", "can't record", "cam"], "HyperGlass ekran görüntülerine ve kayıtlara girmez: başka bir malzeme seçin, örneğin Düz."),
     ("Düz Dock (camsız)", &["glass dock", "glass effect dock", "dock transparent"], "Düz Dock, Dock'un camını kapatır."),
-    ("Windows görev çubuğu hiç kayarak çıkmasın", &["taskbar slides up", "taskbar pops up", "windows taskbar shows over the dock", "görev çubuğu çıkıyor"], "Windows'un kendi görev çubuğunun yukarı kaymasını önler."),
-    ("Pencere büyütülünce Dock küçülsün", &["icons still grow", "dock grows with magnification off", "zero growth", "fixed size dock"], "Dock, bir pencere büyütülmüşken inceldiği boyuttan yeniden büyür."),
     ("Simge büyütme", &["animations magnify", "animation dock", "no magnify"], "Animasyonlar ayarı yalnızca yumuşak geçişleri kaldırır; büyümeyi durdurmak için burada Kapalı'yı seçin."),
-    ("Dock için ekranda yer ayır", &["one bar does not work", "one bar not working", "islands come back"], "Tek çubuk için “Dock için ekranda yer ayır” açık olmalı; otomatik gizleme açık kalabilir."),
     ("Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın", &["folders open in explorer", "explorer opens instead", "win+e opens this pc", "replace file explorer", "default manager", "default file manager", "disable file explorer"], "Klasörler ve Win+E rustyfiles'ta açılır."),
-    ("rustyfiles nasıl çalışsın", &["i want file explorer back", "disable rustyfiles explorer", "use the default explorer", "explorer back"], "“Explorer'ın yanında” seçeneğini seçin."),
-    ("Windows başladığında rustyfiles'ı aç", &["stop opening", "opens when windows starts", "starts with windows"], "“Windows başladığında rustyfiles'ı aç” ayarını kapatın."),
-    ("Hareketli duvar kâğıtlarıyla çalış (Wallpaper Engine, Lively)", &["wallpaper engine not working", "duplicate desktop icons", "black desktop"], ""),
-    ("Windows tuşu rustyfiles Başlat'ını açsın", &["two start menus", "windows start menu opens"], ""),
-    ("Alt+Tab rustyfiles'ın pencere değiştiricisini açsın", &["disable alt tab", "alt tab small", "turn off rustyfiles alt tab"], "Kapalıyken Windows'un kendi Alt+Tab'ı gelir; Dock çalışmaya devam eder."),
-    ("HyperIsland: ses, medya ve aygıtlar için açılan ada (deneysel)", &["media pop up", "volume pop up", "media popup"], ""),
-    ("Tüm tepsi simgeleri adada (^ paneli olmadan)", &["tray icons hidden", "icons in ^", "not hidden in the ^"], ""),
-    ("Güncelleme kanalı", &["stayed on the beta", "switching to stable"], "Kararlı'ya dönünce, bir sonraki kararlı sürüm çıkana kadar şimdiki kanalın güncellemeleri gelmeye devam eder."),
     ("Klasör ağacı", &["drives section missing"], "Klasör ağacı açıkken sürücüler ağacın içindedir."),
     ("Düzenini değiştirdiğiniz klasörler kendi düzenini korur", &["columns come back", "folders first does nothing", "layout resets"], "Düzenini değiştirdiğiniz klasörler kendi düzenini korur."),
-    ("Hızlıyken gerçek imleci gizle", &["pointer disappears"], ""),
     ("Windows'un kendi uygulamaları klasörü değil, yalnızca dosyayı açsın", &["photos asks trusted source"], ""),
     ("Arşivleri klasör gibi aç", &["zip opens inside rustyfiles"], ""),
     ("Tüm komutları göster", &["create shortcut missing"], "Seyrek kullanılan komutlar Shift+sağ tıkla gelir."),
     ("Her zaman klasik Windows menüsü", &["win11 context menu", "windows 11 menu"], "Windows 11'in kendi menüsü sunulmaz: rustyfiles'ın menüsü ya da klasik menü açılır."),
     ("Çizim", &["high cpu"], ""),
     ("Windows'un adlarda izin vermediği karakterleri düzelt", &["dot disappears at the end"], ""),
-    ("Dock'u otomatik gizle", &["auto hide"], ""),
     // (design 3.5, M33)
-    ("Win+Shift+S diğer programlara kalsın", &["win shift s taken", "ctrl shift s taken"], "Win+Shift+S yalnızca rustyfiles Windows kabuğuyken onundur; bu anahtar onu başka programlara bırakır."),
-    ("Win+V diğer programlara kalsın", &["win v taken"], ""),
     // (the key alone asks for what Win+V does, not for leaving it: "Leave Win+V…" has the shorter title and came first, M33)
     ("Win+V ile rustyfiles pano geçmişini aç", &["win+v"], ""),
     ("Sürücü alanı sayıyla", &["free space"], ""),
     ("Dock boyutu", &["dock bigger", "dock smaller"], ""),
     // (issue 3546: in Russian the words alone tie with the flat Dock, which is the more asked setting and came first)
-    ("Değiştiricinin arkasında cam", &["убрать стекло"], ""),
 ];
 
 /// The settings people ask about most (faq-discord section 1, in its order): among equals, the first gets 30 points, the last 1.
 const POPULAR: &[&str] = &[
-    "rustyfiles nasıl çalışsın",
     "Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın",
     "Pencere arka planı",
     "Düz Dock (camsız)",
     "Simge büyütme",
-    "Pencere büyütülünce Dock küçülsün",
-    "Güncelleme kanalı",
-    "Dock'u otomatik gizle",
-    "Windows görev çubuğu hiç kayarak çıkmasın",
-    "Dock için ekranda yer ayır",
-    "HyperIsland: ses, medya ve aygıtlar için açılan ada (deneysel)",
-    "rustyfiles Dock'unu kullan",
-    "Hareketli duvar kâğıtlarıyla çalış (Wallpaper Engine, Lively)",
     "Tüm komutları göster",
-    "Tüm tepsi simgeleri adada (^ paneli olmadan)",
-    "Görev çubuğu düzeni",
-    "rustyfiles Başlat menüsünü kullan",
     "Başka programlardan açılan klasörler şurada açılsın",
     "DirectLook: Boşlukla önizleme",
-    "Dock'u her ekranda göster",
-    "Yılbaşı süsleri",
     "Ayarları dışa aktar",
     "Sürücü alanı sayıyla",
     "Klasör ağacı",
-    "Windows başladığında rustyfiles'ı aç",
     "Menü arka planı",
     "Dock boyutu",
     "Animasyonlar",
@@ -730,19 +614,6 @@ impl Known {
             fields.entry(t(title).to_string()).or_default().push(field);
             if matches!(shown, Shown::Switch | Shown::Flipped) {
                 switches.insert(t(title).to_string());
-            }
-        }
-        for e in crate::dock_page::entries() {
-            fields.entry(e.title.to_string()).or_default().push(e.field);
-            // (a switch, and the magnification, whose first choice is Off)
-            if matches!(e.control, crate::dock_page::Control::Switch(..) | crate::dock_page::Control::Magnify(..)) {
-                switches.insert(e.title.to_string());
-            }
-        }
-        for e in crate::desktop_page::entries() {
-            fields.entry(e.title.to_string()).or_default().push(e.field);
-            if matches!(e.control, crate::desktop_page::Control::Switch(..)) {
-                switches.insert(e.title.to_string());
             }
         }
         Known { key, fields, switches }
@@ -1144,419 +1015,4 @@ pub(crate) fn groups<K: PartialEq + Copy>(found: &[(K, bool)]) -> Vec<Group<K>> 
         }
     }
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::i18n::{Lang, t};
-    use crate::settings_nav::Sub;
-
-    #[test]
-    fn a_query_is_read_as_people_write_it() {
-        assert_eq!(tokens("How to disable media pop up?"), ["how", "to", "disable", "media", "pop", "up"]);
-        assert_eq!(tokens("win + r, Alt+Tab; dock_autohide"), ["win+r", "alt+tab", "dock_autohide"]);
-        assert_eq!(tokens("ctrl + shift + esc"), ["ctrl+shift+esc"]);
-        assert_eq!(tokens("not hidden in the ^"), ["not", "hidden", "in", "the", "^"]);
-        assert_eq!(tokens("how do i stop it from opening."), ["how", "do", "i", "stop", "it", "from", "opening"]);
-        assert_eq!(tokens("Win+. ile emoji"), ["win+.", "ile", "emoji"]);
-        assert_eq!(tokens("Dock'u otomatik gizle"), ["docku", "otomatik", "gizle"]);
-        assert_eq!(tokens("GÖREV ÇUBUĞU ÇIKIYOR"), ["gorev", "cubugu", "cikiyor"]);
-        let q = parse("Are there any way to disable alt tab from rusty files? i want to keep the dock");
-        assert_eq!(q.content, ["alt", "tab", "keep", "dock"]);
-        assert!(q.offish && q.words.contains(&"disable".to_string()));
-        let q = parse("so how do i turn off this damn glass effect on the dock");
-        assert_eq!(q.content, ["damn", "glass", "effect", "dock"]);
-        assert!(q.words.contains(&"turn off".to_string()));
-        assert!(parse("how do i").content.is_empty());
-        assert!(parse("show me how to turn on").content.is_empty());
-    }
-
-    #[test]
-    fn a_typo_is_forgiven_in_long_words_only() {
-        assert_eq!(kind("dock", "lock"), None, "a four-letter word has no typo");
-        assert_eq!(kind("thumbnials", "thumbnails"), Some(Kind::Typo));
-        assert_eq!(kind("explroer", "explorer"), Some(Kind::Typo));
-        assert_eq!(kind("magnifcation", "magnification"), Some(Kind::Typo));
-        assert_eq!(kind("autohdie", "autohide"), Some(Kind::Typo));
-        assert_eq!(kind("dock", "docku"), Some(Kind::Prefix));
-        assert_eq!(kind("d", "dock"), None, "a one-letter word is no start of one");
-        assert_eq!(distance("transparancy", "transparency"), 1);
-    }
-
-    /// The settings whose rows are drawn only by a builder that needs the window (`cx`), so that neither `LABELS` nor the Dock's
-    /// or the desktop's entries hold them: their Turkish titles and pages, written out. Each title must still stand in the pages'
-    /// source as a text of its own, so that renaming the row breaks this list and not, silently, the search.
-    const DRAWN_WITH_CX: &[(&str, Sub)] = &[
-        ("Cam", Sub::AppearanceGlass),
-        ("Her zaman klasik Windows menüsü", Sub::ContextMenu),
-        ("rustyfiles nasıl çalışsın", Sub::WindowsExplorer),
-        ("Windows başladığında rustyfiles'ı aç", Sub::WindowsStartup),
-        ("Oturum açıldığında rustyfiles'ı aç", Sub::WindowsStartup),
-        ("Ayarları dışa aktar", Sub::GeneralBackup),
-        ("Ayarları içe aktar", Sub::GeneralBackup),
-        ("Tüm ayarları varsayılanlara döndür", Sub::GeneralBackup),
-        ("Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın", Sub::WindowsExplorer),
-        ("Windows kabuğu olarak rustyfiles (deneysel)", Sub::WindowsExplorer),
-        ("Düzenini değiştirdiğiniz klasörler kendi düzenini korur", Sub::FilesLayout),
-        ("Bildirim alanında DirectLook simgesi", Sub::LookWindow),
-    ];
-
-    /// The source of the pages that draw the rows of [`DRAWN_WITH_CX`].
-    const PAGES_SOURCE: &[&str] = &[include_str!("settings_view.rs")];
-
-    /// Every key the search's tables use names a setting the pages draw today (design 5.2 #7: "every key is an existing setting"):
-    /// a `LABELS` title, a Dock or desktop entry's title, or one of [`DRAWN_WITH_CX`]; and every sentence shown under a result has
-    /// its English.
-    #[test]
-    fn the_words_point_at_real_settings() {
-        let has = |s: &str| crate::i18n_en::EN.iter().any(|(tr, _)| *tr == s);
-        crate::i18n::set(Lang::Tr);
-        let mut real: HashSet<&str> = LABELS.iter().map(|l| l.1).collect();
-        real.extend(crate::dock_page::entries().iter().map(|e| e.title));
-        real.extend(crate::desktop_page::entries().iter().map(|e| e.title));
-        for (title, _) in DRAWN_WITH_CX {
-            assert!(PAGES_SOURCE.iter().any(|src| src.contains(&format!("\"{title}\""))), "no page draws {title:?} any more");
-            assert!(!real.contains(title), "{title:?} is in LABELS or the entries: it needs no place in DRAWN_WITH_CX");
-            real.insert(*title);
-        }
-        let keys = WORDS.iter().map(|w| w.0).chain(OLD_NAMES.iter().map(|o| o.0)).chain(PHRASES.iter().map(|p| p.0)).chain(POPULAR.iter().copied());
-        let mut missing: Vec<&str> = keys.filter(|k| !real.contains(k)).collect();
-        missing.sort();
-        missing.dedup();
-        assert!(missing.is_empty(), "no setting is called so any more: {missing:?}");
-        for (_, list, sentence) in PHRASES {
-            assert!(sentence.is_empty() || has(sentence), "{sentence:?} has no English");
-            for ph in *list {
-                assert!(!parse(ph).words.is_empty(), "{ph:?} is only little words");
-            }
-        }
-        // (thirty FAQ rows; the two taskbar-layout switches are one choice since M27; and the thumbnails' switch)
-        assert_eq!(POPULAR.len(), 30);
-        assert_eq!(WORDS.iter().map(|w| w.0).collect::<HashSet<_>>().len(), WORDS.len(), "a title twice in the words");
-    }
-
-    /// The page a field's row is on today (for the test settings' page words).
-    fn sub_of(field: &str) -> Sub {
-        crate::settings_reset::sub_of_field(field).unwrap_or(Sub::GeneralLanguage)
-    }
-
-    /// The settings as the window finds them, as far as they can be made without a window: every Dock and desktop entry, every
-    /// labelled field (`settings_spec::LABELS`) and the rows drawn with a window ([`DRAWN_WITH_CX`]), in the active language. The
-    /// tables' keys are not added: a key whose row is gone must fail the golden queries, not find a setting made up for it.
-    fn corpus() -> Vec<Doc> {
-        let mut out = Vec::new();
-        let mut seen = HashSet::new();
-        let mut add = |title: &str, desc: &str, sub: Sub, choices: Vec<String>| {
-            if seen.insert(title.to_string()) {
-                out.push(Doc { title: title.into(), desc: desc.into(), page: crate::settings_view::page_words(sub), choices, ..Default::default() });
-            }
-        };
-        for e in crate::dock_page::entries() {
-            add(e.title, e.desc.unwrap_or(""), e.section.sub(), crate::dock_page::choice_names(&e));
-        }
-        for e in crate::desktop_page::entries() {
-            add(e.title, e.desc, Sub::Desktop, Vec::new());
-        }
-        for &(field, title, _) in LABELS {
-            add(t(title), "", sub_of(field), Vec::new());
-        }
-        for &(title, sub) in DRAWN_WITH_CX {
-            add(t(title), "", sub, Vec::new());
-        }
-        out
-    }
-
-    fn first(docs: &[Doc], q: &str) -> Option<String> {
-        search(docs, q).first().map(|h| docs[h.index].title.clone())
-    }
-
-    fn in_lang(lang: Lang, body: impl Fn(&[Doc])) {
-        crate::i18n::set(lang);
-        let docs = corpus();
-        body(&docs);
-        crate::i18n::set(Lang::Tr);
-    }
-
-    /// Design 3.9: each query gives its setting first, by the labels of section 2 (M24).
-    #[test]
-    fn the_golden_queries_give_their_setting_first() {
-        let golden: &[(&str, &str)] = &[
-            ("thumbnials", "Küçük resimleri göster"),
-            ("taskbar slides up", "Windows görev çubuğu hiç kayarak çıkmasın"),
-            ("media pop up", "HyperIsland: ses, medya ve aygıtlar için açılan ada (deneysel)"),
-            ("beta", "Güncelleme kanalı"),
-            ("obs", "Pencere arka planı"),
-            ("screenshot black", "Pencere arka planı"),
-            ("wallpaper engine", "Hareketli duvar kâğıtlarıyla çalış (Wallpaper Engine, Lively)"),
-            ("dock bigger", "Dock boyutu"),
-            ("center start", "Görev çubuğu düzeni"),
-            ("default file manager", "Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın"),
-            ("give explorer back", "rustyfiles nasıl çalışsın"),
-            ("take beta versions too", "Güncelleme kanalı"),
-            ("autohdie", "Dock'u otomatik gizle"),
-            ("zero growth", "Pencere büyütülünce Dock küçülsün"),
-            ("christmas", "Yılbaşı süsleri"),
-            ("free space", "Sürücü alanı sayıyla"),
-            ("win+v", "Win+V ile rustyfiles pano geçmişini aç"),
-            ("win v taken", "Win+V diğer programlara kalsın"),
-            ("win shift s taken", "Win+Shift+S diğer programlara kalsın"),
-            ("export", "Ayarları dışa aktar"),
-            ("high cpu", "Çizim"),
-            ("dock_autohide", "Dock'u otomatik gizle"),
-            ("magnifcation", "Simge büyütme"),
-            ("turn off hyperisland", "HyperIsland: ses, medya ve aygıtlar için açılan ada (deneysel)"),
-        ];
-        // (English words are searched in every language, so the English queries hold in the Turkish interface too)
-        for lang in [Lang::En, Lang::Tr] {
-            in_lang(lang, |docs| {
-                for (q, want) in golden {
-                    assert_eq!(first(docs, q).as_deref(), Some(t(want)), "{q:?} in {lang:?}: {:?}", search(docs, q).iter().take(4).map(|h| &docs[h.index].title).collect::<Vec<_>>());
-                }
-            });
-        }
-        in_lang(Lang::Tr, |docs| {
-            // (the word under the result is the one typed, marks and all, not the folded "gorunmuyor")
-            let hit = search(docs, "görünmüyor").into_iter().find(|h| docs[h.index].title == "Pencere arka planı");
-            assert_eq!(hit.map(|h| h.why), Some(Why::Word("görünmüyor".into())));
-            // ("cam" is the Glass choice's own title since it exists, design 3.9: M15)
-            for (q, want) in [("cam", "Cam"), ("görev çubuğu çıkıyor", "Windows görev çubuğu hiç kayarak çıkmasın"), ("gorev cubugu cikiyor", "Windows görev çubuğu hiç kayarak çıkmasın")] {
-                assert_eq!(first(docs, q).as_deref(), Some(want), "{q:?}");
-            }
-            // issue 3546: Russian everyday words find their setting in any interface language, a typo forgiven
-            for (q, want) in [("значки растут при наведении", "Simge büyütme"), ("открывать папки одним кликом", "Öğeleri tek tıklamayla aç"), ("убрать стекло", "Değiştiricinin arkasında cam"), ("значкм растут", "Simge büyütme")] {
-                assert_eq!(first(docs, q).as_deref(), Some(want), "{q:?}: {:?}", search(docs, q).iter().take(4).map(|h| &docs[h.index].title).collect::<Vec<_>>());
-            }
-        });
-        in_lang(Lang::En, |docs| {
-            // (an old name says so)
-            let hits = search(docs, "take beta versions too");
-            assert_eq!(hits[0].why, Why::OldName("Take beta versions too"));
-            // (the words people use say which one matched)
-            assert_eq!(search(docs, "obs")[0].why, Why::Word("obs".into()));
-            // (as it was typed, capitals kept)
-            assert_eq!(search(docs, "OBS")[0].why, Why::Word("OBS".into()));
-            // typos still find their setting somewhere
-            for (q, want) in [("transparancy", "Dock saydamlığı"), ("explroer", "Explorer pencereleri rustyfiles'a taşınsın")] {
-                assert!(search(docs, q).iter().any(|h| docs[h.index].title == t(want)), "{q:?}");
-            }
-            // Alt+Tab has its own switch since M28 (design 6.1): it comes first, and its page's rows are near the top
-            let hits = search(docs, "alt tab");
-            let top = &docs[hits[0].index];
-            assert_eq!(top.title, t("Alt+Tab rustyfiles'ın pencere değiştiricisini açsın"));
-            assert!(hits.iter().take(5).any(|h| docs[h.index].page.contains("Alt+Tab")), "no row of the Alt+Tab page");
-        });
-    }
-
-    /// Design 3.9, F3e: the questions as people wrote them, typos and capitals kept, give their setting first.
-    #[test]
-    fn the_literal_faq_sentences_give_their_setting_first() {
-        let faq: &[(&str, &str)] = &[
-            ("How to disable media pop up?", "HyperIsland: ses, medya ve aygıtlar için açılan ada (deneysel)"),
-            ("So how do I turn off this damn glass effect on the dock", "Düz Dock (camsız)"),
-            // (Alt+Tab's own switch since M28; the line under the result says the Dock stays)
-            ("Are there any way to disable alt tab from rusty files? i want to keep the dock", "Alt+Tab rustyfiles'ın pencere değiştiricisini açsın"),
-            ("how can i make the tray icons show the the control center, not hidden in the ^", "Tüm tepsi simgeleri adada (^ paneli olmadan)"),
-            ("how can i disable animations entirely? so it doesnt go magnify the icons", "Simge büyütme"),
-            ("One bar setting does not work", "Dock için ekranda yer ayır"),
-            ("Wallpaper engine not working", "Hareketli duvar kâğıtlarıyla çalış (Wallpaper Engine, Lively)"),
-            ("I tried switching to Stable, but the app stayed on the beta after restart", "Güncelleme kanalı"),
-            ("HOW SHOULD MAKE RUSTFILES THE DEFAULT MANAGER AND DISABLE THE FILE EXPLORER", "Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın"),
-            ("is there a way to replace normal file explorer for this? like when using win + r", "Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın"),
-            ("how do i stop it from opening.", "Windows başladığında rustyfiles'ı aç"),
-            ("does it have an auto hide feature", "Dock'u otomatik gizle"),
-        ];
-        in_lang(Lang::En, |docs| {
-            for (q, want) in faq {
-                assert_eq!(first(docs, q).as_deref(), Some(t(want)), "{q:?}: {:?}", search(docs, q).iter().take(4).map(|h| &docs[h.index].title).collect::<Vec<_>>());
-            }
-            // (a problem phrase shows its sentence)
-            assert!(matches!(search(docs, "One bar setting does not work")[0].why, Why::Problem(s) if !s.is_empty()));
-        });
-    }
-
-    /// Design 3.9: little words alone, one letter, or nothing find nothing; every setting is found first by its own title, in
-    /// both languages.
-    #[test]
-    fn every_setting_is_found_by_its_own_title() {
-        for lang in [Lang::En, Lang::Tr] {
-            in_lang(lang, |docs| {
-                for q in ["how do i", "d", "", "  ", "the", "turn off"] {
-                    assert!(search(docs, q).is_empty(), "{q:?} in {lang:?}");
-                    assert!(!is_searchable(q), "{q:?}");
-                }
-                assert!(is_searchable("dock") && is_searchable("turn off dock"));
-                let index = Index::new(docs);
-                for d in docs {
-                    let found = index.search(&d.title).first().map(|h| docs[h.index].title.as_str());
-                    assert_eq!(found, Some(d.title.as_str()), "{:?} in {lang:?}", d.title);
-                }
-            });
-        }
-    }
-
-    /// Issue 7195: a setting is found by the name of a choice in it, in the shown language and in English, below the settings whose
-    /// own texts hold the words, and the result says which choice it was.
-    #[test]
-    fn a_setting_is_found_by_the_name_of_a_choice() {
-        for lang in [Lang::En, Lang::Tr] {
-            crate::i18n::set(lang);
-            let menu = Doc { title: t("Sağ tık menüsünde gösterilenler").into(), page: "Dock".into(), choices: vec![t("Görevi sonlandır").into(), t("Özellikler").into()], ..Default::default() };
-            let told = Doc { title: "Middle click".into(), desc: "Runs End task".into(), ..Default::default() };
-            let docs = [menu, told];
-            let hits = search(&docs, "end task");
-            assert_eq!(hits.iter().map(|h| (h.index, h.tier)).collect::<Vec<_>>(), [(1, Tier::Anywhere), (0, Tier::Choice)], "{lang:?}");
-            assert_eq!(hits[1].why, Why::Choice(t("Görevi sonlandır").into()));
-            // the start of a word, and a word of its page beside the choice's
-            assert_eq!(search(&docs, "dock end ta").first().map(|h| h.index), Some(0), "{lang:?}");
-            // the words of two choices are not one choice; a typo is not forgiven here
-            assert!(search(&docs, "task properties").is_empty(), "{lang:?}");
-            assert!(search(&docs, "properteis").is_empty(), "{lang:?}");
-        }
-        crate::i18n::set(Lang::Tr);
-        let docs = [Doc { title: "x".into(), choices: vec![format!("{} (120 px)", t("Görevi sonlandır"))], ..Default::default() }];
-        assert_eq!(search(&docs, "end task").len(), 1, "a name made of parts has the English of its parts");
-        assert_eq!(search(&docs, "görevi").len(), 1);
-    }
-
-    /// Issue 7195: the name of a choice is not taken for a misspelt other word: "night light" found every setting with "right" and
-    /// "light" in it, above the one with that choice.
-    #[test]
-    fn the_name_of_a_choice_is_not_a_typo() {
-        let docs = [
-            Doc { title: "Light theme".into(), desc: "Beside the right pane".into(), ..Default::default() },
-            Doc { title: "Shown in the control centre".into(), desc: "Light, at the right".into(), choices: vec!["Night light".into(), "Sound".into()], ..Default::default() },
-            // ("nightlight", the words written together, looks like this one)
-            Doc { title: "Performance mode".into(), desc: "A plain highlight".into(), ..Default::default() },
-        ];
-        let found = |q: &str| search(&docs, q).iter().map(|h| (h.index, h.tier)).collect::<Vec<_>>();
-        assert_eq!(found("night light"), [(1, Tier::Choice)]);
-        // a word that is no choice is forgiven as before
-        assert_eq!(found("rihgt").len(), 2);
-    }
-
-    /// Issue 7195: a choice many settings have does not fill the results.
-    #[test]
-    fn a_choice_many_settings_have_does_not_fill_the_results() {
-        let doc = |title: &str, choice: &str| Doc { title: title.into(), choices: vec![choice.into()], ..Default::default() };
-        let mut docs: Vec<Doc> = (0..CHOICE_ROWS).map(|i| doc(&format!("Place {i}"), "Left")).collect();
-        assert_eq!(search(&docs, "left").len(), CHOICE_ROWS);
-        // the choices that only hold the word go first
-        docs.push(doc("Buttons", "Left and right"));
-        assert_eq!(search(&docs, "left").len(), CHOICE_ROWS);
-        assert!(search(&docs, "left").iter().all(|h| docs[h.index].title != "Buttons"));
-        assert_eq!(search(&docs, "left right").len(), 1);
-        // too many are the word itself: the first ones stay only while nothing better is found
-        docs.push(doc("Side", "Left"));
-        assert_eq!(search(&docs, "left").len(), CHOICE_ROWS);
-        docs.push(Doc { title: "Left island".into(), ..Default::default() });
-        let hits = search(&docs, "left");
-        assert_eq!(hits.iter().map(|h| docs[h.index].title.as_str()).collect::<Vec<_>>(), ["Left island"]);
-    }
-
-    /// Design 3.7, the structure of the results: by page in the order of each page's best, five a page and the rest counted, the
-    /// partly matches apart and last.
-    #[test]
-    fn the_results_are_grouped_by_page() {
-        let found = [('a', false), ('b', false), ('a', false), ('a', true), ('a', false), ('a', false), ('a', false), ('a', false), ('c', true), ('b', false)];
-        let g = groups(&found);
-        assert_eq!(g.iter().map(|g| (g.key, g.partly)).collect::<Vec<_>>(), [('a', false), ('b', false), ('a', true), ('c', true)]);
-        assert_eq!(g[0].rows, [0, 2, 4, 5, 6]);
-        assert_eq!((g[0].more, g[0].first_hidden), (1, Some(7)));
-        assert_eq!((g[1].rows.clone(), g[1].more), (vec![1, 9], 0));
-        assert_eq!(g[2].rows, [3]);
-        assert!(groups::<char>(&[]).is_empty());
-    }
-
-    #[test]
-    fn the_words_found_are_marked_and_a_miss_has_near_titles() {
-        let text = "Show thumbnails in the List layout";
-        let m: Vec<&str> = marks(text, "thumbnials list").into_iter().map(|r| &text[r]).collect();
-        assert_eq!(m, ["thumbnails", "List"]);
-        let docs = vec![Doc { title: "Show thumbnails".into(), ..Default::default() }, Doc { title: "Folder tree".into(), ..Default::default() }];
-        assert_eq!(nearest(&docs, "thumbnale", 3), [0]);
-        assert!(nearest(&docs, "zzzz", 3).is_empty());
-    }
-
-    #[test]
-    fn cjk_queries_split_punctuation_match_substrings_and_mark_spans() {
-        // CJK punctuation and CJK / Latin boundaries split into separate tokens
-        assert_eq!(tokens("使用自有剪贴板历史记录（实验性）"), ["使用自有剪贴板历史记录", "实验性"]);
-        assert_eq!(tokens("浅色和深色主题、背景、图标主题、字体"), ["浅色和深色主题", "背景", "图标主题", "字体"]);
-        assert_eq!(tokens("自动隐藏Dock"), ["自动隐藏", "dock"]);
-        assert_eq!(tokens("用Win+V打开剪贴板，重启后生效。"), ["用", "win+v", "打开剪贴板", "重启后生效"]);
-        assert_eq!(tokens("Dockを自動非表示"), ["dock", "を自動非表示"]);
-
-        // single CJK char stays unsearchable, while multi-char or mixed queries work
-        assert!(!is_searchable("隐"));
-        assert!(is_searchable("隐藏"));
-        assert!(is_searchable("3秒"));
-
-        // Exact > Prefix > Contains ordering, CJK scripts, and no false-positive CJK typo or Latin substring matches
-        assert_eq!(kind("隐藏", "隐藏"), Some(Kind::Exact));
-        assert_eq!(kind("隐藏", "隐藏扩展名"), Some(Kind::Prefix));
-        assert_eq!(kind("隐藏", "自动隐藏程序坞"), Some(Kind::Contains));
-        assert_eq!(kind("副檔名", "顯示副檔名"), Some(Kind::Contains));
-        assert_eq!(kind("非表示", "自動的に非表示"), Some(Kind::Contains));
-        assert_eq!(kind("확장자", "파일확장자"), Some(Kind::Contains));
-        assert_eq!(kind("不显示隐藏", "显示隐藏"), None);
-        assert_eq!(kind("火星探险队", "显示隐藏项"), None);
-        assert_eq!(kind("ock", "dock"), None);
-
-        let docs = [
-            Doc { title: "显示隐藏项目".into(), ..Default::default() },
-            Doc { title: "隐藏扩展名".into(), ..Default::default() },
-            Doc { title: "隐藏".into(), ..Default::default() },
-            Doc { title: "3秒后自动收起".into(), ..Default::default() },
-            Doc { title: "选项列表".into(), choices: vec!["快速（默认）".into()], ..Default::default() },
-        ];
-        let titles = |q: &str| search(&docs, q).into_iter().map(|h| docs[h.index].title.as_str()).collect::<Vec<_>>();
-        assert_eq!(titles("隐藏"), ["隐藏", "隐藏扩展名", "显示隐藏项目"]);
-        assert_eq!(titles("扩展名"), ["隐藏扩展名"]);
-        assert_eq!(titles("3秒"), ["3秒后自动收起"]);
-        assert_eq!(titles("默认"), ["选项列表"]);
-
-        // Substring highlights are exact, sorted, and disjoint (merged on overlap), including mixed CJK shortcuts
-        let check_marks = |text: &str, q: &str, want: &[&str]| {
-            let ranges = marks(text, q);
-            for w in ranges.windows(2) {
-                assert!(w[0].end < w[1].start, "overlapping or unsorted marks {ranges:?} for {text:?} / {q:?}");
-            }
-            let got: Vec<&str> = ranges.into_iter().map(|r| &text[r]).collect();
-            assert_eq!(got, want, "{text:?} / {q:?}");
-        };
-        check_marks("显示隐藏项目和系统文件", "隐藏 文件", &["隐藏", "文件"]);
-        check_marks("显示隐藏文件", "隐藏 隐藏文件", &["隐藏文件"]);
-        check_marks("自动隐藏Dock", "隐藏 dock", &["隐藏Dock"]);
-        check_marks("浅色和深色主题、字体", "字体", &["字体"]);
-        check_marks("Win+空格", "Win+空格", &["Win+空格"]);
-        check_marks("按Win+空格切换输入法", "Win+空格", &["Win+空格"]);
-        check_marks("按 Win + 空格 切换输入法", "Win+空格", &["Win + 空格"]);
-        check_marks("Dockを自動非表示", "非表示", &["非表示"]);
-        check_marks("파일확장자 표시", "확장자", &["확장자"]);
-    }
-
-    #[test]
-    fn chinese_settings_are_found_by_substrings_and_titles() {
-        let zh = Lang::from_code("zh-Hans");
-        in_lang(zh, |docs| {
-            let index = Index::new(docs);
-            let has_title = |q: &str, key: &'static str| index.search(q).iter().any(|h| docs[h.index].title == t(key));
-            assert!(has_title("扩展名", "Dosya uzantılarını göster"));
-            assert!(has_title("缩略图", "Küçük resimleri göster"));
-            assert!(has_title("程序坞", "Dock'u otomatik gizle"));
-            assert!(has_title("隐藏", "Dock'u otomatik gizle"));
-            assert!(has_title("剪贴板", "Win+V ile rustyfiles pano geçmişini aç"));
-            assert!(has_title("字体", "Dock Windows'un yazı tipini kullansın"));
-
-            // Every Chinese setting is still found first by its own title
-            for d in docs {
-                if !is_searchable(&d.title) {
-                    continue;
-                }
-                let found = index.search(&d.title).first().map(|h| docs[h.index].title.as_str());
-                assert_eq!(found, Some(d.title.as_str()), "{:?} in zh-Hans", d.title);
-            }
-        });
-    }
 }

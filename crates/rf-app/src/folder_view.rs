@@ -1083,10 +1083,6 @@ pub enum FolderEvent {
     OpenInNewWindow(Location),
     /// Space toggles the user's chosen previewer for the focused item.
     QuickLook,
-    #[cfg(windows)]
-    CloudDirectLook,
-    #[cfg(windows)]
-    CloudFollow,
     /// Esc closes the DirectLook window even when Space belongs to QuickLook (issue 1929).
     CloseDirectLook,
     /// Escape with nothing of the list's own to undo (no rename, no DirectLook): an Open / Save dialog closes on it (issue 389).
@@ -2326,9 +2322,6 @@ pub struct FolderView {
     grid_cols: usize,
     /// Rows per column of the List filled column by column (issue 170), as drawn last; 0 when the folder is not shown so.
     list_rows: usize,
-    /// The last frame showed an unfinished download's file (`.hdpart`) with its progress: the next one is drawn soon after.
-    parts_shown: std::cell::Cell<bool>,
-    part_tick: bool,
     /// The List filled column by column: each column's left edge and width as drawn last (content coordinates).
     list_cols: Vec<(f32, f32)>,
     /// The column widths measured from the names, and what they were measured for (see `list_column_widths`).
@@ -2498,12 +2491,6 @@ pub struct FolderView {
     pub load_ms: Option<u128>,
     cancel: Arc<AtomicBool>,
     generation: u64,
-    #[cfg(windows)]
-    cloud_generation: Option<u64>,
-    #[cfg(windows)]
-    cloud_unknown_sizes: HashSet<String>,
-    #[cfg(windows)]
-    cloud_recovery: Option<crate::hyperdrive::Recovery>,
     /// Bumped on every navigation; a late watcher for an old folder is discarded.
     watch_gen: u64,
     /// The folder shown could not be watched, so it does not refresh by itself (see [`Self::not_watched`]).
@@ -2706,8 +2693,6 @@ pub struct FolderView {
     _bin_sub: Option<Subscription>,
     /// The disk usage page of this tab (kept while the tab stays on that folder).
     disk_usage: Option<Entity<crate::disk_usage::DiskUsageView>>,
-    /// HyperDownload's page, while this view shows it.
-    pub(crate) downloads: Option<Entity<crate::downloads_view::DownloadsView>>,
     /// Git status of the repository containing this folder (if any).
     pub git: Option<Arc<rf_win::git::GitStatus>>,
     /// Last commit per child of the current folder (commit columns), keyed by name.
@@ -2981,16 +2966,7 @@ impl FolderView {
             (folder_order(s, false), s.folders_follow_sort)
         };
         let mut mixed_seen = cx.global::<crate::settings::Settings>().folders_first_by_name_only;
-        #[cfg(windows)]
-        let mut cloud_enabled = cx.global::<crate::settings::Settings>().hyperdrive_enabled;
         cx.observe_global::<crate::settings::Settings>(move |this, cx| {
-            #[cfg(windows)]
-            {
-                let on = cx.global::<crate::settings::Settings>().hyperdrive_enabled;
-                if std::mem::replace(&mut cloud_enabled, on) != on && this.location().cloud_address().is_some() {
-                    this.load(cx);
-                }
-            }
             let s = cx.global::<crate::settings::Settings>();
             let sizes = (s.default_row_size, s.default_grid_size);
             let before = std::mem::replace(&mut default_sizes, sizes);
@@ -3053,8 +3029,6 @@ impl FolderView {
             },
             grid_cols: 1,
             list_rows: 0,
-            parts_shown: std::cell::Cell::new(false),
-            part_tick: false,
             list_cols: Vec::new(),
             list_widths: None,
             list_size: 1,
@@ -3155,12 +3129,6 @@ impl FolderView {
             load_ms: None,
             cancel: Arc::new(AtomicBool::new(false)),
             generation: 0,
-            #[cfg(windows)]
-            cloud_generation: None,
-            #[cfg(windows)]
-            cloud_unknown_sizes: HashSet::new(),
-            #[cfg(windows)]
-            cloud_recovery: None,
             watch_gen: 0,
             watch_trouble: None,
             watch_schedule: Default::default(),
@@ -3267,7 +3235,6 @@ impl FolderView {
             recycle: None,
             _bin_sub: None,
             disk_usage: None,
-            downloads: None,
             git: None,
             git_commits: None,
             column_cache: Default::default(),
@@ -3315,12 +3282,6 @@ impl FolderView {
         this
     }
 
-    /// "Bağlantıdan indir…": asks for a link (one on the clipboard is filled in) and downloads it into this folder with HyperDownload.
-    pub fn download_from_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.location().cloud_address().is_some() { return }
-        let Location::Path(dir) = self.location().clone() else { return };
-        crate::hyperdownload::ask_link(dir, window, cx);
-    }
 
     pub fn location(&self) -> &Location {
         self.history.current()
@@ -3369,8 +3330,6 @@ impl FolderView {
             Location::Shell { parsing, .. } if parsing.eq_ignore_ascii_case(rf_win::shellfolder::THIS_PC) => L::Monitor,
             Location::Shell { .. } => L::Usb,
             Location::DiskUsage(_) => L::ChartPie,
-            Location::Downloads => L::ArrowDownToLine,
-            Location::WhatsNew => L::Sparkles,
             Location::Path(p) if rf_core::hyperdrive::is_cloud(p) => L::Cloud,
             Location::Path(p) if rf_win::network::server_root(p).is_some() => L::Server,
             // the archive itself or a folder inside it (name check only: no disk access here, not even for a `.001` name)
@@ -3489,12 +3448,6 @@ impl FolderView {
         if to == Location::RecycleBin {
             self.recycle = None; // fresh listing each visit
             self._bin_sub = None;
-        }
-        // an archive browsed here: Windows' default app for archives can be rustyfiles too (a tip, once; suggest.rs)
-        if let Location::Path(path) = &to {
-            if !rf_core::hyperdrive::is_cloud(path) && crate::archive_view::may_be_archive_name(path) {
-                crate::suggest::wanted(crate::suggest::Tip::Archives, cx);
-            }
         }
         if to.path().is_none() {
             // (Home and the other pages have no columns: a folder opened there is opened from outside, too)
@@ -3958,12 +3911,12 @@ impl FolderView {
                     // the "Recent changes heatmap" (Sort and group menu), as in Details
                     .when_some(heat.filter(|_| !selected), |d, h| d.bg(h))
                     .when(!selected, |d| d.hover(|s| s.bg(if alternating { p.stripe_hover() } else { p.hover })))
-                    .child(div().flex_shrink_0().relative().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(download_marked(link_marked(
+                    .child(div().flex_shrink_0().relative().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(link_marked(
                         faded(picture, dim, row_icons.side),
                         row_icons.side,
                         e.link,
                         overlay,
-                    ), self.part_frac(ei))).when_some(self.path_of(ei).and_then(|p| crate::tags::first_color(&p, cx)), |d, c| d.child(crate::tags::corner_dot(c, p.card_bg))))
+                    )).when_some(self.path_of(ei).and_then(|p| crate::tags::first_color(&p, cx)), |d, c| d.child(crate::tags::corner_dot(c, p.card_bg))))
                     .children(sync_mark)
                     .child(name_el)
                     .children(compare_marks.as_ref().and_then(|m| self.compare_mark_of(m, ei)).map(|m| compare::badge(m, vi)))
@@ -4658,13 +4611,6 @@ impl FolderView {
         {
             self.history.replace_current(Location::Home);
         }
-        // The Downloads page is let go when the tab leaves it: it asks the add-on every 600 ms for
-        // as long as it exists. Coming back makes it again and asks at once, as the Recycle Bin
-        // page already does. The disk usage page stays: going from the analysis into a folder and
-        // back must not scan the drive again.
-        if !downloads_kept(self.location()) {
-            self.downloads = None;
-        }
         // (another listing: a click made before it is not the first click of a double click in it)
         self.load_serial += 1;
         // (the ".." row of the folder that goes does not keep the keyboard in the next one)
@@ -5203,17 +5149,6 @@ impl FolderView {
     }
 
     fn load_inner(&mut self, soft: bool, cx: &mut Context<Self>) {
-        #[cfg(windows)]
-        {
-            // Disabling the add-on can clear the rows while an inline editor is open.
-            if self.cloud_generation.is_some() {
-                self.set_renaming(None, None);
-                self.pending_rename = false;
-            }
-            self.cloud_generation = None;
-            self.cloud_unknown_sizes.clear();
-            self.cloud_recovery = None;
-        }
         self.cancel.store(true, Ordering::Relaxed);
         self.cancel = Arc::new(AtomicBool::new(false));
         self.generation += 1;
@@ -5488,59 +5423,6 @@ impl FolderView {
                     msgs.push(m);
                 }
                 let _ = this.update(cx, |v, cx| v.apply(generation, msgs, cx));
-            }));
-            cx.notify();
-            return;
-        }
-        #[cfg(windows)]
-        if let Location::Path(address) | Location::Search { root: address, .. } = self.location()
-            && rf_core::hyperdrive::is_cloud(address)
-        {
-            use crate::hyperdrive::CloudError;
-            let folder = self.location().cloud_address().and_then(rf_core::hyperdrive::CloudPath::parse);
-            // Keep a new item's editor with this read. Navigating away during
-            // a slow refresh must not open a rename box in the next folder.
-            let rename = std::mem::take(&mut self.rename_after_load);
-            let created = if rename { self.reselect.take() } else { None };
-            let spec = (self.filter.clone(), self.sort, self.group, self.sort_then);
-            self.loading = true;
-            self.load_started = Instant::now();
-            let generation = self.generation;
-            let cancel = self.cancel.clone();
-            self._load_task = Some(cx.spawn(async move |this, cx| {
-                let result = if !crate::hyperdrive::enabled() {
-                    Err(cx.background_spawn(async { crate::hyperdrive::unavailable() }).await)
-                } else if let Some(folder) = folder {
-                    crate::hyperdrive::list(folder, cancel.clone(), move |entries| {
-                        let count = entries.len();
-                        let view = compute_view(&entries, &spec.0, spec.1, spec.3, spec.2, None);
-                        vec![Msg::Batch(entries), Msg::View(view), Msg::Done(Ok(count))]
-                    }).await
-                } else {
-                    Err(CloudError::Missing)
-                };
-                let _ = this.update(cx, |v, cx| {
-                    if cancel.load(Ordering::Relaxed) || v.generation != generation {
-                        return;
-                    }
-                    let msgs = match result {
-                        Ok((service, msgs, unknown)) => {
-                            v.cloud_unknown_sizes = unknown;
-                            v.cloud_generation = Some(service);
-                            if let Some(name) = created {
-                                v.expect_new_item_listed(name, true);
-                            }
-                            msgs
-                        }
-                        Err(error) => {
-                            v.cloud_recovery = Some(error.recovery());
-                            vec![Msg::Done(Err(error.message().to_string()))]
-                        }
-                    };
-                    v.apply(generation, msgs, cx);
-                    // There is no watcher to retry a filtered or missing name.
-                    if v.rename_after_load { v.clear_reselect(); }
-                });
             }));
             cx.notify();
             return;
@@ -6500,16 +6382,6 @@ impl FolderView {
         self.tag_snap = Arc::new(map);
     }
 
-    /// How far the download behind an unfinished file (`.hdpart`) is, while HyperDownload's card follows it.
-    fn part_frac(&self, ei: u32) -> Option<f32> {
-        let name = &self.entries.get(ei as usize)?.name;
-        if !is_hyperdownload_part(name) {
-            return None;
-        }
-        let f = crate::hyperdownload::part_progress(&self.path_of(ei)?)?;
-        self.parts_shown.set(true);
-        Some(f)
-    }
 
     /// Whether the folder is shown in groups (Details or Grid with a grouping): the "all groups" button and key apply.
     pub fn has_groups(&self) -> bool {
@@ -8815,7 +8687,7 @@ impl FolderView {
         };
         let overlay = self.overlay_of(ei, visual_px, cx);
         let e = &self.entries[ei as usize];
-        let visual = download_marked(link_marked(visual, visual_px, e.link, overlay), self.part_frac(ei));
+        let visual = link_marked(visual, visual_px, e.link, overlay);
         let sync_mark = sync_box(self.sync_icons(ei, vi, false, true, &p, cx));
         let e = &self.entries[ei as usize];
         // Settings › "Colour file names by type": the theme's colour for the name (issue 2324)
@@ -10313,7 +10185,7 @@ impl FolderView {
         // Settings → "tc_keys", Total Commander's keys: Space marks or unmarks the item under the cursor (it stays), * marks all or
         // none, F3 is the preview (Space's, upstream). The list has the keyboard here, so a text box never gets these; a name being
         // typed ahead keeps its Space.
-        let tc_list = self.tc_on && !matches!(self.location(), Location::Home | Location::Settings | Location::DiskUsage(_) | Location::Downloads | Location::WhatsNew);
+        let tc_list = self.tc_on && !matches!(self.location(), Location::Home | Location::Settings | Location::DiskUsage(_));
         if tc_list && self.renaming.is_none() && !m.control && !m.alt && !m.platform {
             let typing = !self.typeahead.0.is_empty() && now.duration_since(self.typeahead.1) <= std::time::Duration::from_millis(900);
             let star = ev.keystroke.key_char.as_deref() == Some("*");
@@ -10423,22 +10295,7 @@ impl FolderView {
         self.acted_on().into_iter().filter_map(|i| self.path_of(i)).collect()
     }
 
-    #[cfg(windows)]
-    pub(crate) fn cloud_target(&self) -> Option<(u64, rf_core::hyperdrive::CloudPath)> {
-        let generation = self.cloud_generation?;
-        if self.loading || self.error.is_some() || crate::hyperdrive::transfer::generation() != Some(generation) {
-            return None;
-        }
-        Some((generation, rf_core::hyperdrive::CloudPath::parse(self.location().cloud_address()?)?))
-    }
 
-    #[cfg(windows)]
-    pub(crate) fn cloud_selection(&self) -> Vec<(String, bool)> {
-        self.acted_on().into_iter().map(|i| {
-            let e = self.entry(i);
-            (e.name.to_string(), e.is_dir())
-        }).collect()
-    }
 
     /// What F5, F6 and "to the other pane" copy or move: the selection's paths, or in a shell folder (a phone) the items' parsing
     /// names, which Windows' engine takes (such items have no file-system path).
@@ -10991,14 +10848,6 @@ impl FolderView {
         self.images.update(cx, |c, cx| c.icon(&d, e, cx))
     }
 
-    #[cfg(windows)]
-    pub(crate) fn cloud_file(&self) -> Option<(u64, u64, rf_core::hyperdrive::CloudPath, Option<u64>, Entry)> {
-        if self.picking { return None; }
-        let (service, folder) = self.cloud_target()?;
-        let e = self.entries.get(self.cursor_entry()? as usize).filter(|e| !e.is_dir())?;
-        let size = (!self.cloud_unknown_sizes.contains(e.name.as_ref())).then_some(e.size);
-        Some((service, self.generation, folder.child(&e.name)?, size, e.clone()))
-    }
 
     /// The focused file of a shell folder that is no folder on a disk (a phone's, a camera's): its parsing name, its size when the
     /// device gave one, and its row. `None` for a folder, an item with a real path (`preview_target` has it) and anywhere else.
@@ -11010,8 +10859,6 @@ impl FolderView {
     }
 
     pub(crate) fn can_preview(&self) -> bool {
-        #[cfg(windows)]
-        if self.location().cloud_address().is_some() { return self.cloud_file().is_some(); }
         if matches!(self.location(), Location::Home) { return self.preview_target().is_some(); }
         can_preview_entries(
             &self.visible,
@@ -11110,7 +10957,7 @@ impl FolderView {
             }
             LocationWay::NewTab => cx.emit(FolderEvent::OpenInNewTabSelecting(loc, name)),
             // (a window of its own with the file selected: what a second launch with Explorer's `/select,` gives)
-            LocationWay::NewWindow => crate::dock::actions::run_rustyfiles(crate::dock::actions::show_in_folder_args(target)),
+            LocationWay::NewWindow => crate::about::start_again(vec![format!("/select,{}", target.display())]),
         }
     }
 
@@ -11278,8 +11125,8 @@ impl FolderView {
         }
         let handle = match self.location() {
             // (the What's new page scrolls with the same handle: only the shown page's tab draws it)
-            Location::Settings | Location::WhatsNew => self.settings_scroll.clone(),
-            Location::Home | Location::DiskUsage(_) | Location::Downloads | Location::RecycleBin => return,
+            Location::Settings => self.settings_scroll.clone(),
+            Location::Home | Location::DiskUsage(_) | Location::RecycleBin => return,
             _ if self.view_mode == ViewMode::Columns => return,
             _ => self.scroll.0.borrow().base_handle.clone(),
         };
@@ -11743,11 +11590,6 @@ impl FolderView {
         if matches!(self.location(), Location::Home | Location::Shell { .. }) || self.parent_row_focused(cx) {
             return false;
         }
-        #[cfg(windows)]
-        if self.cloud_file().is_some() {
-            cx.emit(FolderEvent::CloudDirectLook);
-            return true;
-        }
         let Some((path, e)) = self.preview_target() else { return false };
         if e.is_dir() {
             return false;
@@ -11791,15 +11633,6 @@ impl FolderView {
 
     fn open_entry(&mut self, ei: u32, cx: &mut Context<Self>) {
         if self.location().cloud_address().is_some() {
-            #[cfg(windows)]
-            if !self.picking && let Some(e) = self.entries.get(ei as usize).filter(|e| !e.is_dir()) {
-                if self.cursor_entry() == Some(ei) && crate::workspace::opens_in_look(Path::new(&*e.name), cx) {
-                    cx.emit(FolderEvent::CloudDirectLook);
-                } else {
-                    self.open_cloud_files(&[ei], cx);
-                }
-                return;
-            }
             if let Some(path) = self.cloud_child(ei) {
                 if cx.global::<crate::settings::Settings>().open_folders_in_new_tab {
                     cx.emit(FolderEvent::OpenInNewTab(Location::Path(path)));
@@ -12011,16 +11844,6 @@ impl FolderView {
                 cx.emit(FolderEvent::Picked(files));
             }
         } else {
-            #[cfg(windows)]
-            if self.location().cloud_address().is_some() {
-                self.open_cloud_files(&sel, cx);
-                for i in sel {
-                    if let Some(path) = self.cloud_child(i) {
-                        cx.emit(FolderEvent::OpenInBackgroundTab(Location::Path(path)));
-                    }
-                }
-                return;
-            }
             let mut in_archive = Vec::new();
             // plain files go to their programs together, as File Explorer hands a selection over (issue 1363: of several songs a
             // player that keeps one copy running took one or two, each having been started on its own)
@@ -13260,12 +13083,12 @@ impl FolderView {
                         .when(grid_lines.columns(), |d| d.relative().child(column_line(&p)))
                         // Settings → "Show checkboxes when selecting items"
                         .when(checkboxes, |d| d.child(self.selection_check(vi, selected, "rowgrp", &p, cx)))
-                        .child(div().flex_shrink_0().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(download_marked(link_marked(
+                        .child(div().flex_shrink_0().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(link_marked(
                             faded(picture, dim, row_icons.side),
                             row_icons.side,
                             e.link,
                             overlay,
-                        ), self.part_frac(ei))).map(|d| if names_only {
+                        )).map(|d| if names_only {
                             Self::name_target(d, vi, ei, true, hover_select, hand, cx)
                         } else { d.into_any_element() }))
                         .child(name_el)
@@ -13455,32 +13278,7 @@ impl FolderView {
             self.side_sync.clear();
         }
         let body: AnyElement = if let Some(err) = &self.error {
-            if self.location().cloud_address().is_some() {
-                #[cfg(windows)]
-                let label = match self.cloud_recovery {
-                    Some(crate::hyperdrive::Recovery::Setting) => t!("hyperdrive hesabı ayarını aç"),
-                    Some(crate::hyperdrive::Recovery::Addons) => t!("Eklenti listesini aç"),
-                    _ => t!("Yeniden dene"),
-                };
-                #[cfg(not(windows))]
-                let label = t!("Yeniden dene");
-                v_flex().size_full().items_center().justify_center().gap_2()
-                    .child(Icon::new(L::Cloud).size(px(40.)).text_color(p.text_tertiary))
-                    .child(div().text_color(p.text_secondary).child(err.clone()))
-                    .child(rf_ui::a11y::button(div().id("retry-cloud"), label).cursor_pointer().text_color(p.accent)
-                        .child(label).on_click(cx.listener(|this, _, window, cx| {
-                            #[cfg(not(windows))]
-                            let _ = window;
-                            #[cfg(windows)]
-                            if let Some(action @ (crate::hyperdrive::Recovery::Setting | crate::hyperdrive::Recovery::Addons)) = this.cloud_recovery {
-                                crate::addons_page::show_cloud_settings(action == crate::hyperdrive::Recovery::Setting, window, cx);
-                                cx.emit(FolderEvent::OpenInFrontTab(Location::Settings));
-                                return;
-                            }
-                            this.refresh(cx);
-                        })))
-                    .into_any_element()
-            } else if err == ACCESS_DENIED && self.location().path().is_some_and(rf_win::grant_access::offered_for) {
+            if err == ACCESS_DENIED && self.location().path().is_some_and(rf_win::grant_access::offered_for) {
                 self.access_denied_state(p, cx)
             } else if rf_win::ListError::is_no_media_text(err) {
                 let is_optical = self.location().path().and_then(|path| path.to_str()).and_then(|s| {
@@ -15086,9 +14884,6 @@ impl FolderView {
                 v_flex()
                     .p_6()
                     .gap_4()
-                    .when(!self.picking, |d| d.children(crate::suggest::invitation(p, now_ms, cx)))
-                    // what makes the most of rustyfiles, until closed (suggest.rs)
-                    .when(crate::suggest::quick_setup_shown(cx), |d| d.child(crate::suggest::quick_setup(p, avail, cx)).child(div().h_2()))
                     .when(shown("quick"), |d| d.child(section(t!("Hızlı Erişim"))).child(pinned_grid).child(div().h_2()))
                     .children(drive_sections)
                     .when(has_devices, |d| d.child(div().h_2()).child(section(t!("Cihazlar"))).child(device_grid))
@@ -15204,12 +14999,6 @@ impl FolderView {
     }
 }
 
-/// Whether `name` is an unfinished HyperDownload file (`.hdpart`, any case); safe for any UTF-8 name.
-fn is_hyperdownload_part(name: &str) -> bool {
-    let suffix = ".hdpart";
-    name.get(name.len().saturating_sub(suffix.len())..)
-        .is_some_and(|tail| tail.eq_ignore_ascii_case(suffix))
-}
 
 /// Width of the timestamp column in Home's recent list (issue 450): wide enough for the widest
 /// rendered date on a single line (e.g. Korean "2026-11-20 오후 9:28" or 12-hour AM/PM), with a
@@ -16237,19 +16026,6 @@ mod this_pc_home_tests {
     }
 }
 
-#[cfg(test)]
-mod hyperdownload_name_tests {
-    use super::is_hyperdownload_part;
-
-    #[test]
-    fn unicode_names_are_safe_and_hyperdownload_suffix_is_case_insensitive() {
-        assert!(!is_hyperdownload_part("شارع 28"));
-        assert!(!is_hyperdownload_part("الصالون"));
-        assert!(is_hyperdownload_part("segment.hdpart"));
-        assert!(is_hyperdownload_part("الصالون.HDPART"));
-        assert!(!is_hyperdownload_part("x"));
-    }
-}
 
 /// Files' "Git status" column text.
 fn git_label(s: rf_win::git::FileState) -> &'static str {
@@ -17338,28 +17114,11 @@ impl Render for FolderView {
             LAST_CONTENT_WIDTH.with(|w| w.set((width, self.beside)));
         }
         self.viewport = now;
-        // A hidden tab may have missed both disabling and enabling the add-on.
-        #[cfg(windows)]
-        if self.cloud_generation.is_some_and(|g| !crate::hyperdrive::is_current(g)) {
-            self.load_inner(false, cx);
-        }
         self.overlay_again.hwnd = crate::look::window::hwnd_of(window);
         self.tc_on = cx.global::<crate::settings::Settings>().tc_keys;
         self.tc_unmark = cx.global::<crate::settings::Settings>().tc_arrows_unmark;
         // (the tiles' height follows the names' lines, which follow the text size: issue 841)
         self.name_line = tile_name_line(f32::from(crate::settings::list_text_px(window)));
-        // an unfinished download's progress on its icon moves on: drawn again in a moment while one is shown
-        if self.parts_shown.replace(false) && !self.part_tick {
-            self.part_tick = true;
-            cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(std::time::Duration::from_millis(700)).await;
-                let _ = this.update(cx, |v, cx| {
-                    v.part_tick = false;
-                    cx.notify();
-                });
-            })
-            .detach();
-        }
         if std::mem::take(&mut self.pending_rename) {
             // Create the editor now, but focus it on the next frame: a focus target that is not
             // part of the frame being drawn gets dropped by GPUI.
@@ -17411,24 +17170,6 @@ impl Render for FolderView {
                     }
                 };
                 self.wrap_nav_anim(div().size_full().child(dv).into_any_element(), true)
-            }
-            Location::Downloads => {
-                let dv = match &self.downloads {
-                    Some(dv) => dv.clone(),
-                    None => {
-                        let dv = cx.new(|cx| crate::downloads_view::DownloadsView::new(false, cx));
-                        self.downloads = Some(dv.clone());
-                        dv
-                    }
-                };
-                self.wrap_nav_anim(div().size_full().child(dv).into_any_element(), true)
-            }
-            Location::WhatsNew => {
-                // (no slide of the tab's content on top: the page enters by itself, a stagger of its parts)
-                // (its cards hide a button to an add-on's page while that add-on is not installed: which ones are is read here too,
-                // off this thread, as Settings may never have been drawn yet)
-                crate::addons_page::watch_pages(cx);
-                crate::whats_new::render(&p, cx, &self.settings_scroll)
             }
             Location::RecycleBin => {
                 let rv = self.bin_view(cx);
@@ -17613,7 +17354,7 @@ impl Render for FolderView {
                 }
                 // Esc cancels a pending cut before it clears the selection (issue 1927): the items stop waiting to be
                 // moved, and the selection stays for whatever comes next; a second Esc clears it
-                if crate::ops::cancel_cloud_cut() || crate::cut_marks::cancel() {
+                if crate::cut_marks::cancel() {
                     cx.notify();
                     return;
                 }
@@ -17739,7 +17480,6 @@ impl Render for FolderView {
             }))
             .on_action(cx.listener(|this, _: &NewFolder, window, cx| this.create_new(true, window, cx)))
             .on_action(cx.listener(|this, _: &NewTextFile, window, cx| this.create_new(false, window, cx)))
-            .on_action(cx.listener(|this, _: &DownloadFromLink, window, cx| this.download_from_link(window, cx)))
             .on_action(cx.listener(|this, _: &CopyPath, _, cx| this.copy_path(cx)))
             .on_action(cx.listener(|this, _: &CopyPathQuoted, _, cx| this.copy_path_with(true, cx)))
             .on_action(cx.listener(|this, _: &CopyName, _, cx| this.copy_names(false, cx)))
@@ -17854,12 +17594,6 @@ pub(crate) fn autoscroll_frame_step(dy: f32, dt: Duration) -> f32 {
     autoscroll_speed(dy) * dt.as_secs_f32().clamp(0.001, 0.05)
 }
 
-/// Whether the place the tab is on keeps its Downloads page: it is made when the page is first
-/// shown and let go when the tab leaves it, so a tab that once showed Downloads does not ask the
-/// add-on every 600 ms for the rest of its life. Pure.
-fn downloads_kept(at: &Location) -> bool {
-    matches!(at, Location::Downloads)
-}
 
 /// Over the view while the auto-scroll runs: the mark at the spot of the wheel click, and a layer that takes the next press (any
 /// button) to end it, so that press does nothing else. A wheel held and moved ends it on its release.
@@ -19409,25 +19143,6 @@ fn faded(icon: AnyElement, dim: bool, size: Pixels) -> AnyElement {
     div().flex().flex_shrink_0().size(size).items_center().justify_center().overflow_hidden().opacity(0.5).child(icon).into_any_element()
 }
 
-fn download_marked(icon: AnyElement, frac: Option<f32>) -> AnyElement {
-    let Some(f) = frac else { return icon };
-    div()
-        .relative()
-        .flex_shrink_0()
-        .child(icon)
-        .child(
-            div()
-                .absolute()
-                .left_0()
-                .right_0()
-                .bottom(px(-3.))
-                .h(px(2.))
-                .rounded_full()
-                .bg(gpui::rgba(0x8080_8055))
-                .child(div().h_full().rounded_full().bg(crate::downloads_view::ember()).w(relative(f.clamp(0.02, 1.)))),
-        )
-        .into_any_element()
-}
 
 fn link_marked(icon: AnyElement, size: Pixels, link: bool, overlay: Option<Arc<gpui::RenderImage>>) -> AnyElement {
     if !link && overlay.is_none() {
@@ -20320,14 +20035,6 @@ mod autoscroll_tests {
         assert_eq!(super::autoscroll_frame_step(200., Duration::from_millis(50)), super::autoscroll_frame_step(200., Duration::from_millis(500)));
     }
 
-    #[test]
-    fn downloads_are_kept_only_on_their_own_page() {
-        use std::path::PathBuf;
-        assert!(super::downloads_kept(&super::Location::Downloads));
-        assert!(!super::downloads_kept(&super::Location::DiskUsage(PathBuf::from("C:\\"))));
-        assert!(!super::downloads_kept(&super::Location::Home));
-        assert!(!super::downloads_kept(&super::Location::Path(PathBuf::from("C:\\"))));
-    }
 
     /// Discord, 2026-12-04: a drag near the list's top or bottom edge scrolls it, faster nearer the edge; the middle stays still.
     #[test]

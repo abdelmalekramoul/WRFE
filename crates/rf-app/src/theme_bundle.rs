@@ -38,7 +38,7 @@ pub(crate) fn select(name: String, cx: &mut gpui::App) {
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
     static LAST: AtomicU64 = AtomicU64::new(0);
     let request = LAST.fetch_add(1, Relaxed) + 1;
-    let folder = crate::themes::dir().filter(|_| crate::themes_market::valid_id(&name)).map(|d| d.join(&name));
+    let folder = crate::themes::dir().filter(|_| valid_id(&name)).map(|d| d.join(&name));
     cx.spawn(async move |cx| {
         let next = cx.background_spawn(async move {
             folder.and_then(|d| appearance(&d).ok().flatten())
@@ -49,6 +49,11 @@ pub(crate) fn select(name: String, cx: &mut gpui::App) {
             }
         });
     }).detach();
+}
+
+/// Whether `id` can be the name of a theme's folder.
+pub(crate) fn valid_id(id: &str) -> bool {
+    id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') && rf_core::rename::validate(id).is_ok()
 }
 
 /// The most files a theme may hold, and the most they may take together.
@@ -68,7 +73,7 @@ pub(crate) fn member_limit(name: &str) -> Option<u64> {
         }
         _ => {
             let (stem, ext) = name.strip_prefix("icons/")?.split_once('.')?;
-            (crate::themes_market::valid_id(stem) && matches!(ext, "ico" | "png" | "svg")).then_some(2 << 20)
+            (valid_id(stem) && matches!(ext, "ico" | "png" | "svg")).then_some(2 << 20)
         }
     }
 }
@@ -144,7 +149,6 @@ pub(crate) fn install(path: &Path, root: &Path, id: &str, cancelled: &dyn Fn() -
 mod tests {
     use super::*;
     use crate::settings::{BackdropPref, MenuMaterial};
-    use crate::themes_market::{install_in, remove_in};
 
     #[test]
     fn bundle_paths_are_closed() {
@@ -185,30 +189,4 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
-    #[test]
-    #[ignore = "set RUSTYFILES_THEMES_MANIFEST to a local bundle catalogue"]
-    fn local_bundle_catalogue() {
-        assert!(Path::new(&std::env::var("RUSTYFILES_THEMES_MANIFEST").unwrap()).is_file());
-        let list = crate::themes_market::fetch_list().unwrap();
-        assert!(!list.themes.is_empty());
-        let root = std::env::temp_dir().join(format!("store-test-{}", std::process::id()));
-        fs::create_dir(&root).unwrap();
-        let mut s = Settings::default();
-        s.background_image = Some("before.png".into());
-        for info in &list.themes {
-            let folder = install_in(&root, info, &|| false).unwrap();
-            let next = appearance(&folder).unwrap().unwrap();
-            switch(&mut s, info.id.clone(), Some(next));
-            let wall = folder.join("background.png");
-            assert_eq!(s.background_image, wall.is_file().then_some(wall));
-            let icons = fs::read_dir(folder.join("icons")).unwrap().count();
-            assert!(icons > 0);
-            assert_eq!(crate::themes::load(&folder, &info.id).name, info.id);
-            println!("{}: {icons} icons, image {:?}", info.name, s.background_image);
-        }
-        switch(&mut s, String::new(), None);
-        assert_eq!(s.background_image, Some("before.png".into()));
-        for info in list.themes { remove_in(&root, &info.id).unwrap(); }
-        fs::remove_dir(root).unwrap();
-    }
 }

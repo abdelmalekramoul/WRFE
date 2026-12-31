@@ -5,7 +5,6 @@
 extern crate rf_linux as rf_win;
 
 pub mod appearance;
-pub mod dock_parts;
 pub mod keybindings;
 pub mod merge;
 pub mod quick_command;
@@ -324,59 +323,10 @@ pub fn selection_fade_ms(s: &Settings) -> u16 {
     s.selection_fade_ms.min(400)
 }
 
-/// Settings > General > Seasonal: how thick the falling snow on the desktop is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum SnowDensity {
-    Light,
-    #[default]
-    Normal,
-    Heavy,
-}
 
-impl SnowDensity {
-    /// Flakes on a 1920x1080 desktop; other sizes scale by area (`seasonal::flakes`).
-    pub fn flakes(self) -> u16 {
-        match self {
-            SnowDensity::Light => 60,
-            SnowDensity::Normal => 120,
-            SnowDensity::Heavy => 220,
-        }
-    }
-}
 
-/// The falling snow as the user set it: how many flakes on a 1920x1080 desktop, and size, speed and sway as percents of
-/// the shipped snow. Every value is cut to its range when read (`Settings::snow`), so a hand-edited file cannot ask for
-/// more than the desktop can draw cheaply.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SnowConfig {
-    pub amount: u16,
-    pub size: u16,
-    pub speed: u16,
-    pub sway: u16,
-}
 
-impl Default for SnowConfig {
-    fn default() -> Self {
-        SnowConfig { amount: 180, size: 100, speed: 100, sway: 100 }
-    }
-}
 
-impl SnowConfig {
-    pub const AMOUNT: (u16, u16) = (20, 320);
-    pub const SIZE: (u16, u16) = (50, 200);
-    pub const SPEED: (u16, u16) = (25, 250);
-    pub const SWAY: (u16, u16) = (0, 200);
-
-    pub fn clamped(self) -> Self {
-        SnowConfig {
-            amount: self.amount.clamp(Self::AMOUNT.0, Self::AMOUNT.1),
-            size: self.size.clamp(Self::SIZE.0, Self::SIZE.1),
-            speed: self.speed.clamp(Self::SPEED.0, Self::SPEED.1),
-            sway: self.sway.clamp(Self::SWAY.0, Self::SWAY.1),
-        }
-    }
-}
 
 /// Settings → Appearance → Window → Folder transition animations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -425,143 +375,15 @@ impl FolderAnimPref {
     }
 }
 
-/// Settings -> Dock: how much the dock's icons grow under the pointer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum DockMagnify {
-    /// They stay as they are.
-    Off,
-    /// They stay as they are, and the one under the pointer stands on a rounded plate, as on Windows' taskbar.
-    Highlight,
-    /// The icon under the pointer grows to 1.25 times.
-    Subtle,
-    /// To 1.55 times, like the Mac's dock.
-    #[default]
-    Full,
-}
 
-/// Backdrop strip behind the Dock in the reserved screen band while a maximised window is on that monitor (or always when `dock_backdrop_always` is on; issue 984).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum DockMaximizedBackdrop {
-    /// No backdrop strip behind the floating islands.
-    #[default]
-    Off,
-    /// Liquid HyperGlass bar stretching from the middle island's rounded glass to fill the reserved band borderlessly.
-    MergeBar,
-    /// Live DWM Acrylic blur with a subtle theme tint.
-    Blur,
-    /// Seamless opaque theme bar with smooth fade.
-    Solid,
-}
 
-impl DockMaximizedBackdrop {
-    /// Whether the backdrop host's background tasks should run (nothing runs while Off; issue 1065).
-    pub fn is_on(self) -> bool {
-        self != DockMaximizedBackdrop::Off
-    }
 
-    /// Whether this choice depends on watching for maximised windows (`ZoomWatch` in `dock::thin`; unnecessary while `always` keeps the
-    /// bar shown, unless `hide_maximized` needs the state to step the bar back).
-    pub fn needs_maximized_watch(self, always: bool, hide_maximized: bool) -> bool {
-        self.is_on() && (!always || hide_maximized)
-    }
 
-    /// Whether this choice may be selected in Settings while `always` ("Always one bar") is on (`Off` is disabled while always-on).
-    pub fn allowed_when_always(self, always: bool) -> bool {
-        !always || self.is_on()
-    }
-}
 
-impl DockMagnify {
-    /// What the dock's magnification takes.
-    pub fn strength(self) -> rf_win::dock::magnify::Strength {
-        use rf_win::dock::magnify::Strength;
-        match self {
-            DockMagnify::Off | DockMagnify::Highlight => Strength::Off,
-            DockMagnify::Subtle => Strength::Subtle,
-            DockMagnify::Full => Strength::Full,
-        }
-    }
 
-    /// Whether the icon under the pointer gets a plate instead of growing.
-    pub fn highlights(self) -> bool {
-        self == DockMagnify::Highlight
-    }
-}
 
-/// Settings -> Dock: the left island's search, as Windows 11's taskbar offers it (issue 41: "Add an option to show/hide search bar
-/// on taskbar"). `Icon` is the button a narrow secondary monitor already gets; `Hidden` leaves the Start logo (and, on the primary
-/// monitor, the weather).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum DockSearch {
-    #[default]
-    Field,
-    Icon,
-    Hidden,
-}
 
-/// The task buttons' title size in the One bar unless the user chose another (`Settings::dock_window_title_size`).
-pub const DOCK_WINDOW_TITLE_SIZE: u8 = 12;
 
-/// The edge on which the dock is placed. Older settings keep the bottom dock.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum DockPosition {
-    #[default]
-    Bottom,
-    Right,
-    Left,
-    Top,
-}
-
-impl DockPosition {
-    pub fn edge(self) -> rf_win::dock::layout::DockEdge {
-        match self {
-            Self::Bottom => rf_win::dock::layout::DockEdge::Bottom,
-            Self::Right => rf_win::dock::layout::DockEdge::Right,
-            Self::Left => rf_win::dock::layout::DockEdge::Left,
-            Self::Top => rf_win::dock::layout::DockEdge::Top,
-        }
-    }
-
-    /// Whether the dock stands on a side edge: its islands are columns, top, middle and bottom.
-    pub fn is_vertical(self) -> bool {
-        self.edge().is_vertical()
-    }
-}
-
-/// Settings -> Dock: which dock shows which running app when there is a dock on every monitor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum DockAppsWhere {
-    /// Every dock shows the pinned apps and every running app.
-    #[default]
-    All,
-    /// The pins are on every dock; a running app that is not pinned is only on the dock of the monitor its window is on, and a pinned
-    /// app's running mark only there.
-    Window,
-    /// The main screen's dock shows every running app, the other screens' docks only the apps whose windows are on them (pins on
-    /// every dock), as Windows' taskbar can do (issue 907).
-    Main,
-}
-
-impl DockAppsWhere {
-    /// The rule `rf_win::dock::monitors` works with, on the main screen's dock (`home`) or another's.
-    pub fn rule_on(self, home: bool) -> rf_win::dock::monitors::AppsWhere {
-        match self {
-            DockAppsWhere::All => rf_win::dock::monitors::AppsWhere::Everywhere,
-            DockAppsWhere::Main if home => rf_win::dock::monitors::AppsWhere::Everywhere,
-            DockAppsWhere::Window | DockAppsWhere::Main => rf_win::dock::monitors::AppsWhere::WindowMonitor,
-        }
-    }
-
-    /// The rule on a screen that is not the main one.
-    pub fn rule(self) -> rf_win::dock::monitors::AppsWhere {
-        self.rule_on(false)
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -645,84 +467,9 @@ pub enum ClickPref {
     Always,
 }
 
-/// Which releases the updater takes (Settings, About, "Update channel"): Stable takes full releases only, Canary also takes
-/// the betas published before a release, Nightly also takes the daily builds from main when they exist. Backwards-compatible
-/// with the old beta switch: `false` loads as Stable and `true` as Canary, and those two save back as booleans so older
-/// builds keep reading the file unchanged; only Nightly saves as a word.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum UpdateChannel {
-    #[default]
-    Stable,
-    Canary,
-    Nightly,
-}
 
-impl UpdateChannel {
-    /// Whether a release version belongs to this channel: Stable is a full release, Canary adds the betas, Nightly adds
-    /// everything, the nightly builds included. A pre-release that is neither beta nor nightly (an alpha, say) is Nightly's
-    /// alone, so a new kind of test build never reaches Canary by surprise. Pure.
-    pub fn accepts(self, version: &str) -> bool {
-        let v = version.trim().trim_start_matches('v').split('+').next().unwrap_or("");
-        let Some((_, pre)) = v.split_once('-') else { return true };
-        match self {
-            Self::Stable => false,
-            Self::Canary => pre.starts_with("beta"),
-            Self::Nightly => true,
-        }
-    }
 
-    /// The channel a copy effectively follows: a copy that IS a beta or a nightly build follows at least its own channel
-    /// whatever the setting says, or whoever installed one by hand would stay on it with no way on until a release newer
-    /// than it. Pure.
-    pub fn effective(self, this_version: &str) -> Self {
-        let v = this_version.trim().trim_start_matches('v').split('+').next().unwrap_or("");
-        let own = match v.split_once('-') {
-            None => Self::Stable,
-            Some((_, pre)) if pre.starts_with("beta") => Self::Canary,
-            Some(_) => Self::Nightly,
-        };
-        // Stable < Canary < Nightly by declaration order of the match below, not by discriminant tricks
-        match (self, own) {
-            (Self::Nightly, _) | (_, Self::Nightly) => Self::Nightly,
-            (Self::Canary, _) | (_, Self::Canary) => Self::Canary,
-            _ => Self::Stable,
-        }
-    }
-}
 
-impl Serialize for UpdateChannel {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Self::Stable => serializer.serialize_bool(false),
-            Self::Canary => serializer.serialize_bool(true),
-            Self::Nightly => serializer.serialize_str("nightly"),
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for UpdateChannel {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Visitor;
-        impl serde::de::Visitor<'_> for Visitor {
-            type Value = UpdateChannel;
-            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str("a boolean or one of \"stable\", \"canary\", \"nightly\"")
-            }
-            fn visit_bool<E: serde::de::Error>(self, v: bool) -> Result<Self::Value, E> {
-                Ok(if v { UpdateChannel::Canary } else { UpdateChannel::Stable })
-            }
-            fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
-                match v.trim().to_ascii_lowercase().as_str() {
-                    "stable" | "public" | "false" => Ok(UpdateChannel::Stable),
-                    "canary" | "beta" | "tester" | "true" => Ok(UpdateChannel::Canary),
-                    "nightly" | "dev" | "development" => Ok(UpdateChannel::Nightly),
-                    _ => Err(E::invalid_value(serde::de::Unexpected::Str(v), &self)),
-                }
-            }
-        }
-        deserializer.deserialize_any(Visitor)
-    }
-}
 
 /// Settings › Files & folders › "Windows' icons while pictures load": which items show Windows' icon for their type (a folder's, a
 /// file type's, a custom one) until their own picture comes, and in the preview pane when they have none (issue 695).
@@ -1461,9 +1208,6 @@ pub struct Settings {
     /// The last searches run with Enter (newest first, ten at most): offered under the empty
     /// search box.
     pub search_history: Vec<String>,
-    /// Searches that opened a local result in Start, separate from the file manager's own history.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub start_search_history: Vec<String>,
     /// The most hits one search returns. Set in settings.toml for folders and shares with more files than the default holds.
     #[serde(default = "default_search_max_results", skip_serializing_if = "is_default_search_max_results")]
     pub search_max_results: usize,
@@ -1591,60 +1335,9 @@ pub struct Settings {
     pub notify_long_ops: bool,
     /// A sound when a copy, move or other long operation ends (off; discussion 929, "like in TeraCopy"): Windows' own sounds.
     pub sound_long_ops: bool,
-    /// Updates (GitHub Releases) are looked for and downloaded in the background.
-    pub auto_update: bool,
-    /// Which releases the updater takes: Stable by default, so a copy never moves to a test build by itself. A copy that IS a
-    /// beta or a nightly build follows at least its own channel whatever this says (`UpdateChannel::effective`). Stored under
-    /// the old switch's key, which the channel reads and, for Stable and Canary, writes back as the same boolean.
-    #[serde(alias = "update_channel")]
-    pub beta_updates: UpdateChannel,
-    /// The downloaded update version the user put off with Later on its card (issue 2076): it waits for the Restart button
-    /// instead of being applied by itself at the next start. A newer version is offered again.
-    pub dismissed_update: Option<String>,
-    /// The "What's new" tab that opens once in the first window after an update. ON by default, an exception to the rule that
-    /// a new setting starts off: a page nobody is shown is no page. One switch (Settings → About) turns it off.
-    pub show_whats_new: bool,
-    /// The last version (its x.y.z) this copy decided the "What's new" page for, shown or not. Empty on a copy from before the page
-    /// existed and on a new install (`whats_new::decide` tells them apart).
-    pub whats_new_seen: String,
     /// The one-time "star it on GitHub" strip: first start (Unix ms), starts so far, and
     /// whether it was answered (starred or dismissed).
     pub first_start_ms: i64,
-    pub starts: u32,
-    pub star_asked: bool,
-    /// The "buy me a coffee" strip, now and then: not before this time (Unix ms; 0 = by the
-    /// first-start rule), never again once turned off, and how many times it was answered (its
-    /// message changes each time).
-    pub donate_next_ms: i64,
-    pub donate_never: bool,
-    pub donate_seen: u32,
-    /// A star or coffee strip answered today still has the day to itself on Home.
-    pub strip_answered_ms: i64,
-    /// The Discord invitation on Home (Unix ms). Leaving it unanswered all day counts as "Later".
-    /// The reminder date is cleared on its showing or a permanent answer.
-    pub discord_shown_ms: i64,
-    pub discord_answered_ms: i64,
-    pub discord_next_ms: i64,
-    /// SourceForge and Microsoft Store share one review invitation, independent of the Discord reminder.
-    pub review_shown_ms: i64,
-    pub review_answered_ms: i64,
-    pub review_next_ms: i64,
-    /// Quick setup on Home (`suggest`): closed with its ✕ (it is opened again from Settings › Genel), and the items that cannot
-    /// be read back and were clicked (the archives' default app is Windows' own choice).
-    pub quick_setup_closed: bool,
-    pub quick_setup_clicked: Vec<String>,
-    /// The tips' strip (`suggest`): all off, the tips answered either way, the ones something on screen asked for, and when the last
-    /// was answered (Unix ms; the next waits a day).
-    pub tips_off: bool,
-    pub tips_done: Vec<String>,
-    pub tips_waiting: Vec<String>,
-    pub tip_answered_ms: i64,
-    /// The one-time move from "details" to "adaptive" (0.3.3) has been made.
-    pub adaptive_offered: bool,
-    /// The one-time turn of "run in the background" to on for a file from before 1.2.0 (`migrate`) has been looked at.
-    pub background_offered: bool,
-    /// The one-time turn of `dock_minimize_flight` to on for an install from before it was the default (`migrate`) has been looked at.
-    pub flight_offered: bool,
     /// That turn happened and its notice (`notices`, a strip at the window's foot) is still to be shown.
     pub background_notice_due: bool,
     pub show_extensions: bool,
@@ -1955,62 +1648,12 @@ pub struct Settings {
     /// Freeze the glass of this app's windows while they are not in front: the last picture stays and nothing is captured or drawn for
     /// the window until it is in front again or the pointer is over it (`rf_win::glass::set_freeze_when_behind`). Off by default.
     pub hg_freeze_behind: bool,
-    /// Pointer motion blur: fading copies of the pointer along its path while the mouse moves fast, on every screen and over every
-    /// program, drawn by a helper process (`cursor_blur`; the design: notes/design/2026-12-13-imlec-bulanikligi.md). Off by default.
-    pub cursor_blur: bool,
-    /// Its strength next to the pointer, percent.
-    pub cursor_blur_opacity: u8,
-    /// How many milliseconds of the path it follows.
-    pub cursor_blur_length: u8,
-    /// From what speed on it shows, centimetres a second (nominal: 96 px an inch at 100 % scale).
-    pub cursor_blur_speed: u8,
-    /// While the mouse is very fast the real pointer is swapped for an invisible one, so that only the blur shows (the Windhawk mod's
-    /// way, asked for by the user on 2026-12-13). On with the blur; the blur itself is off by default.
-    pub cursor_blur_hide: bool,
-    /// Shake to find, as on a Mac: the pointer grows while the mouse is shaken (the user, 2026-12-13: "it gets lost sometimes"). Its
-    /// own switch, apart from the blur; drawn by the same helper. Off by default.
-    pub cursor_shake: bool,
-    /// How many times its size it grows to, in tenths (issue 7057: "make it larger").
-    pub cursor_shake_size: u8,
     /// UI font family; `None` = Segoe UI Variable / system.
     pub font: Option<String>,
     /// The text size of the file manager's windows, percent of the usual (87, 93, 100, 112 or 125). Issue 89: "For lower resolution screens,
     /// the current font size is too large". It sets the windows' base size, which the texts are measured in.
     #[serde(skip_serializing_if = "is_hundred")]
     pub text_percent: u16,
-    /// The season's decorations (the New Year's: snow on the Dock's islands, ice on the search fields), drawn only while the season an
-    /// update turned on holds (`seasonal::SEASON`). Off by default (2026-12-13: a look that changes by itself should be asked for):
-    /// while a season holds, a notice strip offers it once (`notices`). Settings > General > Seasonal.
-    pub seasonal_decor: bool,
-    /// The decorations stay off the Dock (its snow, Start's snowy logo, the frost of its search fields) while the file manager's windows
-    /// and HyperSearch keep theirs. Off by default: the Dock is decorated as before. Issues 2525 and 2667 disliked the snow on the
-    /// taskbar, and turning `seasonal_decor` off took the frost away from the windows too. Settings > General > Seasonal.
-    pub seasonal_decor_no_dock: bool,
-    /// Snow falling over the desktop wallpaper (behind the icons), only while a season holds (`seasonal::SEASON`). Its own
-    /// switch, off by default: unlike the resting snow it moves, so it asks for frames while it is on. Settings > General > Seasonal.
-    pub seasonal_desktop_snow: bool,
-    /// How thick that snow was, before the sliders below: kept so a file that chose Light or Heavy keeps its amount
-    /// (`migrate` moves it into `seasonal_snow_amount` once and puts this back to Normal).
-    pub seasonal_snow_density: SnowDensity,
-    /// Flakes on a 1920x1080 desktop (20 to 320, 180 by default); other sizes scale by area, never past 320 drawn.
-    pub seasonal_snow_amount: u16,
-    /// Flake size, percent of the shipped snow (50 to 200, 100 by default: radii about 1.5 to 5 px).
-    pub seasonal_snow_size: u16,
-    /// Falling speed, percent of the shipped snow (25 to 250, 100 by default).
-    pub seasonal_snow_speed: u16,
-    /// How far flakes sway sideways, percent of the shipped snow (0 to 200, 100 by default; 0 falls straight).
-    pub seasonal_snow_sway: u16,
-    /// The falling snow is drawn at the screen's own refresh rate instead of about 30 times a second (issue 5099). Off by default:
-    /// it moves behind everything else, and more frames cost more power.
-    pub seasonal_snow_smooth: bool,
-    /// No longer read: the first day of the season whose Windows notification was sent ("2026-12-10"). Kept so that files that carry it
-    /// load as they are.
-    pub seasonal_notice: String,
-    /// The first day of the season whose notice strip (`notices`) was answered. `seasonal_notice` stamped a Windows notification that
-    /// was not seen in shell mode, so the strip has a stamp of its own.
-    pub seasonal_strip_seen: String,
-    /// The decorations were turned off once in every file (`migrate`, 2026-12-14).
-    pub seasonal_reset_done: bool,
     pub show_toolbar: bool,
     pub show_statusbar: bool,
     /// Leave the " - rustyfiles" ending off the window title, so the taskbar and Alt+Tab show only the
@@ -2315,21 +1958,6 @@ pub struct Settings {
     /// How many folders the sidebar's "Son klasörler" section lists, the last visited ones, under the pins; 0, the default: no such
     /// section (discussion 914).
     pub sidebar_recent: usize,
-    /// HyperDownload's row stands with the pinned folders, at the top of the sidebar, instead of above the Recycle Bin.
-    pub hd_pinned_top: bool,
-    /// HyperDownload's page opens in its own window, not in a tab (off; Discord, 2026-12-09: "opens hyperdownload in a separate window,
-    /// which could then be enabled or disabled as needed").
-    pub hd_own_window: bool,
-    /// A torrent that starts or finishes says so in a Windows notification, with Watch for a video and Show in folder when it is
-    /// done (on: the owner asked for it, 2026-12-24, "torrent indirmesi başlayınca bir de bildirim versin, bitince vs.").
-    pub hd_torrent_notices: bool,
-    /// With a hyperdownload that has a window of its own: its sidebar row opens rustyfiles' Downloads page instead (off: the owner
-    /// chose hyperdownload's own window, 2026-12-24; the page stays for whoever prefers it).
-    pub hd_downloads_in_tab: bool,
-    /// Only an installed hyperdrive may start, and only after the user opts in.
-    pub hyperdrive_enabled: bool,
-    /// Preferred drive letters by account name. Mounts only last for this session.
-    pub hyperdrive_letters: std::collections::BTreeMap<String, char>,
     /// Legacy switch migrated into `sidebar_recycle_place = "list"` on load; kept so older files still read cleanly.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub sidebar_bin_in_list: bool,
@@ -2340,12 +1968,6 @@ pub struct Settings {
     /// Position among pinned folders when `sidebar_recycle_place == Pinned`; absent means the bottom, including after HyperDownload.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recycle_pin_position: Option<usize>,
-    /// A newer version of an installed add-on is installed by itself, once HyperDownload is not downloading anything (the user,
-    /// 2026-12-08). Off: the status bar says it is there and one click installs it.
-    pub addons_auto_update: bool,
-    /// The add-ons with a window of their own get a shortcut in the Start menu, kept on the installed version (hypertask issue 42 asks
-    /// for a way to turn it off). Off: the ones rustyfiles made there are taken out; the user's own stay.
-    pub addons_in_start: bool,
     /// Each drive in the sidebar says how much of it is used, in numbers ("238 GB / 500 GB"), under its bar. Issue 167.
     pub sidebar_drive_space: bool,
     /// Each drive in the sidebar has its capacity bar under its name (on; discussion 830 asked for a switch to hide them).
@@ -2470,8 +2092,6 @@ pub struct Settings {
     pub space_quicklook: bool,
     /// Empty uses automatic QuickLook detection; otherwise start this executable.
     pub quicklook_path: String,
-    /// Space hands the file to Seer (1218.io) instead of DirectLook (`seer`).
-    pub space_seer: bool,
     /// A double click (or Enter) on a picture shows it in DirectLook instead of handing it to the system's photo viewer, so a
     /// folder of pictures can be flipped through with the preview's arrows.
     pub look_pictures_open: bool,
@@ -2518,525 +2138,10 @@ pub struct Settings {
     /// The third choice of what Tab does (discussion 6379): in a split tab, Tab and Shift+Tab in the file list go to the other pane.
     /// With one pane they do what they did. `tab_focus_cycle` wins when both are on.
     pub tab_switches_panes: bool,
-    /// Win+. opens our emoji panel independently of Start and clipboard history.
-    pub emoji_panel: bool,
-    /// Keep the emoji panel open after inserting an emoji, kaomoji or symbol instead of closing immediately (issue 5761).
-    /// Off by default so the panel closes on Enter or click as before; clipboard history entries always close it.
-    pub emoji_panel_stay_open: bool,
-    /// A global shortcut force-stops the first removable USB drive, or reconnects a stopped one when there is one (#3065,
-    /// `usb_hotkey.rs`). Off by default: stopping a drive can lose unsaved data, so nobody gets it without asking for it.
-    pub usb_stop_hotkey: bool,
-    /// Its shortcut, in GPUI's syntax ("ctrl-alt-u"). Empty while the shortcut was never chosen.
-    pub usb_stop_hotkey_keys: String,
 
-    // ---- Dock (dock/: `rustyfiles --dock`, a separate process; experimental)
-    /// The dock runs: started with rustyfiles and when this is switched on, stopped when it is switched off.
-    pub dock_enabled: bool,
-    /// The dock keeps other windows from going under it (it registers as an application desktop toolbar).
-    pub dock_reserve: bool,
-    /// Backdrop strip behind the Dock in the reserved screen band while a maximised window is on that monitor.
-    pub dock_maximized_backdrop: DockMaximizedBackdrop,
-    /// Keep the chosen backdrop bar active even without a maximised window (still hidden in full screen and while tucked; issue 984).
-    pub dock_backdrop_always: bool,
-    /// The look the one bar had when it was last turned off, so that turning it on again gives it back (`Off`: none yet, the merged glass).
-    pub dock_bar_before: DockMaximizedBackdrop,
-    /// The three islands are drawn as one Dock: one continuous glass pill behind them while each island keeps its own settings,
-    /// contents and behaviour (Settings › Dock › Dock style, "Tek ada"; issues 1864, 3385).
-    pub dock_unified: bool,
-    /// Over the desktop only the islands show (translucent); while a window is maximised the full-width bar is there and the islands
-    /// turn opaque (the taskbar behaviour of TranslucentTB's dynamic modes, on the dock's band).
-    pub dock_backdrop_hide_maximized: bool,
-    /// In the One bar style the bar, its islands and the dock's panels take RustyFiles' theme (Light, Dark, OLED black, a theme folder,
-    /// the accent and the material) instead of the system's glass tones. Off: the dock looks as it always did.
-    pub dock_bar_app_theme: bool,
-    /// Place the dock on the bottom or right edge.
-    pub dock_position: DockPosition,
-    /// The city the dock's weather is for. Empty: no weather and no network request.
-    pub dock_weather_city: String,
-    /// The dock's weather is for the PC's approximate position from Windows' location service (off by default). The order: the position
-    /// when this is on and Windows gives it, else the city above, else no weather (see `rf_win::weather_location`). The position is
-    /// never stored here or anywhere else.
-    pub dock_weather_location: bool,
-    /// Show the dock's weather temperature in Fahrenheit instead of Celsius (off by default, issue 3632).
-    pub dock_weather_fahrenheit: bool,
-    /// Colorize the left island's weather icon (sun, moon, rain, snow) and temperature readout by condition and temperature (off by default).
-    #[serde(default)]
-    pub dock_weather_colors: bool,
-    /// The dock's logo opens our own Start panel and its search field our own search (on). Off: the old behaviour, the logo sends the
-    /// Windows key and the field opens the quick search window.
-    pub dock_own_start: bool,
-    /// Optional path to a custom Start button image (PNG, SVG, ICO, JPG, WebP, BMP, GIF). Empty uses the built-in 4-square logo.
-    pub dock_start_icon: String,
-    /// The dock's network and volume symbols open our own control centre (on). Off: the old behaviour, they send Win+A (Windows' quick
-    /// settings).
-    pub dock_own_control_centre: bool,
-    /// Our control centre has a brightness slider for each external monitor (on). Off: external monitors are sent nothing (some
-    /// go black or reconnect when asked over DDC/CI); a laptop's own panel keeps its slider.
-    pub dock_monitor_brightness: bool,
-    /// Our control centre's volume slider plays Windows' Default Beep when the volume is changed, as Windows 10's taskbar slider did
-    /// (off; PR 1435).
-    pub dock_volume_preview_sound: bool,
-    /// A click on the dock's volume symbol opens our control centre with its mixer open (the output devices, each with its own
-    /// level and the programs that play on it, as EarTrumpet's flyout) instead of with nothing opened out (off). Only with our own
-    /// control centre; the wheel over the symbol is the system's volume either way.
-    pub dock_volume_mixer: bool,
-    /// A right click on the dock's volume symbol opens its menu (sound settings, volume mixer, hide this icon, dock settings), as
-    /// the network symbol's does (off). Off: the released behaviour, the output devices at once. The left click is the same either way.
-    pub dock_volume_right_click_menu: bool,
-    /// Our control centre has a button that opens Windows' own quick settings (off; issue 4874): Win+A and the dock's symbols keep
-    /// opening ours.
-    pub dock_cc_windows_button: bool,
-    /// The parts of our control centre the user hid (Settings > Dock): names of `dock::cc_model::PARTS` (a tile, a card, the row of
-    /// quick buttons) and of single quick buttons (`Quick::key`). Empty: everything the machine has is shown.
-    pub dock_cc_hidden: Vec<String>,
-    /// The dock's clock opens our own calendar panel (on). Off: the old behaviour, it sends Win+N (Windows' notification centre and calendar).
-    pub dock_own_calendar: bool,
-    /// Show ISO week numbers beside the rows of the dock's own month grid.
-    pub dock_calendar_weeks: bool,
-    /// The dock's bell opens our own notification panel and wears a dot while there are notifications (on). Off: the old behaviour,
-    /// it sends Win+N.
-    pub dock_own_notifications: bool,
-    /// The order of the right island's own buttons, as keys ("eject", "security", "network", "volume"); empty: the usual order. A list
-    /// that names only some, or names a key this version does not know, is completed (`rf_win::dock::status_order`).
-    pub dock_status_order: Vec<String>,
-    /// Which of those buttons the user hid (the same keys); empty: all are shown.
-    pub dock_status_hidden: Vec<String>,
-    /// When the input language is switched in the window the user types in, its short name ("ENG", "RUS") shows for a moment next to
-    /// the text caret, or the pointer when the window has no caret to find, as on a Mac (off; `dock/lang_hint.rs`). The dock shows it:
-    /// nothing runs while the dock is off.
-    pub dock_language_hint: bool,
-    /// The left and the right island are as tall as the middle one (off: they are lower, as they always were). While the dock is thin
-    /// under a maximised window all three are the thin height either way.
-    pub dock_side_tall: bool,
-    /// Draw Start, search and the other leading controls in the app island (issue 1939).
-    pub dock_merge_left: bool,
-    /// When on (default), the left and right islands follow `dock_size`; when off, they use `dock_side_size` independently.
-    pub dock_side_same: bool,
-    /// Independent scale for the left and right islands in percent (75..=150; used when `dock_side_same` is false).
-    pub dock_side_size: u8,
-    /// When on (default), the Docks on the other monitors have the main Dock's size; when off, they use `dock_other_size`.
-    pub dock_other_same: bool,
-    /// The Dock's size on the other monitors in percent, read as `dock_side_size` is (used when `dock_other_same` is false).
-    pub dock_other_size: u8,
-    /// The dock hides at the bottom of the screen and comes up when the pointer reaches the edge (off; issue 112). It reserves no
-    /// band then: windows use the whole screen.
-    pub dock_autohide: bool,
-    /// With auto-hide on: the dock's band stays reserved while it is hidden (off), so reaching for the buttons along the bottom of a
-    /// maximised window does not bring the dock up. Only with `dock_reserve`.
-    pub dock_autohide_keep_room: bool,
-    /// Screens whose Dock stays shown while `dock_autohide` is on: device names, "main" for the primary one.
-    pub dock_autohide_shown_on: Vec<String>,
-    /// With auto-hide on: the dock hides only while a window lies where it stands, and comes back up when that window is minimised,
-    /// closed or moved away (off: it hides whenever the pointer leaves it). A user on Discord, 2026-11-20.
-    pub dock_autohide_windows: bool,
-    /// With auto-hide on: the dock comes up while HyperSearch is open, on the search's monitor (off: the pointer alone brings it up;
-    /// issue 5321).
-    pub dock_autohide_search: bool,
-    /// With auto-hide on: how long the pointer may be away before the dock goes down, in tenths of a second (9 = 0.9 s, as before;
-    /// 0 = at once). Pa.One1 on Discord, 2026-12-05: "remove the 1 sec wait after moving cursor away from the taskbar".
-    pub dock_autohide_delay: u8,
-    /// With auto-hide on: the dock slides down over the screen's edge and back up instead of vanishing and appearing at once. On by
-    /// default since 2026-12-24 (the owner: with auto-hide on, the motion should be there). Pa.One1 on Discord, 2026-12-05:
-    /// "Transitions (slide down) in autohide".
-    pub dock_autohide_slide: bool,
-    /// With a dock on every monitor: the Start button is on the main screen's dock only, and Start (its button, the Windows key, the
-    /// corner, a search) always opens there (off; issue 907, as Windows' taskbar can be set).
-    pub dock_start_main_only: bool,
-    /// The Start logo's four outer corners clearly rounded, as the newer Windows logos have, instead of barely (off).
-    pub dock_start_logo_round: bool,
-    /// Published calendar addresses (iCal: Google Calendar's "secret address in iCal format", Outlook's or Apple's published link),
-    /// one per line, each with the calendar's colour after it if the user wants (`https://… #30D158`): their events are shown together
-    /// in the Dock's calendar, read-only (empty: none, and nothing is fetched). Secrets: never logged.
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub dock_calendar_url: String,
-    /// With auto-hide on: how long the pointer has to stay at the screen's edge before the dock comes up, in tens of milliseconds
-    /// (0: at once, as it always did). With a wait, the buttons along the bottom of a window can be used without the dock coming up
-    /// over them each time the pointer passes the edge.
-    pub dock_reveal_delay: u8,
-    /// The dock's islands on a solid fill instead of the glass (off; issue 113).
-    pub dock_opaque: bool,
-    /// Optional opacity override for the dock islands (`0..=100%`). `None` keeps the shipped defaults (100% opaque in solid mode, default HyperGlass tint in glass mode).
-    #[serde(default)]
-    pub dock_opacity: Option<u8>,
-    /// The glass's tone follows what is behind it: light glass with dark text over a bright page (off since 1.3.4, the user's choice;
-    /// on before). Off: the theme alone decides,
-    /// glass or not (issue 388: "the dark theme randomly resets to light" over a bright window).
-    pub dock_adaptive_tone: bool,
-    /// A soft shadow under the dock's and the tray's icons while the glass is light, so a white or light grey icon still shows (off;
-    /// `rf_win::dock::icon_shadow`).
-    pub dock_icon_shadow: bool,
-    /// The Dock without its motions and on a solid fill: less work while a game keeps the graphics card busy (issue 133).
-    pub dock_performance: bool,
-    /// A thin "Show desktop" strip at the right end of the primary monitor's right island, after the bell, as on Windows' taskbar (off;
-    /// issue 127).
-    pub dock_show_desktop: bool,
-    /// Task Manager from the Dock (the menu of a right click on an island's empty glass, Start) is the HyperTask add-on when it is
-    /// installed, not Windows' own (off; issue 1096).
-    pub dock_hypertask: bool,
-    /// The program that opens as Task Manager from the Dock and Start: a full path. Empty: Windows' own, or HyperTask with
-    /// [`Settings::dock_hypertask`] (issue 4043).
-    pub dock_task_manager_program: String,
-    /// Ctrl+Shift+Esc opens the HyperTask add-on instead of Windows' Task Manager, caught by the keyboard layer, so that no
-    /// administrator right or registry change is needed (off). Only while the add-on is installed; Windows' Task Manager is the way
-    /// out when it fails to start.
-    pub hypertask_key: bool,
-    /// The snip (Win+Shift+S, the control centre's button, `--snip`) is the HyperSnip add-on's while it is installed. On: installing
-    /// the add-on is the choice; the built-in snip stays for when it is switched off, removed, or fails to start.
-    pub hypersnip_snip: bool,
-    /// The Dock's clock shows the seconds, and is then drawn again every second (off by default).
-    pub dock_clock_seconds: bool,
-    /// The Dock's clock is the time alone, one line, without the date under it (off). A user wanted the bar as quiet as a clock
-    /// that only says the time; the date stays one hover away in the clock's tooltip and one click away in the calendar.
-    pub dock_clock_hide_date: bool,
-    /// The battery button shows the percentage under its symbol, and both take a colour when it runs low or charges (off). A user
-    /// on Discord, 2026-12-05: "I forget to charge my laptop because the icon remains white and with no battery level".
-    pub dock_battery_level: bool,
-    /// The battery button is a rounded block filled as far as the level, with the number and a small picture of the state (a bolt,
-    /// "!" when nearly empty, battery saver's leaf) in it, as Samsung's One UI 7 draws its battery (off): on the small symbol the state
-    /// could not be made out.
-    pub dock_battery_block: bool,
-    /// The download and upload speed beside the Dock's network symbol, read once a second while the Dock is on screen (off). Asked for
-    /// in issue 3720.
-    pub dock_network_speed: bool,
-    /// The right island becomes one bar with the level while the wheel turns the system's volume on the Dock (on). Off: the level is in
-    /// the volume symbol's tip, and HyperIsland shows it.
-    pub dock_volume_bar: bool,
-    /// The wheel over the Dock's network symbol turns the brightness of every display that answers (off).
-    pub dock_network_brightness: bool,
-    /// The wheel over the Dock's clock goes through rustyfiles' clipboard history on the right island, and an entry rested on is copied
-    /// again (off).
-    pub dock_clock_clips: bool,
-    /// The app's name under each icon of the middle island (off). Issue 137: "would really like to see app names under the icon".
-    pub dock_labels: bool,
-    /// One colour for the Dock's text, `#RRGGBB` (empty: the look's own, light on dark glass and dark on light glass). A user wanted
-    /// the window titles and the clock full white: the look draws them at 70 to 94 % white, and a theme folder's colours reach the
-    /// Dock only in the One bar that follows the app's theme.
-    pub dock_text_color: String,
-    /// The Dock keeps Windows' own font whatever `font` says (off: it follows `font`, as since 1.3.5-beta.2).
-    pub dock_windows_font: bool,
-    /// Draw the mark under the frontmost app's icon on the Dock in Windows' accent colour (off).
-    pub dock_active_accent: bool,
-    /// Pinned apps that are not running stand in the left island, as launchers; the middle one holds the running apps (off). Issue 137:
-    /// "I would like to see apps pinned appearing on the left dock when they are not open".
-    pub dock_pins_left: bool,
-    /// Custom width (dock units) set by dragging the left island's edge (`0.0`: automatic width).
-    #[serde(default)]
-    pub dock_left_width: f32,
-    /// The bottom dock's apps beside Start and search instead of in the middle of the screen, as on Windows 10 (off). Issue 2004;
-    /// the layout is vtinev's, from pull request 2021.
-    pub dock_apps_left: bool,
-    /// The bottom dock's left island (Start and search) right before the apps instead of at the screen's left edge, the two centred
-    /// together, as on Windows 11 (off). Issue 971.
-    pub dock_left_centre: bool,
-    /// The space between Start and the apps while they are centred together or the apps are on the left, logical px
-    /// (`layout::LEFT_CENTRE_SPACE`, 48, unless chosen). Issue 971: the default room for the icons to grow looked like too big a gap
-    /// with the magnification off. Issue 3158: it counts with `dock_apps_left` too, and 0 is touching.
-    pub dock_left_centre_space: u8,
-    /// Legacy combined switch migrated into `dock_hide_recycle_bin` and `dock_hide_downloads` on load; kept so older files still read cleanly.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub dock_hide_places: bool,
-    /// The middle island without the Recycle Bin (off by default).
-    pub dock_hide_recycle_bin: bool,
-    /// The middle island without the Downloads folder (off by default).
-    pub dock_hide_downloads: bool,
-    /// Task Manager shown in the middle island beside the places (off).
-    pub dock_show_task_manager: bool,
-    /// A line between the pinned apps and the running ones that are not pinned (off; the same request).
-    pub dock_running_divider: bool,
-    /// The apps used last, when they are neither pinned nor running, stand after the running apps behind a line of their own, as the
-    /// macOS Dock keeps them (off; `rf_win::dock::recents`). Which apps ran is kept in `dock-recents.json` only while this is on.
-    pub dock_recent_apps: bool,
-    /// In our Alt+Tab switcher the card under the pointer becomes the selection, and letting go of Alt goes to it (off: the pointer
-    /// only lights a card, the keys keep the selection). Both ways were asked for on Discord: a hand resting on the mouse took the
-    /// selection from the keys (2026-12-04, 2026-12-06), and pointing at a card was how others chose (2026-12-07).
-    pub dock_switcher_hover_selects: bool,
-    /// Alt+` (the key above Tab) is left to the program in front and to other shortcuts instead of opening our switcher with only
-    /// the front app's windows (off: Alt+` stays the switcher's, as it always was; issue 4712). Alt+Tab is not changed.
-    pub dock_switcher_leave_grave: bool,
-    /// With rustyfiles in Explorer's place: Win+Shift+S is left to another screenshot program instead of starting our snip (off: it
-    /// goes with the other Windows-key chords, as it always did; issue 4296).
-    pub dock_leave_win_shift_s: bool,
-    /// The same for Win+V and a clipboard manager. Our own clipboard history (`shell_clip_panel`) still takes the key while it is on.
-    pub dock_leave_win_v: bool,
-    /// Win+1 .. Win+0 are left to other programs (a window manager's workspaces) instead of opening the dock's apps (off: the
-    /// dock takes them, as the taskbar does). The rest of the Windows key stays the dock's.
-    pub dock_leave_digits: bool,
-    /// Our Alt+Tab switcher stands on liquid glass (on, as it always has; issue 1874). Off, the switcher opens on a solid opaque
-    /// panel instead: no glass engine, no transparency, whatever the main window's backdrop and Windows' own transparency say.
-    #[serde(skip_serializing_if = "is_true")]
-    pub dock_switcher_glass: bool,
-    /// The badges programs put on their taskbar buttons (a chat's unread count) are shown on their icons in the dock (off; issue 705).
-    /// They come through the tray host (`rf_win::dock::badges`), so only while it runs.
-    pub dock_app_badges: bool,
-    /// The icon of an app whose window asks for attention bounces in the dock for a while, besides carrying the dot (off;
-    /// `dock/feedback.rs`).
-    pub dock_attention_bounce: bool,
-    /// The dock shows nothing for a window that asks for attention: no dot, no bounce, and an auto-hidden dock does not come up for it
-    /// (off; issue 4937). Windows' own "Show flashing on taskbar apps" does the same without this.
-    pub dock_ignore_attention: bool,
-    /// The dock's springs swing a little past their target and back (off): the icons' growth as the pointer comes in, an icon's
-    /// slide into its new place.
-    pub dock_lively: bool,
-    /// How fast the dock's own motions run, in percent of their usual speed (100: as they always ran): the icons' growth, an icon's
-    /// slide into its new place, the change between the thin and the full dock, auto-hide's slide and the Start logo.
-    pub dock_animation_speed: u8,
-    /// The dock's icons stay where they are: a drag does not move them (off; a Discord request, 2026-11-28: "fixing the icon
-    /// position").
-    pub dock_lock_icons: bool,
-    /// The islands' corner radius in logical px (0 to 32; issue 463). 24 is the dock's own.
-    pub dock_corner_radius: u8,
-    /// The corner radius of the panels the dock opens (Start, the control centre, the calendar, the notifications, the hidden tray
-    /// icons), in logical px (0 to 24). 8 is Windows' own, so nothing changes for anybody who does not choose.
-    pub dock_panel_radius: u8,
-    /// The corner radius of the dock's search field, on the island and in Start, in logical px; from half its height on it is fully round.
-    /// 255: it goes with the panels (`dock_panel_radius`), so with their 8 it is fully round, as it always was.
-    pub dock_search_radius: u8,
-    /// The distance of the islands from the edge the dock stands at, in logical px (0 to 16; issue 4359). 4 is the dock's own;
-    /// 0 stands flush with the screen edge.
-    pub dock_edge_gap: u8,
-    /// The gap between two icons of the middle island in logical px (issue 3197). 10 is the dock's own, so nothing changes for
-    /// anyone who does not choose another.
-    pub dock_icon_gap: u8,
-    /// The size of the window previews over the Dock's icons, in percent of the normal (issue 463): 80, 100, 130 or 160.
-    pub dock_preview_size: u8,
-    /// Time on a running app's icon before the first preview opens (0 to 500 ms).
-    pub dock_preview_open_ms: u16,
-    /// Time on another app's icon before the preview switches (0 to 200 ms).
-    pub dock_preview_switch_ms: u16,
-    /// How long the hover preview stays after the pointer leaves the icon or the preview, in ms (220 to 500; default 300; issue 6202).
-    /// Clamped above `SWAP_MS` (200) where it is applied so an open preview does not close before a swap.
-    pub dock_preview_close_ms: u16,
-    /// Hover previews open closer to the Dock's glass (off by default).
-    pub dock_preview_near: bool,
-    /// Apps never shown in the dock: program file names or app names, separated by commas (the same request).
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub dock_ignored_apps: String,
-    /// Programs whose windows never make the dock hide as for a full-screen game or video, even when they cover the whole monitor:
-    /// program file names separated by commas (for example FL64.exe, Lightshot.exe).
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub dock_fullscreen_ignored_apps: String,
-    /// The left island's search: a field, its button only, or none (`DockSearch`).
-    pub dock_search: DockSearch,
-    /// A click on the dock's search field or button opens HyperSearch instead of the Start panel (issue 41). Off by default.
-    pub dock_search_hypersearch: bool,
-    /// Remember and show recent local searches in the Dock's Start panel (opt-in).
-    pub dock_search_history: bool,
-    /// Give the Dock search button its own view of recent apps, searches and additions.
-    pub dock_search_home: bool,
-    /// Win+S and Win+Q open the dock's search (as a click on it) instead of Windows' search, while the Windows key opens our Start.
-    /// Off by default: with it off the keys are Windows' own, as they always were.
-    pub dock_win_search: bool,
-    /// Win+V and in-memory clipboard history, also beside Explorer. Off independently of Win+.
-    pub shell_clip_panel: bool,
-    /// The clipboard history's pinned entries are also kept in an encrypted file, so they are there after a restart (discussion 5037).
-    /// Off by default: the history is in memory only.
-    pub clip_keep_pins: bool,
-    /// The tray icons of the right island stand closer together (18 px a cell instead of 24; off). Issue 34.
-    pub dock_tray_compact: bool,
-    /// The tray icons in two rows at their usual size (off). Issue 34: compact was too small on a wide screen.
-    pub dock_tray_two_rows: bool,
-    /// The tray overflow arrow (`^`) stands to the left of the pinned tray icons instead of to the right (issue 6354). Off.
-    pub dock_tray_chevron_left: bool,
-    /// Every tray icon of the right island stands in the strip at all times (off): no cap, no chevron, nothing waits in the hidden-icons
-    /// panel. The strip grows to the left as far as its icons need, and the island's width follows. A dock that is off by default
-    /// (a new setting) and has its own switch on the Dock page and in the island's menu.
-    pub dock_tray_all_icons: bool,
-    /// Turning the mouse wheel over a running app's icon in the dock turns that app's own sound level up or down (on; issue 21).
-    pub dock_scroll_volume: bool,
-    /// With `dock_scroll_volume`, the wheel over a dock app's icon turns the system's overall volume instead of the app's own level,
-    /// as the wheel over the volume symbol does (off; issue 3604).
-    pub dock_scroll_volume_overall: bool,
-    /// How far a notch of the wheel turns a volume on the dock, in hundredths: over the volume symbol and, with `dock_scroll_volume`
-    /// or `dock_scroll_volume_overall`, over an app's icon. 0 (the default) keeps each one's own step: 2 for the system's volume, as
-    /// over Windows' own symbol, and 5 for an app's.
-    pub dock_scroll_volume_step: u8,
-    /// How much the dock's icons grow under the pointer (off / subtle / full).
-    pub dock_magnify: DockMagnify,
-    /// Resting the pointer on a running app's icon in the dock shows a preview of its windows (on; the dock itself is opt-in). Off: nothing.
-    pub dock_hover_previews: bool,
-    /// HyperIsland (notes/design/2026-12-13-hyperisland.md): a capsule rises above the middle island for a moment when the volume, the
-    /// brightness, a headset, the charger, the keyboard language or a drive changes. Off by default (a new setting), its own switch.
-    pub dock_hyperisland: bool,
-    /// HyperIsland also says whether Caps Lock, Num Lock or Scroll Lock is on when its key is pressed (off).
-    pub dock_hyperisland_lock_keys: bool,
-    /// Do not pop up HyperIsland for song changes while a full-screen program is on that monitor, borderless included (off; issue 4747).
-    pub dock_hyperisland_hide_music_fullscreen: bool,
-    /// Native thumbnail actions and Windows media controls in dock previews.
-    #[serde(default)]
-    pub dock_preview_controls: bool,
-    /// A middle click on a window's card in the hover preview asks that window to close, as on Windows' taskbar (off).
-    pub dock_preview_middle_close: bool,
-    /// A click on the icon of the app in front brings up the next of its windows instead of minimising the one in front (off).
-    pub dock_click_next_window: bool,
-    /// A middle click on a running app's icon in the middle island ends the app's task, as the app menu's "End task" row does,
-    /// instead of opening another instance (off; issue 4209). A pinned app that is not running still opens another instance.
-    pub dock_middle_click_end_task: bool,
-    /// A middle click on a running app's icon in the dock asks the window used last to close instead of starting another
-    /// instance (off).
-    pub dock_middle_click_close: bool,
-    /// A right click on an app's icon in the dock opens the dock's own app menu (on). Off: it does nothing, as before.
-    pub dock_app_menu: bool,
-    /// The rows of that menu the user hid (Settings > Dock): names of `rf_win::dock::appmenu::Hideable`. Empty: every row the app has
-    /// is shown.
-    pub dock_app_menu_hidden: Vec<String>,
-    /// A right click in the room between two islands of the dock, or between the dock and the edge it stands at, opens the dock's own
-    /// menu, the one of the empty glass (off). Off: the click goes to what is behind the dock, the desktop's menu on the bare desktop.
-    /// On, that room takes every other click too.
-    pub dock_gap_menu: bool,
-    /// A click in the gap between two of the dock's icons goes to the nearer icon at once (off). Off: it waits a moment for the second
-    /// click of a double click, which shows the desktop there. On, that double click is only on the glass round the icons.
-    pub dock_gap_click_at_once: bool,
-    /// While a window is maximised on the dock's monitor the middle island drops to the side islands' height, the band it reserves
-    /// shrinks with it, and it grows back when the pointer comes near (on; the dock itself is opt-in). Off: the dock of before.
-    pub dock_thin_when_maximized: bool,
-    /// Keep a thin middle island thin under the pointer while a maximised window stands on its band (off; magnification still works).
-    pub dock_keep_thin_on_hover: bool,
-    /// The thin dock stays thin while no window is open on its monitor too, as if one stood on its band, instead of growing to its full
-    /// size over the empty desktop (off; issue 3834). It grows under the pointer as it does over a maximised window.
-    pub dock_thin_when_idle: bool,
-    /// The middle island is always as low as the side islands, as the thin dock is under a maximised window, and does not grow under
-    /// the pointer (off). The user, 2026-12-21: "the reverse of Side islands as tall as the Dock".
-    pub dock_middle_low: bool,
-    /// Opt-in: contract the middle island horizontally while thin.
-    pub dock_compact_when_thin: bool,
-    /// In the One bar style at the bottom the middle island is a row of task buttons, a running app's with its window's title, that
-    /// stays as thin as the bar. Off: the icons, as always.
-    pub dock_window_titles: bool,
-    /// The text size of those task buttons' titles, in the dock's own units (12, the size they always had). A user wanted them a
-    /// size larger to read them at a glance on a 1440p screen; the button keeps its width, so a larger title shows fewer letters.
-    pub dock_window_title_size: u8,
-    /// The Start panel shows "Önerilenler" (the documents opened most recently) under the pinned apps (on). Off: the section is not
-    /// drawn and the pinned grid takes its room.
-    pub dock_start_recommended: bool,
-    /// Skip the confirmation step when choosing Restart or Shut down from the Start panel or Dock power menu (issue 3196). Off by
-    /// default so nobody loses unsaved work by accident.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub dock_power_skip_confirmation: bool,
-    /// Show pinned apps and the alphabetical list together when Start opens.
-    pub dock_start_app_overview: bool,
-    /// The Start panel grows out of the left island: the island's glass widens upwards into the panel and shrinks back into the island
-    /// when it closes (`dock/grow_host.rs`). On by default; off: the panel opens above the island as a window of its own, as it always did.
-    pub dock_start_grow: bool,
-    /// The Start panel's size, percent of the panel as it always was (642 x 720, six columns of tiles): 100 unless the user chose
-    /// another. The width goes by whole columns, the height by the percent (`rf_win::dock::startpage::dims`, which also holds it
-    /// to what Settings offers). Read when the panel opens.
-    pub dock_start_size: u8,
-    /// How big the whole dock is (small / medium / large / extra large; medium is the dock as it always was).
-    pub dock_size: crate::size_pref::DockSizePref,
-    /// A dock on every monitor, not only the primary one (on by default; the dock itself is opt-in). The other
-    /// monitors' docks hold the Start logo and search, the apps, and the clock and bell. Off, or with one monitor: the single dock of before.
-    pub dock_all_monitors: bool,
-    /// With a dock on every monitor: whether every dock shows every running app, or an app only where its window is.
-    pub dock_apps_where: DockAppsWhere,
-    /// With a dock on every monitor: keep idle pinned apps on the main screen's dock only; other screens' docks show only running
-    /// apps (issue 1644). Off by default.
-    pub dock_pins_main_only: bool,
-    /// With a dock on every monitor: the Recycle Bin and Downloads on the main screen's dock only, so they are not repeated on
-    /// every screen. The two hide switches above still apply to the main dock. Off by default.
-    pub dock_places_main_only: bool,
-    /// With a dock on every monitor: the window of an app started from a dock is moved to that dock's screen when it opens on
-    /// another one (issue 5627). Off by default: a program that remembers its place keeps it, and issue 1644 asked for that.
-    pub dock_open_on_clicked_monitor: bool,
-    /// The Dock also shows the windows of the other virtual desktops, as Windows' taskbar can (issue 5261); a click goes to the
-    /// window's desktop. Off by default: only the desktop the user is on.
-    pub dock_all_desktops: bool,
 
-    // ---- The dock's parts (shell/: `rustyfiles --shell`, the dock's process). ONE switch starts them all: `dock_enabled` (Settings ->
-    // Dock). These are the parts' own values, kept in the file under their old names: a part runs when `dock_enabled` is on AND its own
-    // value is not false (`dock/parts.rs` is the rule). Their default is true. Since the settings redesign's M28 each has its own
-    // switch on the page of what it replaces, mirrored under the Dock switch. Files written before the one switch hold `false` here
-    // (the old default was written into every saved file): a false is read as "held off", and that part's switch shows it off.
-    /// Our desktop (the wallpaper, the icons) is drawn over Explorer's, one window per monitor, while the shell host runs. Explorer's
-    /// desktop stays underneath and is visible again when the host stops.
-    pub shell_desktop_cover: bool,
-    /// A tap of the Windows key alone opens rustyfiles' Start panel instead of Windows' (the shell host listens to the keyboard with a
-    /// system-wide hook while this or `shell_own_switcher` runs; see `shell/keylayer.rs`).
-    pub shell_win_key: bool,
-    /// Alt+Tab opens rustyfiles' window switcher instead of Windows' (same hook).
-    pub shell_own_switcher: bool,
-    /// The shell host owns a window of class `Shell_TrayWnd` in front of Explorer's, takes the icons programs send to the notification
-    /// area, and passes every message on to Explorer's own window unchanged (see `shell/trayhost.rs`, `docs/design/tray-host.md`).
-    pub shell_tray_host: bool,
-    /// Explorer's taskbar windows (and with them its notification icons) are hidden while the dock runs and shown again when it stops;
-    /// only with rustyfiles-shellguard.exe running as the safety net (see `shell/taskbar_hide.rs`).
-    pub shell_hide_taskbar: bool,
-    /// With `shell_hide_taskbar`: Explorer's own auto-hide is NOT turned on, so the hidden taskbar does not slide up when the pointer
-    /// touches the screen's edge (off: the auto-hide is turned on, as before; see `shell/taskbar_hide.rs`).
-    pub shell_taskbar_fully_hidden: bool,
-    /// The shell's media and volume keys while nobody owns the shell window: the part of `shell/live.rs` that takes the keys
-    /// Explorer would have answered (issue 2761). Like the five parts above it is on by default and follows the one dock switch:
-    /// with Explorer away these keys are dead without it, and beside Explorer it does nothing either way.
-    pub shell_volume_keys: bool,
-    /// Beside Explorer: Windows' own volume pop-up does not come up for the volume keys, because the keyboard layer takes them and
-    /// rustyfiles changes the volume (off; issues 3424, 3785; Discord, 2026-12-26). HyperIsland, when it is on, shows the level.
-    pub dock_hide_volume_popup: bool,
-    /// With `shell_hide_taskbar`: Windows keeps its minimize and restore flight, to where the window's button is on the hidden taskbar
-    /// (off: the dock's shell hook drops that flight, as since 1.1.6; Discord, 2026-12-10: "app windows lose their transitions").
-    /// See `shell/taskbar_hide.rs`.
-    pub dock_minimize_flight: bool,
-    /// Every screen snip is also saved to Pictures\Screenshots without asking (off: it is only copied to the clipboard, and the
-    /// notice's Kaydet button saves it by hand). See `snip/`.
-    pub snip_autosave: bool,
-    /// A short sound when a snip is taken (on: the user, 2026-12-15, "there is still no sound when I snip"; it can be turned off).
-    /// See `snip/` and `rf_win::sound::shutter`.
-    pub snip_sound: bool,
-    /// Set once a build with the one switch has read the file (`dock/parts.rs`, FILES FROM BEFORE). While the file does not have it and
-    /// has the dock on, the parts it does not name are held off (see [`Settings::migrate`]); the first save writes it, together with the
-    /// held values, so that the hold survives the marker.
-    pub dock_one_switch: bool,
-    /// Not in the file. The parts' own values the file did not name, when it came from before the one switch with the dock on: what
-    /// [`Settings::migrate`] turns into held-off values. Empty for every other file.
-    #[serde(skip)]
-    pub parts_unnamed_in_old_file: Vec<String>,
 
-    // ---- Desktop (shell/desktop/; Settings -> "Masaüstü"; experimental, it only matters while the desktop part runs)
-    // Each system icon of the desktop (and "show desktop icons" as a whole) follows Windows' own setting by default; "show" and "hide"
-    // are this app's own choice and are never written to Windows' settings (see `rf_core::desktop::virtuals`).
-    pub desktop_icon_this_pc: rf_core::desktop::virtuals::IconChoice,
-    pub desktop_icon_user_files: rf_core::desktop::virtuals::IconChoice,
-    pub desktop_icon_network: rf_core::desktop::virtuals::IconChoice,
-    pub desktop_icon_recycle_bin: rf_core::desktop::virtuals::IconChoice,
-    pub desktop_icon_control_panel: rf_core::desktop::virtuals::IconChoice,
-    /// "Show desktop icons" as a whole: follow Windows, always show, or hide every icon (files included).
-    pub desktop_show_icons: rf_core::desktop::virtuals::IconChoice,
-    /// The desktop's wallpaper is drawn with rounded corners of this radius (logical px; 0, the default: square, as it always was).
-    /// All four corners of every monitor, black behind them (`rf_core::desktop::corners` for the bottom pixel row). An experiment
-    /// to go with the dock's round islands.
-    pub desktop_corner_radius: u8,
-    /// Leaves rustyfiles' desktop cover transparent so live wallpaper / widget apps (Wallpaper Engine, Lively, Rainmeter) show
-    /// behind the icons, and starts the shell-mode `Progman` / `WorkerW` host when Explorer is not running (issues #1310, #961, #332).
-    pub desktop_live_wallpaper: bool,
-    /// Hide desktop badges without changing the folder view preference.
-    pub desktop_hide_arrows: bool,
-    /// Clicking empty space on the desktop toggles Show Desktop (macOS-style: click wallpaper to reveal desktop, click again to restore).
-    pub desktop_click_show_desktop: bool,
-    /// `desktop_live_wallpaper` was turned on by itself once, because Wallpaper Engine or Lively was seen running (`shell::cover`), or
-    /// that was looked at and the user had it on already. Never again after that: turned off later, it is the user's choice.
-    pub live_wallpaper_offered: bool,
-    /// That turn happened and its notice (`notices`) is still to be shown.
-    pub live_wallpaper_notice_due: bool,
-    /// A request, taken once: the next time rustyfiles' own desktop starts, it takes the icon positions of Windows' desktop again (as the
-    /// first start does) and clears this. Off by itself afterwards; a copy that fails leaves it on for the start after.
-    pub desktop_copy_windows: bool,
-    /// Only rustyfiles' desktop, without the Dock (Settings -> Desktop): the desktop cover runs on its own and the Dock's islands
-    /// and other parts do not, whatever `dock_enabled` says. Off by default: the desktop comes with the Dock, as before
-    /// (`dock/parts.rs` is the rule). As the Windows shell it is ignored: there is no Explorer taskbar to fall back on.
-    pub desktop_only: bool,
 
-    // ---- Ferry (sending files to rustyfiles on the network's other devices; Settings -> "Ferry"; crates/rf-nearby and ferry.rs)
-    /// Ferry runs in the main process (off by default: it listens on a network port, and Windows' firewall may ask about that).
-    pub ferry_enabled: bool,
-    /// Who sees this PC: nobody, its trusted devices (the default), or everyone. "Everyone" lasts ten minutes and a start reads it as
-    /// trusted devices.
-    pub ferry_visibility: FerryVisibility,
-    /// The name the other devices show for this PC; empty: the PC's own name.
-    pub ferry_name: String,
-    /// Where received files go; empty: the Downloads folder.
-    pub ferry_inbox: String,
-    /// Where HyperDownload puts what the browsers hand it; empty: the Downloads folder (HyperDownload issues 1 and 3).
-    pub hd_downloads: String,
-    /// Files from a trusted device are taken without asking, into the folder above (on).
-    pub ferry_auto_accept_trusted: bool,
     // ---- Settings' own memory (the settings redesign, design 4.2 and 6.8; kept by every reset and left out of an export)
     /// The last settings changed, newest first, at most 20: (the field, its value before the change as TOML, when in ms). The
     /// Overview shows five of them with an Undo.
@@ -3144,15 +2249,6 @@ pub enum NewTabOpens {
     Folder,
 }
 
-/// Settings -> Ferry: who sees this PC.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum FerryVisibility {
-    Off,
-    #[default]
-    Trusted,
-    Everyone,
-}
 
 /// Where the Recycle Bin sits in the sidebar (PR 847).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -3222,7 +2318,6 @@ impl Default for Settings {
             recent_hidden: Vec::new(),
             recent_removed: Vec::new(),
             search_history: Vec::new(),
-            start_search_history: Vec::new(),
             search_max_results: DEFAULT_SEARCH_MAX_RESULTS,
             toolbar_hidden: Vec::new(),
             toolbar_order: Vec::new(),
@@ -3263,33 +2358,7 @@ impl Default for Settings {
             show_perf_info: false,
             notify_long_ops: true,
             sound_long_ops: false,
-            auto_update: true,
-            beta_updates: UpdateChannel::Stable,
-            dismissed_update: None,
-            show_whats_new: true,
-            whats_new_seen: String::new(),
             first_start_ms: 0,
-            starts: 0,
-            star_asked: false,
-            donate_next_ms: 0,
-            donate_never: false,
-            donate_seen: 0,
-            strip_answered_ms: 0,
-            discord_shown_ms: 0,
-            discord_answered_ms: 0,
-            discord_next_ms: 0,
-            review_shown_ms: 0,
-            review_answered_ms: 0,
-            review_next_ms: 0,
-            quick_setup_closed: false,
-            quick_setup_clicked: Vec::new(),
-            tips_off: false,
-            tips_done: Vec::new(),
-            tips_waiting: Vec::new(),
-            tip_answered_ms: 0,
-            adaptive_offered: false,
-            background_offered: false,
-            flight_offered: false,
             background_notice_due: false,
             show_extensions: true,
             hide_shortcut_extensions: false,
@@ -3413,27 +2482,8 @@ impl Default for Settings {
             hg_saturation: HG_DEFAULT[3],
             hg_surface: HG_DEFAULT[4],
             hg_freeze_behind: false,
-            cursor_blur: false,
-            cursor_blur_opacity: rf_win::cursor_blur::Params::default().opacity,
-            cursor_blur_length: rf_win::cursor_blur::Params::default().length,
-            cursor_blur_speed: rf_win::cursor_blur::Params::default().min_speed,
-            cursor_blur_hide: rf_win::cursor_blur::Params::default().hide,
-            cursor_shake: false,
-            cursor_shake_size: rf_win::cursor_blur::SHAKE_SIZE,
             font: None,
             text_percent: 100,
-            seasonal_decor: false,
-            seasonal_decor_no_dock: false,
-            seasonal_desktop_snow: false,
-            seasonal_snow_density: SnowDensity::Normal,
-            seasonal_snow_amount: SnowConfig::default().amount,
-            seasonal_snow_size: SnowConfig::default().size,
-            seasonal_snow_speed: SnowConfig::default().speed,
-            seasonal_snow_sway: SnowConfig::default().sway,
-            seasonal_snow_smooth: false,
-            seasonal_notice: String::new(),
-            seasonal_strip_seen: String::new(),
-            seasonal_reset_done: false,
             show_toolbar: true,
             show_statusbar: true,
             hide_app_name_in_title: false,
@@ -3564,17 +2614,9 @@ impl Default for Settings {
             show_libraries: false,
             sidebar_user_folders: false,
             sidebar_recent: 0,
-            hd_pinned_top: false,
-            hd_own_window: false,
-            hd_torrent_notices: true,
-            hd_downloads_in_tab: false,
-            hyperdrive_enabled: false,
-            hyperdrive_letters: Default::default(),
             sidebar_bin_in_list: false,
             sidebar_recycle_place: SidebarRecyclePlace::Bottom,
             recycle_pin_position: None,
-            addons_auto_update: false,
-            addons_in_start: true,
             sidebar_drive_space: false,
             sidebar_drive_bars: true,
             sidebar_drive_free: false,
@@ -3622,7 +2664,6 @@ impl Default for Settings {
             show_flatten: false,
             space_quicklook: false,
             quicklook_path: String::new(),
-            space_seer: false,
             look_pictures_open: false,
             directlook_enabled: true,
             quick_search: true,
@@ -3641,195 +2682,6 @@ impl Default for Settings {
             palette_folder_history: true,
             tab_focus_cycle: false,
             tab_switches_panes: false,
-            emoji_panel: false,
-            emoji_panel_stay_open: false,
-            usb_stop_hotkey: false,
-            usb_stop_hotkey_keys: String::new(),
-            dock_enabled: false,
-            dock_reserve: true,
-            dock_maximized_backdrop: DockMaximizedBackdrop::Off,
-            dock_backdrop_always: false,
-            dock_bar_before: DockMaximizedBackdrop::Off,
-            dock_unified: false,
-            dock_backdrop_hide_maximized: false,
-            dock_bar_app_theme: false,
-            dock_position: DockPosition::Bottom,
-            dock_weather_city: String::new(),
-            dock_weather_location: false,
-            dock_weather_fahrenheit: false,
-            dock_weather_colors: false,
-            dock_own_start: true,
-            dock_start_icon: String::new(),
-            dock_own_control_centre: true,
-            dock_monitor_brightness: true,
-            dock_volume_preview_sound: false,
-            dock_volume_mixer: false,
-            dock_volume_right_click_menu: false,
-            dock_cc_windows_button: false,
-            dock_cc_hidden: Vec::new(),
-            dock_own_calendar: true,
-            dock_calendar_weeks: false,
-            dock_own_notifications: true,
-            dock_status_order: Vec::new(),
-            dock_status_hidden: Vec::new(),
-            dock_language_hint: false,
-            dock_side_tall: false,
-            dock_merge_left: false,
-            dock_side_same: true,
-            dock_side_size: 100,
-            dock_other_same: true,
-            dock_other_size: 100,
-            dock_autohide: false,
-            dock_autohide_keep_room: false,
-            dock_autohide_shown_on: Vec::new(),
-            dock_autohide_windows: false,
-            dock_autohide_search: false,
-            dock_autohide_delay: 9,
-            dock_autohide_slide: true,
-            dock_start_main_only: false,
-            dock_start_logo_round: false,
-            dock_calendar_url: String::new(),
-            dock_reveal_delay: 0,
-            dock_opaque: false,
-            dock_opacity: None,
-            dock_adaptive_tone: false,
-            dock_icon_shadow: false,
-            dock_performance: false,
-            dock_show_desktop: false,
-            dock_hypertask: false,
-            dock_task_manager_program: String::new(),
-            hypertask_key: false,
-            hypersnip_snip: true,
-            dock_clock_seconds: false,
-            dock_clock_hide_date: false,
-            dock_battery_level: false,
-            dock_battery_block: false,
-            dock_network_speed: false,
-            dock_volume_bar: true,
-            dock_network_brightness: false,
-            dock_clock_clips: false,
-            dock_labels: false,
-            dock_text_color: String::new(),
-            dock_windows_font: false,
-            dock_active_accent: false,
-            dock_pins_left: false,
-            dock_left_width: 0.0,
-            dock_apps_left: false,
-            dock_left_centre: false,
-            dock_left_centre_space: rf_win::dock::layout::LEFT_CENTRE_SPACE as u8,
-            dock_hide_places: false,
-            dock_hide_recycle_bin: false,
-            dock_hide_downloads: false,
-            dock_show_task_manager: false,
-            dock_running_divider: false,
-            dock_recent_apps: false,
-            dock_switcher_hover_selects: false,
-            dock_switcher_leave_grave: false,
-            dock_leave_win_shift_s: false,
-            dock_leave_win_v: false,
-            dock_leave_digits: false,
-            dock_switcher_glass: true,
-            dock_app_badges: false,
-            dock_attention_bounce: false,
-            dock_ignore_attention: false,
-            dock_lively: false,
-            dock_animation_speed: 100,
-            dock_lock_icons: false,
-            dock_corner_radius: 24,
-            dock_panel_radius: 8,
-            dock_search_radius: 255,
-            dock_edge_gap: 4,
-            dock_icon_gap: 10,
-            dock_preview_size: 100,
-            dock_preview_open_ms: 80,
-            dock_preview_switch_ms: 200,
-            dock_preview_close_ms: 300,
-            dock_preview_near: false,
-            dock_ignored_apps: String::new(),
-            dock_fullscreen_ignored_apps: String::new(),
-            dock_search: DockSearch::Field,
-            dock_search_hypersearch: false,
-            dock_search_history: false,
-            dock_search_home: false,
-            dock_win_search: false,
-            shell_clip_panel: false,
-            clip_keep_pins: false,
-            dock_tray_compact: false,
-            dock_tray_two_rows: false,
-            dock_tray_chevron_left: false,
-            dock_tray_all_icons: false,
-            dock_scroll_volume: true,
-            dock_scroll_volume_overall: false,
-            dock_scroll_volume_step: 0,
-            dock_magnify: DockMagnify::Full,
-            dock_hover_previews: true,
-            dock_hyperisland: false,
-            dock_hyperisland_lock_keys: false,
-            dock_hyperisland_hide_music_fullscreen: false,
-            dock_preview_controls: false,
-            dock_preview_middle_close: false,
-            dock_click_next_window: false,
-            dock_middle_click_end_task: false,
-            dock_middle_click_close: false,
-            dock_app_menu: true,
-            dock_app_menu_hidden: Vec::new(),
-            dock_gap_menu: false,
-            dock_gap_click_at_once: false,
-            dock_thin_when_maximized: true,
-            dock_keep_thin_on_hover: false,
-            dock_thin_when_idle: false,
-            dock_middle_low: false,
-            dock_compact_when_thin: false,
-            dock_window_titles: false,
-            dock_window_title_size: DOCK_WINDOW_TITLE_SIZE,
-            dock_start_recommended: true,
-            dock_power_skip_confirmation: false,
-            dock_start_app_overview: false,
-            // on: the Start panel grows out of the island; the switch on the Dock page turns it off
-            dock_start_grow: true,
-            dock_start_size: 100,
-            dock_size: Default::default(),
-            dock_all_monitors: true,
-            dock_apps_where: DockAppsWhere::All,
-            dock_pins_main_only: false,
-            dock_places_main_only: false,
-            dock_open_on_clicked_monitor: false,
-            dock_all_desktops: false,
-            // (the parts' own values: true, so the one switch `dock_enabled` brings them all; see `dock/parts.rs`)
-            shell_desktop_cover: true,
-            shell_win_key: true,
-            shell_own_switcher: true,
-            shell_tray_host: true,
-            shell_hide_taskbar: true,
-            shell_taskbar_fully_hidden: false,
-            shell_volume_keys: true,
-            dock_hide_volume_popup: false,
-            // on by default since 1.3.2 (the user, 2026-12-19: windows should keep their minimize motion; a genie into the Dock comes as a choice)
-            dock_minimize_flight: true,
-            snip_autosave: false,
-            snip_sound: true,
-            dock_one_switch: false,
-            parts_unnamed_in_old_file: Vec::new(),
-            desktop_icon_this_pc: Default::default(),
-            desktop_icon_user_files: Default::default(),
-            desktop_icon_network: Default::default(),
-            desktop_icon_recycle_bin: Default::default(),
-            desktop_icon_control_panel: Default::default(),
-            desktop_show_icons: Default::default(),
-            desktop_corner_radius: 0,
-            desktop_live_wallpaper: false,
-            desktop_hide_arrows: false,
-            desktop_click_show_desktop: false,
-            live_wallpaper_offered: false,
-            live_wallpaper_notice_due: false,
-            desktop_copy_windows: false,
-            desktop_only: false,
-            ferry_enabled: false,
-            ferry_visibility: FerryVisibility::Trusted,
-            ferry_name: String::new(),
-            ferry_inbox: String::new(),
-            hd_downloads: String::new(),
-            ferry_auto_accept_trusted: true,
             settings_recent: Vec::new(),
             settings_page: String::new(),
         }
@@ -3889,12 +2741,7 @@ pub static HEATMAP_DATE: AtomicU8 = AtomicU8::new(0);
 pub fn heatmap_date() -> HeatDate {
     if HEATMAP_DATE.load(Ordering::Relaxed) == 1 { HeatDate::Modified } else { HeatDate::Latest }
 }
-pub static DOCK_ON_SIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The Dock stands on a side edge of the screen: its islands are top, middle and bottom (the texts that name them follow).
-pub fn dock_on_side() -> bool {
-    DOCK_ON_SIDE.load(Ordering::Relaxed)
-}
 pub static COMMAND_BAR_HEIGHT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 pub static TEXT_PERCENT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(100);
 /// The chosen material is one a Windows without materials can still give the MAIN window (Acrylic, HyperGlass): see
@@ -3906,27 +2753,10 @@ pub static FOLDER_ANIM: AtomicU8 = AtomicU8::new(0);
 /// [`Settings::folder_animation_speed`], read by [`folder_animation_speed`].
 pub static FOLDER_ANIM_SPEED: AtomicU8 = AtomicU8::new(100);
 
-/// [`Settings::dock_hypertask`], read by the Dock's actions (where there is no `App`).
-pub static DOCK_HYPERTASK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-pub fn dock_hypertask() -> bool {
-    DOCK_HYPERTASK.load(Ordering::Relaxed)
-}
 
-/// [`Settings::dock_task_manager_program`], read by the Dock's actions (where there is no `App`).
-pub static TASK_MANAGER_PROGRAM: parking_lot::RwLock<String> = parking_lot::RwLock::new(String::new());
 
-/// The program the user chose as Task Manager, when there is one.
-pub fn task_manager_program() -> Option<std::path::PathBuf> {
-    let path = TASK_MANAGER_PROGRAM.read();
-    let path = path.trim();
-    (!path.is_empty()).then(|| path.into())
-}
 
-/// Whether the Dock's Task Manager is another than Windows' own: one that has to be brought forward by us.
-pub fn other_task_manager() -> bool {
-    dock_hypertask() || task_manager_program().is_some()
-}
 
 /// [`Settings::scrollbar_always`], for the scrollbars' mode (`folder_view::scrollbar_mode`).
 pub static SCROLLBAR_ALWAYS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -4198,14 +3028,6 @@ pub const DEFAULT_SIDEBAR_WIDTH: f32 = 232.;
 pub const DEFAULT_EXPLORER_SIDEBAR_WIDTH: f32 = 366.;
 
 impl Settings {
-    /// What a hovered Dock icon does: `dock_magnify`, but in Performance mode a plate where it would grow. That mode turns the Dock's
-    /// animations off, so the icons would jump between sizes, and its Settings text promises a Dock that does not move.
-    pub fn dock_hover(&self) -> DockMagnify {
-        match self.dock_magnify {
-            DockMagnify::Subtle | DockMagnify::Full if self.dock_performance => DockMagnify::Highlight,
-            chosen => chosen,
-        }
-    }
 
     pub fn quick_search_file_limit(&self) -> usize {
         self.quick_search_file_limit.clamp(1, crate::MAX_FILE_RESULT_LIMIT)
@@ -4309,18 +3131,7 @@ impl Settings {
         Self::load_followed_with(false).map(|(s, _)| s)
     }
 
-    /// Only `dismissed_update` and the update channel, for the first thing `main` does (`installer::startup`): it needs those two, and
-    /// reading them through [`Settings::load_readonly`] cost a full parse of the file before the second launch even forwarded.
-    pub fn update_choices_only() -> (Option<String>, UpdateChannel) {
-        let read = || -> Option<toml::Table> { toml::from_str(rf_core::read_config(&path()?).ok()?.trim_start_matches('\u{feff}')).ok() };
-        Self::update_choices(&read().unwrap_or_default())
-    }
 
-    /// The two in the settings file's table, under either name the channel has had.
-    pub fn update_choices(table: &toml::Table) -> (Option<String>, UpdateChannel) {
-        let channel = table.get("beta_updates").or_else(|| table.get("update_channel")).and_then(|v| v.clone().try_into().ok());
-        (table.get("dismissed_update").and_then(|v| v.as_str()).map(str::to_string), channel.unwrap_or_default())
-    }
 
     /// [`Settings::load_readonly`] and the file as it was read (in the table form a save produces, before the migration): for a process
     /// that REPLACES its settings with the reload and so also has to move its baseline to this table ([`Settings::follow_file`]).
@@ -4363,14 +3174,6 @@ impl Settings {
             self.startup = StartupPref::NewTab;
             self.restore_session = true;
         }
-        // older files: "dock_hide_places = true" hid both the Recycle Bin and Downloads together
-        if self.dock_hide_places {
-            if !self.dock_hide_recycle_bin && !self.dock_hide_downloads {
-                self.dock_hide_recycle_bin = true;
-                self.dock_hide_downloads = true;
-            }
-            self.dock_hide_places = false;
-        }
         // older files: "sidebar_bin_in_list = true" moves into the single placement choice (PR 847)
         if self.sidebar_bin_in_list {
             if self.sidebar_recycle_place == SidebarRecyclePlace::Bottom {
@@ -4387,102 +3190,19 @@ impl Settings {
             }
             self.sidebar_devices_split = true;
         }
-        // "details" was the default before 0.3.3, so it says nothing about a choice: move it
-        // once to "adaptive" (plain folders still open as details). Grid and columns stay.
-        if !self.adaptive_offered {
-            if self.default_view == DefaultView::Details {
-                self.default_view = DefaultView::Adaptive;
-            }
-            self.adaptive_offered = true;
-        }
-        // Running in the background became a new install's default in 1.2.0, but a file from before keeps the `false` the old default
-        // wrote into it, so nearly nobody who updated got the fast start, and the speed tests people shared showed the slow one. The file
-        // cannot tell "never touched" from "turned off"; what can: before 1.2.0 the switch was off unless someone turned it on, so a
-        // `false` from an install that began then is almost always the old default. Turned on once, with a notice that turns it off again
-        // in one click; kept off where it is a choice: an install that began with 1.2.0 or later, and anyone who answered the tip that
-        // offers it. Test copies never stamp a first start, so they are left alone (the speed test's cold copy keeps it off).
-        if !self.background_offered {
-            if !self.run_in_background && background_off_is_old_default(self.first_start_ms, &self.tips_done) {
-                self.run_in_background = true;
-                self.background_notice_due = true;
-            }
-            self.background_offered = true;
-        }
-        // The minimize flight became the default with the Dock on 2026-12-19 (the user's decision). Before, it was off by default, and a
-        // file that says `false` mostly says nothing more than that: on an install from before then it is turned on, once. The cost,
-        // which the user accepted: someone who had turned it off on purpose sees it on once and turns it off again.
-        if !self.flight_offered {
-            if !self.dock_minimize_flight && flight_off_is_old_default(self.first_start_ms) {
-                self.dock_minimize_flight = true;
-            }
-            self.flight_offered = true;
-        }
-        // The one dock switch (`dock/parts.rs`): a file with the dock on that came from before it and does not name a part cannot be
-        // told from "the user chose this" (a save writes only what changed, so the old `false` defaults were often never written), and
-        // nobody is given a keyboard hook or a hidden taskbar by an update: the parts it does not name are held off, the Dock page
-        // says so, and "Hepsini aç" clears it. The marker makes this happen once; the first save writes it and the held values.
-        if !self.dock_one_switch {
-            for field in std::mem::take(&mut self.parts_unnamed_in_old_file) {
-                if let Some(part) = crate::dock_parts::Part::from_field(&field) {
-                    part.set_own_value(self, false);
-                }
-            }
-            self.dock_one_switch = true;
-        }
-        self.parts_unnamed_in_old_file.clear();
-        // The New Year's decorations are off for everyone (2026-12-14): whoever had turned them on, from the strip that offered them or
-        // from Settings, finds them off once; turned on again in Settings, they stay on.
-        if !self.seasonal_reset_done {
-            self.seasonal_decor = false;
-            self.seasonal_reset_done = true;
-        }
-        // The falling snow's density preset became sliders: a file that chose Light or Heavy keeps that amount, a file
-        // that left Normal (or never had the switch) gets the new default amount. The preset goes back to Normal so
-        // this runs once and a later slider choice of exactly the default amount is not undone on the next load.
-        if self.seasonal_snow_density != SnowDensity::Normal {
-            if self.seasonal_snow_amount == SnowConfig::default().amount {
-                self.seasonal_snow_amount = self.seasonal_snow_density.flakes();
-            }
-            self.seasonal_snow_density = SnowDensity::Normal;
-        }
     }
 
-    /// The falling snow as set, every value cut to its range.
-    pub fn snow(&self) -> SnowConfig {
-        SnowConfig {
-            amount: self.seasonal_snow_amount,
-            size: self.seasonal_snow_size,
-            speed: self.seasonal_snow_speed,
-            sway: self.seasonal_snow_sway,
-        }
-        .clamped()
-    }
 
     /// Field by field: a value this version doesn't understand (a newer build's theme, a
     /// mistyped enum) falls back to its default instead of resetting every setting. Only a
     /// TOML syntax error fails.
     pub fn parse_lenient(text: &str) -> Result<Settings, toml::de::Error> {
-        // (the channel's older name, which the settings are not filled up under: beside the default of the new name it was one field
-        // twice, and the user's choice was dropped as an invalid value, issue 8615)
-        let read = || -> Result<toml::Table, toml::de::Error> {
-            let mut table: toml::Table = toml::from_str(text)?;
-            if let Some(channel) = table.remove("update_channel") {
-                table.entry("beta_updates").or_insert(channel);
-            }
-            Ok(table)
-        };
+        let read = || -> Result<toml::Table, toml::de::Error> { toml::from_str(text) };
         let table = read()?;
-        // (before the loop takes the table apart) a file from before the one switch that has the dock on: which parts does it not name?
-        let unnamed: Vec<String> = if matches!(table.get("dock_enabled"), Some(toml::Value::Boolean(true))) && !table.contains_key("dock_one_switch") {
-            crate::dock_parts::Part::ALL.iter().map(|p| p.field()).filter(|f| !table.contains_key(*f)).map(str::to_string).collect()
-        } else {
-            Vec::new()
-        };
         // Almost every file reads in one go. Only a bad value needs a second copy of the defaults and the file.
         let mut whole = toml::Table::try_from(Settings::default()).unwrap_or_default();
         whole.extend(table);
-        if let Ok(mut s) = Settings::deserialize(toml::Value::Table(whole)) {
-            s.parts_unnamed_in_old_file = unnamed;
+        if let Ok(s) = Settings::deserialize(toml::Value::Table(whole)) {
             return Ok(s);
         }
         let table = read()?;
@@ -4546,20 +3266,13 @@ impl Settings {
                 }
                 _ => {
                     log::warn!("settings: ignoring invalid value for '{}'", path.join("."));
-                    // A part's own value that cannot be read holds the part OFF, not on: the default of these is true, and a typo must not
-                    // install a keyboard hook or hide the taskbar. The Dock page lists it among the parts the file holds off.
-                    if path.len() == 1 && crate::dock_parts::Part::from_field(&path[0]).is_some() {
-                        base.insert(path[0].clone(), toml::Value::Boolean(false));
-                    }
                 }
             }
         }
         for (k, v) in table {
             rescue(&mut base, vec![k], v);
         }
-        let mut s = Settings::deserialize(toml::Value::Table(base)).unwrap_or_default();
-        s.parts_unnamed_in_old_file = unnamed;
-        Ok(s)
+        Ok(Settings::deserialize(toml::Value::Table(base)).unwrap_or_default())
     }
 
     /// What `load` makes of a file's text (parsed, then brought up to date): for the tests of what an old file becomes (rf-app's too).
@@ -4590,36 +3303,9 @@ impl Settings {
         self.windows_preview_icons.unwrap_or(self.windows_placeholder_icons)
     }
 
-    /// Toggles `dock_backdrop_always`; turning it on while `dock_maximized_backdrop` is `Off` automatically selects a look
-    /// in the same write so the full-width bar activates immediately (issue 984).
-    pub fn set_dock_backdrop_always(&mut self, on: bool) {
-        self.dock_backdrop_always = on;
-        if on {
-            self.need_dock_bar();
-        }
-    }
 
-    /// The one bar needs a look: with none it gets the one it had before, or the merged glass.
-    pub fn need_dock_bar(&mut self) {
-        if !self.dock_maximized_backdrop.is_on() {
-            self.dock_maximized_backdrop = if self.dock_bar_before.is_on() { self.dock_bar_before } else { DockMaximizedBackdrop::MergeBar };
-        }
-    }
 
-    /// No bar any more, always or while a window is maximised. Its look is kept for the next time.
-    pub fn drop_dock_bar(&mut self) {
-        self.dock_backdrop_always = false;
-        if self.dock_maximized_backdrop.is_on() {
-            self.dock_bar_before = std::mem::replace(&mut self.dock_maximized_backdrop, DockMaximizedBackdrop::Off);
-        }
-    }
 
-    /// Sets `dock_maximized_backdrop`, refusing `Off` while `dock_backdrop_always` is on.
-    pub fn set_dock_maximized_backdrop(&mut self, mode: DockMaximizedBackdrop) {
-        if mode.allowed_when_always(self.dock_backdrop_always) {
-            self.dock_maximized_backdrop = mode;
-        }
-    }
 
     /// For "Import settings".
     pub fn parse_lenient_pub(text: &str) -> Result<Settings, toml::de::Error> {
@@ -4704,23 +3390,9 @@ fn next_save() -> u64 {
     ORDER.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
 }
 
-/// When 1.2.0, the first release that runs in the background by default, came out (Unix ms).
-pub const BACKGROUND_DEFAULT_SINCE_MS: i64 = 1_796_923_978_000;
 
-/// Whether "run in the background" being off says nothing about a choice (see `migrate`): the install began before it was the default,
-/// and the tip offering it was never answered.
-pub fn background_off_is_old_default(first_start_ms: i64, tips_done: &[String]) -> bool {
-    first_start_ms > 0 && first_start_ms < BACKGROUND_DEFAULT_SINCE_MS && !tips_done.iter().any(|t| t == "background")
-}
 
-/// When the minimize flight became the default (Unix ms, 2026-12-19 16:49 UTC).
-pub const FLIGHT_DEFAULT_SINCE_MS: i64 = 1_797_698_965_000;
 
-/// Whether the minimize flight being off says nothing about a choice (see `migrate`): the install began before it was the default. Test
-/// copies never stamp a first start and are left alone.
-pub fn flight_off_is_old_default(first_start_ms: i64) -> bool {
-    first_start_ms > 0 && first_start_ms < FLIGHT_DEFAULT_SINCE_MS
-}
 
 /// What this process last knew the settings file to hold (see [`Settings::save`]); `None` before the first `load`.
 pub static BASELINE: crate::merge::BaselineCell = parking_lot::Mutex::new(None);
@@ -4811,20 +3483,6 @@ mod thumbnail_tests {
 mod history_excluded_tests {
     use super::Settings;
 
-    /// Issue 8615: a file that names the update channel only by its older name lost the choice.
-    #[test]
-    fn the_update_channel_is_read_under_its_older_name_too() {
-        use super::UpdateChannel;
-        let channel = |text: &str| Settings::parse_lenient(text).unwrap().beta_updates;
-        for name in ["beta_updates", "update_channel"] {
-            assert_eq!(channel(&format!("{name} = \"nightly\"")), UpdateChannel::Nightly, "{name}");
-            assert_eq!(channel(&format!("{name} = \"canary\"")), UpdateChannel::Canary, "{name}");
-            // (also when another value of the file cannot be read)
-            assert_eq!(channel(&format!("{name} = \"canary\"\ntheme = 7")), UpdateChannel::Canary, "{name}");
-            assert_eq!(channel(&format!("{name} = \"no such channel\"")), UpdateChannel::Stable, "{name}");
-        }
-        assert_eq!(channel("beta_updates = \"canary\"\nupdate_channel = \"nightly\""), UpdateChannel::Canary, "the newer name counts");
-    }
 
     /// Issue 5722: empty unless the user adds a folder, also for a file from before the setting; a list survives a save.
     #[test]
@@ -5061,12 +3719,6 @@ mod parse_lenient_nested_tests {
         assert!(!s.convert_defaults.contains_key("picture:PNG"), "the invalid entry is dropped, not invented");
     }
 
-    #[test]
-    fn a_dock_part_that_cannot_be_read_stays_off() {
-        // The part's default is on, but a typo must not install a keyboard hook.
-        let s = Settings::parse_lenient("shell_win_key = \"yes\"\n").unwrap();
-        assert!(!s.shell_win_key);
-    }
 
     #[test]
     fn a_toml_syntax_error_is_still_an_error() {

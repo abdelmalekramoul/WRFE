@@ -61,15 +61,14 @@ pub(crate) fn next(main_window_open: bool, desktop_preview_open: bool, run_in_ba
 pub(crate) fn settle(cx: &mut App, switcher_preview: bool) {
     // HyperSearch can be the only window. Replacing or dismissing its menu
     // closes a popup, not the last window of the app.
-    // The same for a screen snip taken here for `rustyfiles --snip` (issue 2810): its notice comes after its overlay has closed.
     // And on Linux for a Properties window another program asked for over FileManager1 (issue 5412).
     #[cfg(target_os = "linux")]
     let properties = crate::properties_view::window_open(cx);
     #[cfg(not(target_os = "linux"))]
     let properties = false;
-    let own = crate::quick_search::window_open(cx) || crate::snip::going_on(cx) || properties;
+    let own = crate::quick_search::window_open(cx) || properties;
     let main = crate::workspace::any_main_window(cx) || (!crate::background::quitting() && own);
-    let desktop = crate::shell::desktop::window_open(cx);
+    let desktop = false;
     let background = cx.global::<crate::settings::Settings>().run_in_background;
     let what = next(main, desktop, background, crate::background::quitting(), switcher_preview || crate::background::one_shot());
     if what == Next::Nothing {
@@ -95,7 +94,7 @@ pub(crate) fn settle(cx: &mut App, switcher_preview: bool) {
             // DirectLook's issue 440). With no window opened again for a while they go back; the 20 s is DirectLook's.
             cx.spawn(async move |cx| {
                 cx.background_executor().timer(std::time::Duration::from_secs(20)).await;
-                let still_idle = cx.update(|cx| !crate::workspace::any_main_window(cx) && !crate::shell::desktop::window_open(cx));
+                let still_idle = cx.update(|cx| !crate::workspace::any_main_window(cx));
                 if still_idle {
                     log_gpu("gpu: 20 s in the tray, before the working set trim");
                     cx.background_executor()

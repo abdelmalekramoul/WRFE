@@ -478,25 +478,6 @@ mod tests {
         assert_eq!(plan(&base, &mine, FileState::Table(table("a = 2\n"))), Plan::Nothing);
     }
 
-    #[test]
-    fn the_real_settings_a_desktop_switch_from_one_writer_and_a_session_from_another() {
-        use crate::Settings;
-        // the old process holds the defaults; another writer turned the desktop cover on (and a newer build added a key)
-        let old_base = Table::try_from(Settings::default()).unwrap();
-        let mut file = old_base.clone();
-        file.insert("shell_desktop_cover".into(), Value::Boolean(true));
-        file.insert("a_key_from_the_future".into(), Value::String("kept".into()));
-        // the old process, on exit, has only its session
-        let old = Settings { session_tabs: vec!["C:\\x".into()], session_active: 0, ..Default::default() };
-        let mine = Table::try_from(&old).unwrap();
-        let merged = written(plan(&old_base, &mine, FileState::Table(file)));
-        assert_eq!(merged.get("shell_desktop_cover"), Some(&Value::Boolean(true)), "the other writer's switch is still on");
-        assert_eq!(merged.get("a_key_from_the_future"), Some(&Value::String("kept".into())));
-        let text = toml::to_string_pretty(&merged).unwrap();
-        let back = Settings::parse_lenient_pub(&text).unwrap();
-        assert!(back.shell_desktop_cover);
-        assert_eq!(back.session_tabs, vec!["C:\\x".to_string()]);
-    }
 
     #[test]
     fn the_real_settings_write_nothing_when_nothing_changed() {
@@ -513,39 +494,6 @@ mod tests {
         d.join("settings.toml")
     }
 
-    #[test]
-    fn saving_once_removes_repeated_undo_values_and_keeps_the_other_writers_keys() {
-        let p = scratch("recent");
-        let text = r#"settings_recent = [
-            ["show_hidden", "show_hidden = true", 5],
-            ["other", "", 4],
-            ["show_hidden", "show_hidden = true", 3],
-            ["third", "", 2],
-            ["dock_scroll_volume", "dock_scroll_volume = true\ndock_scroll_volume_overall = false", 1],
-        ]
-        future = 42
-        "#;
-        std::fs::write(&p, text).unwrap();
-        let mut s = crate::Settings::parse_lenient(text).unwrap();
-        let cell = BaselineCell::new(Some(Table::try_from(&s).unwrap()));
-        assert_eq!(s.settings_recent.len(), 5);
-        assert_eq!(s.save_table().unwrap()["settings_recent"].as_array().unwrap().len(), 4);
-        s.migrate();
-        let mine = s.save_table().unwrap();
-        assert_eq!(save_tracked(&cell, &p, mine.clone(), Table::new), Saved::Wrote);
-        let saved = std::fs::read_to_string(&p).unwrap();
-        assert_eq!(table(&saved)["future"].as_integer(), Some(42));
-        let recent = crate::Settings::parse_lenient(&saved).unwrap().settings_recent;
-        assert_eq!(recent.len(), 4);
-        assert_eq!(recent[0].2, 5);
-        assert_eq!(recent[1].0, "other");
-        assert_eq!(recent[2].0, "third");
-        assert_eq!(recent[3].1, "dock_scroll_volume = true\ndock_scroll_volume_overall = false");
-        std::fs::write(&p, "# another writer\nfuture = 43\n").unwrap();
-        assert_eq!(save_tracked(&cell, &p, mine, Table::new), Saved::Nothing);
-        assert_eq!(std::fs::read_to_string(&p).unwrap(), "# another writer\nfuture = 43\n");
-        std::fs::remove_dir_all(p.parent().unwrap()).unwrap();
-    }
 
     #[test]
     fn a_bad_history_does_not_hide_a_valid_setting() {

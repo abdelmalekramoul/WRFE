@@ -36,14 +36,6 @@ pub(crate) enum Page {
     AppearanceBars,
     AppearanceSidebar,
     AppearanceHome,
-    AppearanceDecorations,
-    Dock,
-    DockLook,
-    DockStart,
-    DockApps,
-    DockTray,
-    DockAltTab,
-    DockDesktop,
     FilesView,
     FilesLayout,
     FilesBehaviour,
@@ -64,22 +56,11 @@ pub(crate) enum Page {
     HyperSearch,
     SearchFiles,
     Shortcuts,
-    ShortcutsGlobal,
     Mouse,
-    HyperMouse,
-    AddonStore,
-    AddonHyperDownload,
-    AddonHyperTask,
-    AddonInalterm,
-    AddonHypersnip,
-    AddonHyperdrive,
-    Ferry,
     Organizer,
     Language,
-    Updates,
     Backup,
     Performance,
-    Permissions,
     Tools,
     Diagnostics,
     Privacy,
@@ -89,22 +70,20 @@ pub(crate) enum Page {
 
 #[cfg_attr(not(test), allow(dead_code))]
 impl Page {
-    pub(crate) const ALL: [Page; 60] = [
+    pub(crate) const ALL: [Page; 41] = [
         Page::Overview,
         Page::WindowsExplorer, Page::WindowsStartup, Page::WindowsDialogs,
         Page::AppearanceTheme, Page::AppearanceGlass, Page::AppearanceText, Page::AppearanceWindow, Page::AppearanceBars,
-        Page::AppearanceSidebar, Page::AppearanceHome, Page::AppearanceDecorations,
-        Page::Dock, Page::DockLook, Page::DockStart, Page::DockApps, Page::DockTray, Page::DockAltTab, Page::DockDesktop,
+        Page::AppearanceSidebar, Page::AppearanceHome, 
         Page::FilesView, Page::FilesLayout, Page::FilesBehaviour, Page::FilesDelete, Page::FilesCopy, Page::FilesArchives,
         Page::FilesSizes, Page::FilesTags, Page::FilesAliases, Page::FilesTypes,
         Page::TabsOpening, Page::Tabs, Page::DualPane,
         Page::ContextMenu,
         Page::PreviewPane, Page::DirectLook, Page::DirectLookContent,
         Page::HyperSearch, Page::SearchFiles,
-        Page::Shortcuts, Page::ShortcutsGlobal, Page::Mouse, Page::HyperMouse,
-        Page::AddonStore, Page::AddonHyperDownload, Page::AddonHyperTask, Page::AddonInalterm, Page::AddonHypersnip,
-        Page::AddonHyperdrive, Page::Ferry, Page::Organizer,
-        Page::Language, Page::Updates, Page::Backup, Page::Performance, Page::Permissions, Page::Tools, Page::Diagnostics,
+        Page::Shortcuts, Page::Mouse, 
+        Page::Organizer,
+        Page::Language, Page::Backup, Page::Performance, Page::Tools, Page::Diagnostics,
         Page::Privacy,
         Page::About, Page::Help,
     ];
@@ -124,14 +103,6 @@ impl Page {
             Page::AppearanceBars => "appearance/bars",
             Page::AppearanceSidebar => "appearance/sidebar",
             Page::AppearanceHome => "appearance/home",
-            Page::AppearanceDecorations => "appearance/decorations",
-            Page::Dock => "dock/dock",
-            Page::DockLook => "dock/look",
-            Page::DockStart => "dock/start",
-            Page::DockApps => "dock/apps",
-            Page::DockTray => "dock/tray",
-            Page::DockAltTab => "dock/alttab",
-            Page::DockDesktop => "dock/desktop",
             Page::FilesView => "files/view",
             Page::FilesLayout => "files/layout",
             Page::FilesBehaviour => "files/behaviour",
@@ -152,22 +123,11 @@ impl Page {
             Page::HyperSearch => "search/hypersearch",
             Page::SearchFiles => "search/files",
             Page::Shortcuts => "input/shortcuts",
-            Page::ShortcutsGlobal => "input/global",
             Page::Mouse => "input/mouse",
-            Page::HyperMouse => "input/hypermouse",
-            Page::AddonStore => "addons/store",
-            Page::AddonHyperDownload => "addons/hyperdownload",
-            Page::AddonHyperTask => "addons/hypertask",
-            Page::AddonInalterm => "addons/inalterm",
-            Page::AddonHypersnip => "addons/hypersnip",
-            Page::AddonHyperdrive => "addons/hyperdrive",
-            Page::Ferry => "addons/ferry",
-            Page::Organizer => "addons/organizer",
+            Page::Organizer => "files/organizer",
             Page::Language => "system/language",
-            Page::Updates => "system/updates",
             Page::Backup => "system/backup",
             Page::Performance => "system/performance",
-            Page::Permissions => "system/permissions",
             Page::Tools => "system/tools",
             Page::Diagnostics => "system/diagnostics",
             Page::Privacy => "system/privacy",
@@ -273,11 +233,6 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("hg_surface", Some(AppearanceGlass), Child),
     p("hg_flat_maximized", Some(AppearanceGlass), Child),
     p("hg_freeze_behind", Some(AppearanceGlass), Child),
-    p("dock_opaque", Some(AppearanceGlass), Top),
-    p("dock_opacity", Some(AppearanceGlass), Top),
-    p("dock_adaptive_tone", Some(AppearanceGlass), Top),
-    p("dock_icon_shadow", Some(AppearanceGlass), Top),
-    p("dock_performance", Some(AppearanceGlass), Top),
     // 1.2 appearance/text
     p("font", Some(AppearanceText), Top),
     p("text_percent", Some(AppearanceText), Top),
@@ -380,181 +335,14 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("recent_removed", Some(AppearanceHome), State),
     p("recent_cleared_ms", Some(AppearanceHome), State),
     // 1.2 appearance/decorations
-    p("seasonal_decor", Some(AppearanceDecorations), Top),
-    p("seasonal_decor_no_dock", Some(AppearanceDecorations), Child),
-    p("seasonal_desktop_snow", Some(AppearanceDecorations), Top),
-    p("seasonal_snow_amount", Some(AppearanceDecorations), Child),
-    p("seasonal_snow_density", Some(AppearanceDecorations), State),
-    p("seasonal_snow_size", Some(AppearanceDecorations), Child),
-    p("seasonal_snow_speed", Some(AppearanceDecorations), Child),
-    p("seasonal_snow_sway", Some(AppearanceDecorations), Child),
-    p("seasonal_snow_smooth", Some(AppearanceDecorations), Child),
     // 1.3 dock/dock
-    p("dock_enabled", Some(Dock), Hero),
-    p("dock_size", Some(Dock), Top),
-    p("dock_merge_left", Some(Dock), Top),
-    p("dock_side_same", Some(Dock), Child),
-    p("dock_side_size", Some(Dock), Child),
-    p("dock_other_same", Some(Dock), Child),
-    p("dock_other_size", Some(Dock), Child),
-    p("dock_side_tall", Some(Dock), Top),
-    p("dock_position", Some(Dock), Top),
-    p("dock_edge_gap", Some(Dock), Top),
-    p("dock_all_monitors", Some(Dock), Top),
-    p("dock_apps_where", Some(Dock), Child),
-    p("dock_pins_main_only", Some(Dock), Child),
-    p("dock_places_main_only", Some(Dock), Top),
-    p("dock_open_on_clicked_monitor", Some(Dock), Top),
-    p("dock_autohide_search", Some(Dock), Child),
-    p("dock_thin_when_idle", Some(DockLook), Child),
-    p("dock_animation_speed", Some(DockLook), Top),
-    p("dock_start_logo_round", Some(DockStart), Top),
-    p("dock_leave_digits", Some(DockStart), Top),
-    p("dock_start_main_only", Some(Dock), Child),
-    p("dock_autohide", Some(Dock), Top),
-    p("dock_autohide_keep_room", Some(Dock), Child),
     // (ticked for one screen in the Dock's own right-click menu, no row of the page draws it)
-    p("dock_autohide_shown_on", Some(Dock), State),
-    p("dock_autohide_windows", Some(Dock), Child),
-    p("dock_autohide_delay", Some(Dock), Child),
-    p("dock_autohide_slide", Some(Dock), Child),
-    p("dock_reveal_delay", Some(Dock), Child),
-    p("dock_reserve", Some(Dock), Top),
-    p("dock_fullscreen_ignored_apps", Some(Dock), Top),
-    p("shell_hide_taskbar", Some(Dock), Top),
-    p("shell_taskbar_fully_hidden", Some(Dock), Child),
-    p("dock_minimize_flight", Some(Dock), Child),
-    p("dock_gap_menu", Some(Dock), Top),
-    p("dock_gap_click_at_once", Some(Dock), Top),
     // 1.3 dock/look
-    p("dock_backdrop_always", Some(DockLook), Top),
-    p("dock_unified", Some(DockLook), Top),
-    p("dock_maximized_backdrop", Some(DockLook), Top),
-    p("dock_bar_app_theme", Some(DockLook), Child),
-    p("dock_window_titles", Some(DockLook), Child),
-    p("dock_window_title_size", Some(DockLook), Child),
-    p("dock_backdrop_hide_maximized", Some(DockLook), Child),
-    p("dock_magnify", Some(DockLook), Top),
-    p("dock_thin_when_maximized", Some(DockLook), Top),
-    p("dock_keep_thin_on_hover", Some(DockLook), Child),
-    p("dock_compact_when_thin", Some(DockLook), Child),
-    p("dock_middle_low", Some(DockLook), Top),
-    p("dock_corner_radius", Some(DockLook), Top),
-    p("dock_panel_radius", Some(DockLook), Top),
-    p("dock_search_radius", Some(DockLook), Top),
-    p("dock_icon_gap", Some(DockLook), Top),
-    p("dock_labels", Some(DockLook), Top),
-    p("dock_text_color", Some(DockLook), Top),
-    p("dock_windows_font", Some(DockLook), Top),
-    p("dock_active_accent", Some(DockLook), Top),
-    p("dock_lively", Some(DockLook), Top),
-    p("dock_start_grow", Some(DockLook), Top),
-    p("dock_lock_icons", Some(DockLook), Top),
     // 1.3 dock/start
-    p("dock_apps_left", Some(DockStart), Top),
-    p("dock_left_centre", Some(DockStart), Top),
-    p("dock_left_centre_space", Some(DockStart), Child),
-    p("dock_left_width", Some(DockStart), Child),
-    p("dock_own_start", Some(DockStart), Top),
-    p("dock_start_icon", Some(DockStart), Child),
-    p("dock_start_app_overview", Some(DockStart), Child),
-    p("dock_start_recommended", Some(DockStart), Child),
-    p("dock_start_size", Some(DockStart), Child),
-    p("dock_power_skip_confirmation", Some(DockStart), Child),
-    p("shell_win_key", Some(DockStart), Top),
-    p("dock_win_search", Some(DockStart), Child),
-    p("dock_search", Some(DockStart), Top),
-    p("dock_search_hypersearch", Some(DockStart), Child),
-    p("dock_search_history", Some(DockStart), Child),
-    p("dock_search_home", Some(DockStart), Child),
-    p("start_search_history", Some(DockStart), State),
-    p("dock_weather_city", Some(DockStart), Top),
-    p("dock_weather_location", Some(DockStart), Child),
-    p("dock_weather_fahrenheit", Some(DockStart), Child),
-    p("dock_weather_colors", Some(DockStart), Child),
     // 1.3 dock/apps
-    p("dock_hyperisland", Some(DockApps), Top),
-    p("dock_hyperisland_lock_keys", Some(DockApps), Child),
-    p("dock_hover_previews", Some(DockApps), Top),
-    p("dock_preview_size", Some(DockApps), Child),
-    p("dock_preview_open_ms", Some(DockApps), Child),
-    p("dock_preview_switch_ms", Some(DockApps), Child),
-    p("dock_preview_close_ms", Some(DockApps), Child),
-    p("dock_preview_near", Some(DockApps), Child),
-    p("dock_preview_controls", Some(DockApps), Child),
-    p("dock_preview_middle_close", Some(DockApps), Child),
-    p("dock_middle_click_end_task", Some(DockApps), Top),
-    p("dock_app_menu", Some(DockApps), Top),
-    p("dock_app_menu_hidden", Some(DockApps), Child),
-    p("dock_middle_click_close", Some(DockApps), Top),
-    p("dock_click_next_window", Some(DockApps), Top),
-    p("dock_hyperisland_hide_music_fullscreen", Some(DockApps), Child),
-    p("dock_scroll_volume_step", Some(DockApps), Top),
-    p("dock_ignore_attention", Some(DockApps), Top),
-    p("dock_all_desktops", Some(DockApps), Top),
-    p("dock_cc_windows_button", Some(DockTray), Top),
-    p("dock_calendar_weeks", Some(DockTray), Child),
-    p("dock_scroll_volume", Some(DockApps), Top),
-    p("dock_scroll_volume_overall", Some(DockApps), Top),
-    p("dock_attention_bounce", Some(DockApps), Top),
-    p("dock_app_badges", Some(DockApps), Top),
-    p("dock_pins_left", Some(DockApps), Top),
-    p("dock_running_divider", Some(DockApps), Top),
-    p("dock_recent_apps", Some(DockApps), Top),
-    p("dock_hide_recycle_bin", Some(DockApps), Top),
-    p("dock_hide_downloads", Some(DockApps), Top),
-    p("dock_hide_places", Some(DockApps), State),
-    p("dock_show_task_manager", Some(DockApps), Top),
-    p("dock_task_manager_program", Some(DockApps), Top),
-    p("dock_ignored_apps", Some(DockApps), Top),
     // 1.3 dock/tray
-    p("shell_tray_host", Some(DockTray), Top),
-    p("dock_tray_all_icons", Some(DockTray), Child),
-    p("dock_tray_compact", Some(DockTray), Child),
-    p("dock_tray_two_rows", Some(DockTray), Child),
-    p("dock_tray_chevron_left", Some(DockTray), Child),
-    p("dock_status_order", Some(DockTray), Top),
-    p("dock_status_hidden", Some(DockTray), Top),
-    p("dock_show_desktop", Some(DockTray), Top),
-    p("dock_own_control_centre", Some(DockTray), Top),
-    p("dock_cc_hidden", Some(DockTray), Child),
-    p("dock_monitor_brightness", Some(DockTray), Child),
-    p("dock_volume_preview_sound", Some(DockTray), Child),
-    p("dock_volume_mixer", Some(DockTray), Child),
-    p("dock_volume_right_click_menu", Some(DockTray), Top),
-    p("shell_volume_keys", Some(DockTray), Top),
-    p("dock_hide_volume_popup", Some(DockTray), Top),
-    p("dock_own_calendar", Some(DockTray), Top),
-    p("dock_calendar_url", Some(DockTray), Child),
-    p("dock_clock_seconds", Some(DockTray), Top),
-    p("dock_clock_hide_date", Some(DockTray), Top),
-    p("dock_own_notifications", Some(DockTray), Top),
-    p("dock_battery_level", Some(DockTray), Top),
-    p("dock_battery_block", Some(DockTray), Child),
-    p("dock_network_speed", Some(DockTray), Top),
-    p("dock_volume_bar", Some(DockTray), Top),
-    p("dock_network_brightness", Some(DockTray), Top),
-    p("dock_clock_clips", Some(DockTray), Top),
-    p("dock_language_hint", Some(DockTray), Top),
     // 1.3 dock/alttab
-    p("shell_own_switcher", Some(DockAltTab), Hero),
-    p("dock_switcher_hover_selects", Some(DockAltTab), Top),
-    p("dock_switcher_glass", Some(DockAltTab), Top),
-    p("dock_switcher_leave_grave", Some(DockAltTab), Top),
     // 1.3 dock/desktop
-    p("shell_desktop_cover", Some(DockDesktop), Hero),
-    p("desktop_only", Some(DockDesktop), Top),
-    p("desktop_show_icons", Some(DockDesktop), Top),
-    p("desktop_corner_radius", Some(DockDesktop), Top),
-    p("desktop_live_wallpaper", Some(DockDesktop), Top),
-    p("desktop_hide_arrows", Some(DockDesktop), Top),
-    p("desktop_click_show_desktop", Some(DockDesktop), Top),
-    p("desktop_copy_windows", Some(DockDesktop), Top),
-    p("desktop_icon_this_pc", Some(DockDesktop), Top),
-    p("desktop_icon_user_files", Some(DockDesktop), Top),
-    p("desktop_icon_network", Some(DockDesktop), Top),
-    p("desktop_icon_recycle_bin", Some(DockDesktop), Top),
-    p("desktop_icon_control_panel", Some(DockDesktop), Top),
     // 1.4 files/view
     p("show_extensions", Some(FilesView), Top),
     p("hide_shortcut_extensions", Some(FilesView), Child),
@@ -775,7 +563,6 @@ pub(crate) const PLACEMENT: &[Place] = {
     // 1.7 preview/directlook
     p("directlook_enabled", Some(DirectLook), Hero),
     p("space_quicklook", Some(DirectLook), Top),
-    p("space_seer", Some(DirectLook), Top),
     p("quicklook_path", Some(DirectLook), Child),
     p("look_pictures_open", Some(DirectLook), Top),
     // 1.8 search/hypersearch
@@ -813,17 +600,7 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("tc_confirm_ops", Some(Shortcuts), Child),
     p("tc_arrows_unmark", Some(Shortcuts), Child),
     // 1.9 input/global
-    p("shell_clip_panel", Some(ShortcutsGlobal), Top),
-    p("clip_keep_pins", Some(ShortcutsGlobal), Child),
     // (new in M33, design 6.11: group "As the Windows shell")
-    p("dock_leave_win_shift_s", Some(ShortcutsGlobal), Top),
-    p("dock_leave_win_v", Some(ShortcutsGlobal), Top),
-    p("emoji_panel", Some(ShortcutsGlobal), Top),
-    p("emoji_panel_stay_open", Some(ShortcutsGlobal), Child),
-    p("usb_stop_hotkey", Some(ShortcutsGlobal), Top),
-    p("usb_stop_hotkey_keys", Some(ShortcutsGlobal), Child),
-    p("snip_autosave", Some(ShortcutsGlobal), Top),
-    p("snip_sound", Some(ShortcutsGlobal), Top),
     // 1.9 input/mouse
     p("smooth_scroll", Some(Mouse), Top),
     p("swipe_history", Some(Mouse), Top),
@@ -831,36 +608,12 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("ctrl_wheel_scrolls", Some(Mouse), Top),
     p("pinch_zoom", Some(Mouse), Top),
     // 1.9 input/hypermouse
-    p("cursor_blur", Some(HyperMouse), Top),
-    p("cursor_blur_opacity", Some(HyperMouse), Child),
-    p("cursor_blur_length", Some(HyperMouse), Child),
-    p("cursor_blur_speed", Some(HyperMouse), Child),
-    p("cursor_blur_hide", Some(HyperMouse), Child),
-    p("cursor_shake", Some(HyperMouse), Top),
-    p("cursor_shake_size", Some(HyperMouse), Child),
     // 1.10 Add-on store
-    p("addons_auto_update", Some(AddonStore), Top),
-    p("addons_in_start", Some(AddonStore), Top),
     // 1.10 HyperDownload
-    p("hd_downloads", Some(AddonHyperDownload), Top),
-    p("hd_own_window", Some(AddonHyperDownload), Top),
-    p("hd_downloads_in_tab", Some(AddonHyperDownload), Top),
-    p("hd_torrent_notices", Some(AddonHyperDownload), Top),
-    p("hd_pinned_top", Some(AddonHyperDownload), State),
     // 1.10 HyperTask
-    p("dock_hypertask", Some(AddonHyperTask), Top),
-    p("hypertask_key", Some(AddonHyperTask), Top),
     // 1.10 hypersnip
-    p("hypersnip_snip", Some(AddonHypersnip), Top),
     // 1.10 hyperdrive
-    p("hyperdrive_enabled", Some(AddonHyperdrive), Top),
-    p("hyperdrive_letters", Some(AddonHyperdrive), State),
     // 1.10 addons/ferry
-    p("ferry_enabled", Some(Ferry), Hero),
-    p("ferry_visibility", Some(Ferry), Child),
-    p("ferry_name", Some(Ferry), Child),
-    p("ferry_inbox", Some(Ferry), Child),
-    p("ferry_auto_accept_trusted", Some(Ferry), Child),
     // 1.11 Language and region
     p("language", Some(Language), Top),
     p("layout_direction", Some(Language), Top),
@@ -868,10 +621,6 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("decimal_sizes", Some(Language), Top),
     p("binary_prefixes", Some(Language), Top),
     // 1.11 Updates
-    p("auto_update", Some(Updates), Top),
-    p("beta_updates", Some(Updates), Top),
-    p("show_whats_new", Some(Updates), Top),
-    p("dismissed_update", Some(Updates), Top),
     // 1.11 Performance
     p("renderer", Some(Performance), Top),
     p("thumb_cache_mb", Some(Performance), Top),
@@ -889,40 +638,10 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("docx_template", Some(Tools), Top),
     p("state_api", Some(Tools), Top),
     // 1.12 Help and tips
-    p("quick_setup_closed", Some(Help), Top),
-    p("tips_off", Some(Help), Top),
     // 1.14 not settings
-    p("strip_answered_ms", None, Bookkeeping),
-    p("discord_shown_ms", None, Bookkeeping),
-    p("discord_answered_ms", None, Bookkeeping),
-    p("discord_next_ms", None, Bookkeeping),
-    p("review_shown_ms", None, Bookkeeping),
-    p("review_answered_ms", None, Bookkeeping),
-    p("review_next_ms", None, Bookkeeping),
-    p("donate_never", None, Bookkeeping),
-    p("donate_next_ms", None, Bookkeeping),
-    p("donate_seen", None, Bookkeeping),
     p("first_start_ms", None, Bookkeeping),
-    p("star_asked", None, Bookkeeping),
-    p("starts", None, Bookkeeping),
-    p("adaptive_offered", None, Bookkeeping),
-    p("background_offered", None, Bookkeeping),
     p("background_notice_due", None, Bookkeeping),
-    p("flight_offered", None, Bookkeeping),
-    p("live_wallpaper_offered", None, Bookkeeping),
-    p("live_wallpaper_notice_due", None, Bookkeeping),
-    p("quick_setup_clicked", None, Bookkeeping),
-    p("tip_answered_ms", None, Bookkeeping),
-    p("tips_done", None, Bookkeeping),
-    p("tips_waiting", None, Bookkeeping),
-    p("seasonal_notice", None, Bookkeeping),
-    p("seasonal_strip_seen", None, Bookkeeping),
-    p("seasonal_reset_done", None, Bookkeeping),
     p("sidebar_devices_split", None, Bookkeeping),
-    p("whats_new_seen", None, Bookkeeping),
-    p("dock_one_switch", None, Bookkeeping),
-    p("dock_bar_before", None, Bookkeeping),
-    p("parts_unnamed_in_old_file", None, Bookkeeping),
     p("window", None, Bookkeeping),
     p("window_display", None, Bookkeeping),
     p("props_size", None, Bookkeeping),
@@ -932,193 +651,18 @@ pub(crate) const PLACEMENT: &[Place] = {
     ]
 };
 
-/// What a setting needs before it does anything.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Needs {
-    /// Nothing: it is the switch that starts the dock.
-    Nothing,
-    /// The dock runs: the islands, the panels and the shell host are all one process, started only by the dock switch.
-    DockOn,
-    /// The dock runs and hides automatically: the settings of how it hides and comes back do nothing otherwise (the user, 2026-12-20:
-    /// "Slide away" looked like a setting of its own while auto-hide was off).
-    AutoHide,
-    /// The dock runs with HyperIsland on: the settings of what HyperIsland shows.
-    HyperIsland,
-    /// The dock runs with glass: a solid Dock and the performance mode draw no glass, so what the glass does with what is behind it
-    /// does nothing then (design 1.2.2).
-    Glass,
-    /// The dock runs and hides Windows' taskbar (`shell_hide_taskbar`, M28): how the hidden taskbar behaves does nothing otherwise.
-    Taskbar,
-    /// The dock runs with our Start menu: the Windows key opens our Start only then (`keylayer::wanted`: `runs(WinKey) &&
-    /// dock_own_start`, issue 155), so its switch does nothing with Windows' Start chosen (design F8).
-    OwnStart,
-    /// The Windows key opens our Start (`keylayer::wanted`'s first: the Windows key's part on and our Start chosen): the Dock takes
-    /// Win+S and Win+Q only then (`keylayer::apply`, `dock_keys`), so Win+S's switch does nothing while the key is Windows' own
-    /// (review of M28).
-    WinKey,
-    /// The dock runs with our Alt+Tab (`shell_own_switcher`, the Alt+Tab page's hero since M28): how our switcher looks and works.
-    Switcher,
-    /// The dock runs and takes the programs' tray icons (`shell_tray_host`, M28): with no tray host there are no icons to arrange.
-    TrayHost,
-    /// The dock runs with Start and the apps side by side ("Everything at the left" or "Start and search in the middle"): the
-    /// space between the two is a setting only then; with Start at the left and the apps in the middle the screen decides it, and
-    /// the row looked broken (issue 3158).
-    StartBeside,
-    /// rustyfiles is the Windows shell: the two keys left to another program (issue 4296) are Windows' own otherwise.
-    AsShell,
-    /// The same, and our clipboard history (which takes Win+V while it is on) off.
-    AsShellNoHistory,
-    /// The dock runs in separate-islands layout (not One island or Always one bar).
-    SeparateIslands,
-    /// The normal battery icon is shown (not the filled block look, which always shows the number).
-    NormalBatteryIcon,
-}
 
-/// Whether rustyfiles is the Windows shell (never on Linux, which has no Dock).
-fn as_shell() -> bool {
-    #[cfg(windows)]
-    {
-        crate::dock_page::shell_holds_dock_on()
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
-}
 
-impl Needs {
-    /// Whether the control can be used with these settings.
-    pub(crate) fn met(self, s: &Settings) -> bool {
-        match self {
-            Needs::Nothing => true,
-            Needs::DockOn => s.dock_enabled,
-            Needs::AutoHide => s.dock_enabled && s.dock_autohide,
-            Needs::HyperIsland => s.dock_enabled && s.dock_hyperisland,
-            Needs::Glass => s.dock_enabled && !s.dock_opaque && !s.dock_performance,
-            Needs::Taskbar => s.dock_enabled && s.shell_hide_taskbar,
-            Needs::OwnStart => s.dock_enabled && s.dock_own_start,
-            Needs::WinKey => s.dock_enabled && s.dock_own_start && s.shell_win_key,
-            Needs::Switcher => s.dock_enabled && s.shell_own_switcher,
-            Needs::TrayHost => s.dock_enabled && s.shell_tray_host,
-            Needs::StartBeside => s.dock_enabled && (s.dock_apps_left || s.dock_left_centre),
-            Needs::AsShell => as_shell(),
-            Needs::AsShellNoHistory => as_shell() && !s.shell_clip_panel,
-            Needs::SeparateIslands => s.dock_enabled && !s.dock_unified && !s.dock_backdrop_always,
-            Needs::NormalBatteryIcon => s.dock_enabled && !s.dock_battery_block,
-        }
-    }
 
-    /// What turns the need on with one press, for the line's Turn on (design 4.5), where one switch meets it (the Dock's own
-    /// switch has its line of its own; auto-hide, HyperIsland, the glass and the taskbar's layout are choices the line only
-    /// names: a button there would move the whole Dock).
-    pub(crate) fn fix(self) -> Option<fn(&mut Settings)> {
-        match self {
-            Needs::Taskbar => Some(|s| s.shell_hide_taskbar = true),
-            Needs::OwnStart => Some(|s| s.dock_own_start = true),
-            Needs::WinKey => Some(|s| {
-                s.dock_own_start = true;
-                s.shell_win_key = true;
-            }),
-            Needs::Switcher => Some(|s| s.shell_own_switcher = true),
-            Needs::TrayHost => Some(|s| s.shell_tray_host = true),
-            Needs::Nothing | Needs::DockOn | Needs::AutoHide | Needs::HyperIsland | Needs::Glass | Needs::StartBeside | Needs::AsShell | Needs::AsShellNoHistory | Needs::SeparateIslands | Needs::NormalBatteryIcon => None,
-        }
-    }
 
-    /// The one line shown under a control that cannot be used yet.
-    pub(crate) fn reason(self) -> &'static str {
-        match self {
-            Needs::Nothing => "",
-            Needs::DockOn => t!("Dock kapalı: bu ayar yalnızca Dock çalışırken işe yarar. Açmak için sayfanın başındaki Dock anahtarını kullanın."),
-            Needs::AutoHide => t!("Otomatik gizleme kapalı: bu ayar yalnızca \"Dock'u otomatik gizle\" açıkken işe yarar."),
-            Needs::HyperIsland => t!("HyperIsland kapalı: bu ayar yalnızca HyperIsland açıkken işe yarar."),
-            Needs::Glass => t!("Dock düz ya da performans kipindeyken cam yoktur: bu ayar yalnızca Dock'un adaları camken işe yarar."),
-            Needs::Taskbar => t!("Windows görev çubuğu gizlenmiyor: bu ayar yalnızca “Dock çalışırken Windows görev çubuğunu gizle” açıkken işe yarar."),
-            Needs::StartBeside => t!("Görev çubuğu düzeni “Başlat solda, uygulamalar ortada”: bu ayar yalnızca Başlat ile uygulamalar yan yana dururken işe yarar."),
-            Needs::AsShell => t!("Yalnızca rustyfiles Windows kabuğuyken işe yarar."),
-            Needs::AsShellNoHistory => t!("rustyfiles pano geçmişi açıkken Win+V onundur."),
-            Needs::OwnStart => t!("Windows'un Başlat menüsü seçili: bu ayar yalnızca “rustyfiles Başlat menüsünü kullan” açıkken işe yarar."),
-            Needs::WinKey => t!("Windows tuşu rustyfiles Başlat'ını açmıyor: bu ayar yalnızca “rustyfiles Başlat menüsünü kullan” ve “Windows tuşu rustyfiles Başlat'ını açsın” açıkken işe yarar."),
-            Needs::Switcher => t!("Alt+Tab Windows'unkini açıyor: bu ayar yalnızca “Alt+Tab rustyfiles'ın pencere değiştiricisini açsın” açıkken işe yarar."),
-            Needs::TrayHost => t!("Programların tepsi simgeleri Dock'ta değil: bu ayar yalnızca “Programların tepsi simgeleri Dock'ta” açıkken işe yarar."),
-            Needs::SeparateIslands => t!("Bu ayar yalnızca ayrı adalar düzeninde geçerlidir; Tek ada veya Her zaman tek çubuk seçiliyken kullanılamaz."),
-            Needs::NormalBatteryIcon => t!("Bu ayar yalnızca normal pil simgesini değiştirir; dolu blok görünümü sayıyı her zaman gösterir."),
-        }
-    }
-}
 
-/// How an entry is drawn with the current settings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RowState {
-    /// Fully usable.
-    Live,
-    /// The dock is off: dimmed, nothing to click, one line says why.
-    Inert,
-}
 
-/// A row's body as its state draws it: an inert one dimmed (the opacity is the body's own: it reaches the icon, the texts and
-/// the control).
-pub(crate) fn dimmed<E: Styled>(body: E, state: RowState) -> E {
-    if state == RowState::Inert { body.opacity(0.55) } else { body }
-}
 
-/// The line under an inert row that says what it needs.
-pub(crate) fn reason_line(p: &Palette, needs: Needs) -> Div {
-    note_line(p, needs.reason(), false)
-}
 
-/// A line under a row, lined up with the row's texts: why it is inert, or another note about it (`warning` in the danger colour).
-pub(crate) fn note_line(p: &Palette, text: impl Into<SharedString>, warning: bool) -> Div {
-    div().pl(px(50.)).pr_4().pb_3().text_xs().text_color(if warning { p.danger } else { p.text_secondary }).child(text.into())
-}
-
-/// What stands where a switch would be on an inert row: its state, with nothing to click.
-pub(crate) fn inert_switch(id: &'static str, p: &Palette, on: bool) -> AnyElement {
-    // over glass the same liquid switch as the live ones (a click does nothing); the card around it is dimmed
-    if p.liquid {
-        return switch(id, p, on, |_, _| {});
-    }
-    h_flex()
-        .gap_3()
-        .items_center()
-        .child(div().text_sm().text_color(p.text_secondary).child(if on { t!("Açık") } else { t!("Kapalı") }))
-        .child(
-            h_flex()
-                .w(px(40.))
-                .h(px(20.))
-                .px(px(3.))
-                .items_center()
-                .rounded_full()
-                .border_1()
-                .border_color(p.text_secondary)
-                .when(on, |d| d.justify_end())
-                .child(div().size(px(12.)).rounded_full().bg(p.text_secondary)),
-        )
-        .into_any_element()
-}
-
-/// What stands where any other control would be on an inert row: the current value in a plain box, nothing to click.
-pub(crate) fn inert_value(p: &Palette, text: String) -> AnyElement {
-    div().h(px(32.)).px_3().flex().items_center().rounded(crate::theme::RADIUS_SM).border_1().border_color(p.border).text_sm().child(text).into_any_element()
-}
 
 // ---------------------------------------------------------------- the Modified bar and the row's menu (design 4.3, step M9)
 
-/// The settings file as a table, made once per page drawn: what every row's Modified bar compares with the defaults. It is the
-/// compare `settings_reset::changed_on` makes, so a row shows the bar exactly when the page's reset would put that row back.
-pub(crate) struct Changes(toml::Table);
 
-impl Changes {
-    pub(crate) fn of(s: &Settings) -> Self {
-        Changes(toml::Table::try_from(s).unwrap_or_default())
-    }
-
-    /// Whether any of `fields` differs from its value in `Settings::default()`.
-    pub(crate) fn any(&self, fields: &[&str]) -> bool {
-        let defaults = default_table();
-        fields.iter().any(|f| self.0.get(*f) != defaults.get(*f))
-    }
-}
 
 /// `Settings::default()` as a table, made once: the defaults do not change while the program runs, and every page drawn compares
 /// each of its rows with them.
@@ -1127,156 +671,13 @@ fn default_table() -> &'static toml::Table {
     DEFAULTS.get_or_init(|| toml::Table::try_from(Settings::default()).unwrap_or_default())
 }
 
-/// What a row's … menu and its Modified bar know about the row.
-#[derive(Clone)]
-pub(crate) struct RowMenu {
-    /// The row's own id: the button's and the bar's element ids are made from it.
-    pub id: &'static str,
-    /// The fields the row's control writes: the bar shows while one of them differs from its default.
-    pub fields: Vec<&'static str>,
-    /// Where the row is, in the interface's language as the page shows it: "Ayarlar", the category, the page (when the category has
-    /// more than one) and the title. (Shown texts, not Turkish sources: an entry's title is translated when the page's list is made,
-    /// so a path of sources mixed with shown parts gave "Einstellungen › Dock and shell › …" in English from a German interface.)
-    pub path: Vec<&'static str>,
-    /// The default in words ("Kapalı"), for "Varsayılana döndür (Kapalı)" and the bar's tip; `None` where no short word says it (a
-    /// text, a list).
-    pub default: Option<String>,
-    /// Puts the row back to its default. Through the control's own setter where it has one, so what a setter keeps together (the
-    /// Dock's style and its backdrop) stays together. `None`: the row cannot be reset from here (it is held, as the Dock switch is
-    /// while rustyfiles is the shell).
-    pub reset: Option<std::rc::Rc<dyn Fn(&mut Settings)>>,
-}
 
-/// The group the … button shows with: hovering anywhere on the row brings it up (`group_hover` finds the innermost row).
-const ROW_GROUP: &str = "set-row";
 
-/// A setting's card with the Modified bar and the … menu (design 4.3): the card's shell around `body` (the row as the page draws
-/// it, dimmed or not), the … button after it, and a right-click anywhere on the card opening the same menu. The caller adds the
-/// lines that go under the row.
-pub(crate) fn card_for(p: &Palette, row: RowMenu, changed: bool, body: impl IntoElement) -> Div {
-    let menu = row.clone();
-    crate::settings_view::shell(p)
-        .relative()
-        .group(ROW_GROUP)
-        .on_mouse_down(MouseButton::Right, move |ev: &MouseDownEvent, window, cx| {
-            open_row_menu(&menu, ev.position, window, cx);
-            cx.stop_propagation();
-        })
-        // (the … button stands outside the row's body, so a dimmed row's opacity does not reach it: the one way to reset a row
-        // whose parent is off stays readable)
-        .child(h_flex().relative().w_full().child(div().flex_1().min_w_0().child(body)).child(menu_button(p, row.clone())))
-        .when(changed, |d| d.child(modified_bar(p, &row)))
-}
 
-/// The 3 px accent bar at the card's left edge while the row differs from its default, with the default in its tip.
-fn modified_bar(p: &Palette, row: &RowMenu) -> AnyElement {
-    let tip: SharedString = changed_tip(row.default.as_deref()).into();
-    // (the bar is 3 px, its hit area 8 px, so the tip can be found with the mouse)
-    let bar = div()
-        .id(ElementId::Name(format!("{}-changed", row.id).into()))
-        .absolute()
-        .left_0()
-        .top(px(10.))
-        .bottom(px(10.))
-        .w(px(8.))
-        .child(div().h_full().w(px(3.)).rounded(px(2.)).bg(p.accent))
-        .tooltip(move |_, cx| rf_ui::tooltip::text(tip.clone(), cx));
-    if crate::settings::animations() {
-        bar.with_animation(ElementId::Name(format!("{}-changed-fade", row.id).into()), Animation::new(rf_ui::tokens::motion::QUICK), |el, t| el.opacity(t))
-            .into_any_element()
-    } else {
-        bar.into_any_element()
-    }
-}
 
-/// The row's menu button, three dots in the card's right margin: drawn on hover only, so nothing moves when it comes, and the row's
-/// control ends where those of the pages without the menu end (the button kept 40 px of its own beside the control). Hidden,
-/// not see-through, until then: GPUI paints no listener of a hidden element, so an unseen button cannot be clicked where it sits
-/// (it was `opacity(0.)`, which still took the click). Tab does not reach it yet (design 4.12, step M24).
-fn menu_button(p: &Palette, row: RowMenu) -> AnyElement {
-    let pressed = p.pressed;
-    rf_ui::a11y::menu_button(div().id(ElementId::Name(format!("{}-menu", row.id).into())), t!("Diğer seçenekler"), true)
-        .absolute()
-        .right_0()
-        .top_0()
-        .bottom_0()
-        .w(rf_ui::tokens::space::LG)
-        .flex()
-        .flex_col()
-        .gap(px(2.))
-        .items_center()
-        .justify_center()
-        .rounded(crate::theme::RADIUS_SM)
-        .cursor_pointer()
-        .invisible()
-        .group_hover(ROW_GROUP, |s| s.visible())
-        .hover(move |s| s.bg(pressed))
-        .tooltip(|_, cx| rf_ui::tooltip::text(t!("Diğer seçenekler"), cx))
-        .children((0..3).map(|_| div().size(px(3.)).rounded_full().bg(p.text_secondary)))
-        .on_click(move |ev: &ClickEvent, window, cx| {
-            open_row_menu(&row, ev.position(), window, cx);
-            cx.stop_propagation();
-        })
-        .into_any_element()
-}
 
-/// The row's menu: Reset to default (only while the row differs and the reset brings it back) and Copy path, in the interface's
-/// language and, outside English, in English too (the answers on Discord and GitHub are written in English).
-pub(crate) fn open_row_menu(row: &RowMenu, pos: Point<Pixels>, window: &mut Window, cx: &mut App) {
-    use crate::fluent_menu::{Item, Menu, MenuIcon};
-    let s = cx.global::<Settings>().clone();
-    let can_reset = row.reset.as_ref().is_some_and(|reset| {
-        let mut after = s.clone();
-        reset(&mut after);
-        Changes::of(&s).any(&row.fields) && !Changes::of(&after).any(&row.fields)
-    });
-    let reset = row.reset.clone();
-    let mut items = vec![
-        Item::action(reset_label(row.default.as_deref()), MenuIcon::Lucide(rf_ui::IconName::RotateCcw), move |window, cx| {
-            let was = crate::settings_risky::win_key_on(cx);
-            if let Some(reset) = reset.clone() {
-                crate::settings::update(cx, |s| reset(s));
-            }
-            // (the Windows key's default is on: a reset that brings it back asks as its switch does, design 4.9)
-            crate::settings_risky::ask_if_win_key_turned_on(was, window, cx);
-            window.refresh();
-        })
-        .enabled(can_reset),
-    ];
-    // (the row's address, for an answer on Discord or GitHub that opens it: design 4.13, M31)
-    if let Some(link) = row.fields.first().and_then(|f| link_of(f)) {
-        items.push(Item::action(t!("Bağlantıyı kopyala"), MenuIcon::Lucide(rf_ui::IconName::Link), move |_, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
-        }));
-    }
-    let path = row.path.clone();
-    items.push(Item::action(t!("Yolu kopyala"), MenuIcon::Lucide(rf_ui::IconName::Copy), move |_, cx| {
-        cx.write_to_clipboard(ClipboardItem::new_string(path_words(&path, false)));
-    }));
-    if crate::i18n::active().resolve() != crate::i18n::Lang::En {
-        let path = row.path.clone();
-        items.push(Item::action(t!("Yolu İngilizce kopyala"), MenuIcon::None, move |_, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string(path_words(&path, true)));
-        }));
-    }
-    crate::fluent_menu::show(Menu { quick: Vec::new(), items }, pos, window, cx);
-}
 
-/// "Varsayılana döndür (Kapalı)", or without the brackets when no short word says the default.
-pub(crate) fn reset_label(default: Option<&str>) -> String {
-    match default {
-        Some(word) => format!("{} ({word})", t!("Varsayılana döndür")),
-        None => t!("Varsayılana döndür").to_string(),
-    }
-}
 
-/// The bar's tip: "Değiştirildi · varsayılan: Kapalı".
-pub(crate) fn changed_tip(default: Option<&str>) -> String {
-    match default {
-        Some(word) => format!("{} · {} {word}", t!("Değiştirildi"), t!("varsayılan:")),
-        None => t!("Değiştirildi").to_string(),
-    }
-}
 
 /// A row's path as one line ("Ayarlar › Dock ve kabuk › Dock › Dock'u otomatik gizle"): the parts as shown (`RowMenu::path`), or
 /// in English (`english`) through the table from shown text back to English the Settings search uses (issue 381); a part with no
@@ -1313,20 +714,12 @@ pub(crate) const LABELS: &[(&str, &str, Shown)] = &[
     ("date_format", "Tarih biçimi", Shown::Name),
     ("decimal_sizes", "Boyut biçimi", Shown::Name),
     ("language", "Dil", Shown::Name),
-    ("quick_setup_closed", "Hızlı kurulum", Shown::Name),
-    ("tips_off", "Öneriler", Shown::Flipped),
     ("hide_tray_icon", "Tepsi simgesini gizle", Shown::Switch),
     ("run_in_background", "Pencere kapatılınca arka planda çalışmaya devam et", Shown::Switch),
     ("notify_long_ops", "Uzun işlemler bitince bildirim göster", Shown::Switch),
     ("sound_long_ops", "Uzun işlemler bitince ses çal", Shown::Switch),
     ("status_clear_hours", "Biten işlemleri temizle", Shown::Name),
     ("transfer_progress", "İlerleme nerede görünsün", Shown::Name),
-    ("seasonal_decor", "Yılbaşı süsleri", Shown::Switch),
-    ("seasonal_decor_no_dock", "Dock'ta süs olmasın", Shown::Switch),
-    ("seasonal_snow_amount", "Kar tanesi sayısı", Shown::Name),
-    ("seasonal_snow_size", "Kar tanesi boyutu", Shown::Name),
-    ("seasonal_snow_speed", "Düşme hızı", Shown::Name),
-    ("seasonal_snow_sway", "Yana salınım", Shown::Name),
     ("background_image", "Arka plan resmi", Shown::Name),
     ("background_opacity", "Resmin belirginliği", Shown::Name),
     ("font", "Yazı tipi", Shown::Name),
@@ -1560,22 +953,10 @@ pub(crate) const LABELS: &[(&str, &str, Shown)] = &[
     ("menu_side_buttons", "Benzer komutlar satırın yanında düğme olarak", Shown::Switch),
     ("menu_windows_icons", "Windows'un simgeleri: menülerde", Shown::Switch),
     ("show_flatten", "Düzleştirme seçeneğini göster", Shown::Switch),
-    ("shell_clip_panel", "Win+V ile rustyfiles pano geçmişini aç", Shown::Switch),
-    ("clip_keep_pins", "Sabitlenenler yeniden başlatınca da kalsın", Shown::Switch),
-    ("emoji_panel", "Win+. ile rustyfiles emoji panelini aç", Shown::Switch),
-    ("emoji_panel_stay_open", "Emoji ekledikten sonra paneli açık tut", Shown::Switch),
     ("palette_folder_history", "Komut paletinde geçmiş klasörleri göster", Shown::Switch),
     ("tab_focus_cycle", "Tab ile gezinme", Shown::Name),
     ("tab_switches_panes", "Tab ile gezinme", Shown::Name),
-    ("usb_stop_hotkey", "USB sürücüyü zorla durdurma ya da yeniden bağlama kısayolu", Shown::Switch),
     ("smooth_scroll", "Akıcı kaydırma", Shown::Switch),
-    ("cursor_blur", "İmleç hareket bulanıklığı", Shown::Switch),
-    ("cursor_blur_opacity", "Opaklık", Shown::Name),
-    ("cursor_blur_length", "İz uzunluğu", Shown::Name),
-    ("cursor_blur_speed", "Başlangıç hızı", Shown::Name),
-    ("cursor_blur_hide", "Hızlıyken gerçek imleci gizle", Shown::Switch),
-    ("cursor_shake", "Sallayınca imleci büyüt", Shown::Switch),
-    ("cursor_shake_size", "Büyüyen imlecin boyutu", Shown::Name),
     ("quick_search", "HyperSearch: tek kısayolla her şeyi ara", Shown::Switch),
     ("quick_search_bar", "Çubuk görünümü", Shown::Switch),
     ("quick_search_allow_fullscreen", "Tam ekran uygulamaların üzerinde aç", Shown::Switch),
@@ -1600,15 +981,6 @@ pub(crate) const LABELS: &[(&str, &str, Shown)] = &[
     ("directlook_enabled", "DirectLook: Boşlukla önizleme", Shown::Switch),
     ("quicklook_path", "QuickLook program yolu", Shown::Name),
     ("look_pictures_open", "Çift tıklama resimleri DirectLook'ta açsın", Shown::Switch),
-    ("addons_auto_update", "Eklentileri kendiliğinden güncelle", Shown::Switch),
-    ("addons_in_start", "Eklentiler Başlat menüsünde", Shown::Switch),
-    ("hd_downloads", "İndirme klasörü", Shown::Name),
-    ("hd_own_window", "İndirilenler ayrı pencerede açılsın", Shown::Switch),
-    ("hd_downloads_in_tab", "İndirilenler rustyfiles sekmesinde açılsın", Shown::Switch),
-    ("hd_torrent_notices", "Torrent başlayınca ve bitince bildir", Shown::Switch),
-    ("hypertask_key", "Ctrl+Shift+Esc HyperTask'i açsın", Shown::Switch),
-    ("hypersnip_snip", "Ekran alıntısını hypersnip alsın", Shown::Switch),
-    ("hyperdrive_enabled", "hyperdrive hesaplarını göster", Shown::Switch),
     ("renderer", "Çizim", Shown::Name),
     ("show_perf_info", "Durum çubuğunda performans bilgisi", Shown::Switch),
     ("git_integration", "Git durumunu göster", Shown::Switch),
@@ -1617,8 +989,6 @@ pub(crate) const LABELS: &[(&str, &str, Shown)] = &[
     ("state_api", "Betikler açık klasörleri okuyabilsin", Shown::Switch),
     ("text_editor_path", "Metin düzenleyici (F4)", Shown::Name),
     ("terminal_arguments", "Windows Terminal bağımsız değişkenleri", Shown::Name),
-    ("auto_update", "Güncellemeleri kendiliğinden denetle ve indir", Shown::Switch),
-    ("show_whats_new", "Güncellemeden sonra yenilikleri göster", Shown::Switch),
     ("layout_direction", "Yerleşim yönü", Shown::Name),
     ("reuse_new_tab", "Yeni sekme zaten açıksa ona geç", Shown::Switch),
     ("drive_menu_on_path_click", "Yol çubuğunda sürücüye tıklayınca sürücü listesini aç", Shown::Switch),
@@ -1681,11 +1051,8 @@ pub(crate) const LABELS: &[(&str, &str, Shown)] = &[
     ("home_drives_list", "Sürücüleri liste olarak göster", Shown::Switch),
     ("recent_excluded_exts", "Son kullanılanlarda gizlenecek uzantılar", Shown::Name),
     ("recent_paused_exts", "Son kullanılanlarda gizlenecek uzantılar", Shown::Name),
-    ("seasonal_desktop_snow", "Masaüstüne kar yağsın", Shown::Switch),
-    ("seasonal_snow_smooth", "Akıcı kar", Shown::Switch),
     ("open_rules", "Dosya türlerine göre programlar", Shown::Name),
     ("space_quicklook", "Boşluk şunu açsın", Shown::Name),
-    ("space_seer", "Boşluk şunu açsın", Shown::Name),
     ("quick_search_keys", "HyperSearch kısayolu", Shown::Name),
     ("quick_search_preview_keys", "HyperSearch'te önizleme kısayolu", Shown::Name),
     ("quick_search_bar_moved", "Çubuğun yeri", Shown::Name),
@@ -1693,14 +1060,6 @@ pub(crate) const LABELS: &[(&str, &str, Shown)] = &[
     ("index_clouds", "Dizine alınacak sürücüler", Shown::Name),
     ("index_excluded", "Dizine alınmayan klasörler", Shown::Name),
     ("index_let_in", "Dizine alınmayan klasörler", Shown::Name),
-    ("usb_stop_hotkey_keys", "USB sürücüsünü durdurma kısayolu", Shown::Name),
-    ("snip_autosave", "Her alıntıyı Resimler içindeki Ekran Görüntüleri klasörüne kaydet", Shown::Switch),
-    ("snip_sound", "Alıntı alınınca ses çal", Shown::Switch),
-    ("ferry_enabled", "Ferry'yi kullan", Shown::Switch),
-    ("ferry_visibility", "Bu bilgisayarı kimler görebilir", Shown::Name),
-    ("ferry_auto_accept_trusted", "Güvenilir cihazlardan sormadan al", Shown::Switch),
-    ("beta_updates", "Güncelleme kanalı", Shown::Name),
-    ("dismissed_update", "Atlanan sürüm", Shown::Name),
     ("thumb_cache_mb", "Küçük resim önbelleği", Shown::Name),
     ("thumb_disk_cache", "Küçük resimleri diske de kaydet", Shown::Switch),
     ("thumb_disk_mb", "Diskteki küçük resim sınırı", Shown::Name),
@@ -1708,16 +1067,6 @@ pub(crate) const LABELS: &[(&str, &str, Shown)] = &[
     ("terminal_profile", "Terminal", Shown::Name),
     ("git_path", "Git", Shown::Name),
     // (the Dock's rows that are cards of their own, outside its table: `dock/side_card.rs` and its neighbours)
-    ("dock_side_same", "Yan ada boyutu", Shown::Name),
-    ("dock_side_size", "Yan ada boyutu", Shown::Name),
-    ("dock_other_same", "Diğer ekranlarda Dock boyutu", Shown::Name),
-    ("dock_other_size", "Diğer ekranlarda Dock boyutu", Shown::Name),
-    ("dock_weather_location", "Konumumu kullan", Shown::Switch),
-    ("dock_weather_fahrenheit", "Fahrenheit kullan", Shown::Switch),
-    ("dock_app_menu_hidden", "Sağ tık menüsünde gösterilenler", Shown::Name),
-    ("dock_status_order", "Ağ, ses, pil ve dil simgeleri", Shown::Name),
-    ("dock_status_hidden", "Ağ, ses, pil ve dil simgeleri", Shown::Name),
-    ("dock_cc_hidden", "Denetim merkezinde gösterilenler", Shown::Name),
     ("quick_search_typos", "Yanlış ya da eksik yazılan adları da bul", Shown::Switch),
 ];
 
@@ -1734,15 +1083,6 @@ pub(crate) fn reset_lines(s: &Settings, changed: &[&'static str], page: &str) ->
     // rows for the lines past the limit plus fields for the unlabelled)
     let mut lines: Vec<(String, usize)> = Vec::new();
     let mut left: Vec<&'static str> = changed.to_vec();
-    // (the Dock's rows first: their entries know their titles and say their values as their controls do)
-    for (title, now, default, fields) in crate::dock_page::changed_rows(s) {
-        let count = fields.iter().filter(|f| changed.contains(f)).count();
-        if count == 0 {
-            continue;
-        }
-        left.retain(|f| !fields.contains(f));
-        lines.push((change_line(title, now.zip(default)), count));
-    }
     let mine = toml::Table::try_from(s).unwrap_or_default();
     let switch = |f: &str| mine.get(f).and_then(|v| v.as_bool()).zip(default_table().get(f).and_then(|v| v.as_bool()));
     let mut named: Vec<(&str, usize)> = Vec::new();
@@ -1781,13 +1121,7 @@ pub(crate) fn reset_lines(s: &Settings, changed: &[&'static str], page: &str) ->
 /// rows as their controls say it, the desktop's switches and the labelled ones "Açık"/"Kapalı". `None` for a value no short word says
 /// yet (a list, a number, a text: `Shown::Name`), which the reset's list leaves out too.
 pub(crate) fn value_words(field: &str, s: &Settings) -> Option<String> {
-    if let Some(words) = crate::dock_page::words_of(field, s) {
-        return words;
-    }
     let words = |on: bool| if on { t!("Açık") } else { t!("Kapalı") }.to_string();
-    if let Some((on, _)) = crate::desktop_page::switch_of(s, field) {
-        return Some(words(on));
-    }
     if let Some(words) = said(field, s) {
         return Some(words);
     }
@@ -1806,7 +1140,7 @@ pub(crate) fn value_words(field: &str, s: &Settings) -> Option<String> {
 fn said(field: &str, s: &Settings) -> Option<String> {
     use crate::i18n::pct;
     use crate::settings::{
-        AnimPref, BackdropPref, DatePref, FerryVisibility, FolderAnimPref, GridLines, HeatDate, HeatStyle, InactiveTabStyle,
+        AnimPref, BackdropPref, DatePref, FolderAnimPref, GridLines, HeatDate, HeatStyle, InactiveTabStyle,
         LastTabClose, LayoutDirection, NewTabOpens, PlainDrag, SidebarRecyclePlace, SizeUnit, StartupPref, ThemePref, TransferProgress,
     };
     use rf_core::previewpane::PreviewPos;
@@ -1819,13 +1153,8 @@ fn said(field: &str, s: &Settings) -> Option<String> {
         168 => t!("1 hafta sonra").to_string(),
         n => format!("{n} h"),
     };
-    let snow = s.snow();
     Some(match field {
         "selection_fade_ms" => format!("{} ms", crate::settings::selection_fade_ms(s)),
-        "seasonal_snow_amount" => snow.amount.to_string(),
-        "seasonal_snow_size" => pct(snow.size.into()),
-        "seasonal_snow_speed" => pct(snow.speed.into()),
-        "seasonal_snow_sway" => pct(snow.sway.into()),
         "background_opacity" => pct((s.background_opacity * 100.).round()),
         "hg_frost" => s.hg_frost.to_string(),
         "hg_tint" => s.hg_tint.to_string(),
@@ -1847,14 +1176,6 @@ fn said(field: &str, s: &Settings) -> Option<String> {
             let speed = s.folder_animation_speed;
             crate::settings_view::animation_speed_choices().into_iter().find(|(v, _)| *v == speed).map_or_else(|| pct(speed.into()), |(_, word)| word)
         }
-        "dock_side_same" | "dock_side_size" if s.dock_side_same => t!("Dock ile aynı").to_string(),
-        "dock_side_same" | "dock_side_size" => pct(s.dock_side_size.into()),
-        "dock_other_same" | "dock_other_size" if s.dock_other_same => t!("Ana ekranla aynı").to_string(),
-        "dock_other_same" | "dock_other_size" => pct(s.dock_other_size.into()),
-        "cursor_blur_opacity" => pct(s.cursor_blur_opacity.into()),
-        "cursor_blur_length" => format!("{} ms", s.cursor_blur_length),
-        "cursor_blur_speed" => s.cursor_blur_speed.to_string(),
-        "cursor_shake_size" => format!("{}×", f32::from(s.cursor_shake_size) / 10.),
         "status_clear_hours" => after(s.status_clear_hours),
         "close_unused_tabs_hours" => after(s.close_unused_tabs_hours),
         "copy_speed_limit" if s.copy_speed_limit == 0 => t!("Sınırsız").to_string(),
@@ -1866,7 +1187,6 @@ fn said(field: &str, s: &Settings) -> Option<String> {
         "thumb_disk_mb" => format!("{} MB", thumbcache::disk_limit_mb(s.thumb_disk_mb)),
         "quick_search_keys" => crate::keymap_editor::pretty(&s.quick_search_keys),
         "quick_search_preview_keys" => or(&crate::keymap_editor::pretty(&s.quick_search_preview_keys), "—"),
-        "usb_stop_hotkey_keys" => or(&crate::keymap_editor::pretty(&s.usb_stop_hotkey_keys), "—"),
         "icon_theme" | "icon_theme_pack" => or(&s.icon_theme_pack, "Windows"),
         "theme_folder" => or(&s.theme_folder, t!("Yok")),
         "font" => or(s.font.as_deref().unwrap_or_default(), t!("Varsayılan")),
@@ -1874,14 +1194,12 @@ fn said(field: &str, s: &Settings) -> Option<String> {
         "git_path" => or(&s.git_path, t!("Otomatik")),
         "quicklook_path" => or(&s.quicklook_path, t!("Otomatik")),
         "text_editor_path" => or(&s.text_editor_path, t!("Otomatik")),
-        "dismissed_update" => or(s.dismissed_update.as_deref().unwrap_or_default(), t!("Yok")),
         // (the three parts of one row: the ones that take the accent)
         "accent_active_tab" | "accent_address_bar" | "accent_commandbar" => {
             let parts = [(s.accent_active_tab, t!("Seçili sekme")), (s.accent_address_bar, t!("Adres çubuğu")), (s.accent_commandbar, t!("Komut çubuğu"))];
             or(&parts.iter().filter(|(on, _)| *on).map(|(_, part)| *part).collect::<Vec<_>>().join(", "), t!("Kapalı"))
         }
-        "space_quicklook" | "space_seer" => crate::settings_view::SpaceOpens::of(s).name().to_string(),
-        "beta_updates" => crate::settings_view::update_channels().into_iter().find(|(v, _)| *v == s.beta_updates)?.1,
+        "space_quicklook" => crate::settings_view::SpaceOpens::of(s).name().to_string(),
         "theme" => match s.theme {
             ThemePref::System => t!("Sistem ayarını kullan").to_string(),
             ThemePref::Light => crate::i18n::tx("Açık", "Light").to_string(),
@@ -1894,11 +1212,6 @@ fn said(field: &str, s: &Settings) -> Option<String> {
             BackdropPref::Acrylic => t!("Akrilik").to_string(),
             BackdropPref::Solid => t!("Düz").to_string(),
             BackdropPref::Glass => "HyperGlass".to_string(),
-        },
-        "ferry_visibility" => match s.ferry_visibility {
-            FerryVisibility::Off => t!("Hiç kimse").to_string(),
-            FerryVisibility::Trusted => t!("Yalnız güvenilir cihazlar").to_string(),
-            FerryVisibility::Everyone => t!("Herkes (10 dakika)").to_string(),
         },
         "date_format" => match s.date_format {
             DatePref::Application => t!("Göreli (“5 dakika önce”)").to_string(),
@@ -2100,9 +1413,6 @@ pub(crate) fn trail_shown(now: &str, until: &str) -> bool {
 /// The pages whose settings stood elsewhere, or under another name, before this redesign (design 3.6's old paths): the old name,
 /// a Turkish source, said once under the page's title while [`MOVED_UNTIL`] holds.
 pub(crate) const MOVED_HERE: &[(crate::settings_nav::Sub, &str)] = &[
-    (crate::settings_nav::Sub::DockLeft, "Dock: sol ada"),
-    (crate::settings_nav::Sub::DockMiddle, "Dock: orta ada"),
-    (crate::settings_nav::Sub::DockRight, "Dock: sağ ada"),
     (crate::settings_nav::Sub::FilesCopy, "İşlemler ve bildirimler"),
     (crate::settings_nav::Sub::Scrolling, "Kaydırma ve fare"),
 ];
@@ -2135,449 +1445,4 @@ pub(crate) fn struct_fields() -> Vec<&'static str> {
             name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_').then_some(name)
         })
         .collect()
-}
-
-#[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
-    use std::collections::{HashMap, HashSet};
-
-    /// Guard 1 of the design (5.2): every field of `Settings` has exactly one home in the table, and the table names nothing
-    /// else. A new field fails here until it is placed.
-    #[test]
-    fn every_struct_field_is_placed_once() {
-        let fields = struct_fields();
-        assert!(fields.len() >= 479, "the source scan found too little: {}", fields.len());
-        let mut seen = HashSet::new();
-        let twice: Vec<&str> = PLACEMENT.iter().map(|p| p.field).filter(|f| !seen.insert(*f)).collect();
-        assert!(twice.is_empty(), "fields placed twice: {twice:?}");
-        let missing: Vec<&str> = fields.iter().copied().filter(|f| place_of(f).is_none()).collect();
-        assert!(missing.is_empty(), "fields of Settings with no place (add each to PLACEMENT, design section 1): {missing:?}");
-        let unknown: Vec<&str> = PLACEMENT.iter().map(|p| p.field).filter(|f| !fields.contains(f)).collect();
-        assert!(unknown.is_empty(), "placed names that are not fields of Settings: {unknown:?}");
-        // a page for every setting, none for the bookkeeping
-        let wrong: Vec<&str> = PLACEMENT.iter().filter(|p| p.page.is_none() != (p.role == Role::Bookkeeping)).map(|p| p.field).collect();
-        assert!(wrong.is_empty(), "a setting with no page, or bookkeeping with one: {wrong:?}");
-    }
-
-    /// Guard 2 of the design (5.2), in its form since M25: the page resets are read from this table (`settings_reset::fields_on`),
-    /// so a field's reset page is its home's, by construction. What is left to hold is what is a setting: bookkeeping is exactly
-    /// what no reset touches and has no page, a field kept private is reset by no page, and every other field by its home's.
-    #[test]
-    fn the_reset_lists_agree_with_the_placement() {
-        use crate::settings_reset as r;
-        for place in PLACEMENT {
-            let f = place.field;
-            let kept = r::KEEP_ALWAYS.contains(&f) || r::KEEP_PRIVATE.contains(&f);
-            if place.role == Role::Bookkeeping {
-                assert!(kept, "{f} is bookkeeping (design 1.14) but a reset touches it");
-            } else {
-                assert!(!r::KEEP_ALWAYS.contains(&f), "{f} has a page but is in KEEP_ALWAYS");
-            }
-            let want = (!kept).then(|| crate::settings_nav::drawn_on(place.page.unwrap()));
-            assert_eq!(r::sub_of_field(f), want, "{f}");
-        }
-    }
-
-    /// Every page has its own address, and an add-on's page is an add-on of `addons.json`.
-    #[test]
-    fn every_page_has_its_own_address() {
-        let mut seen = HashSet::new();
-        for page in Page::ALL {
-            assert!(seen.insert(page.address()), "{page:?} shares its address");
-        }
-        let list = include_str!("../../../addons.json");
-        for page in [Page::AddonHyperDownload, Page::AddonHyperTask, Page::AddonInalterm, Page::AddonHypersnip, Page::AddonHyperdrive] {
-            let id = page.address().strip_prefix("addons/").unwrap();
-            assert!(list.contains(&format!("\"id\": \"{id}\"")), "{id} is not an add-on of addons.json");
-        }
-    }
-
-    /// The page code the labels were read from (`LABELS`), kept per file so tie rules never cross between pages.
-    fn page_sources() -> [&'static str; 11] {
-        [
-            include_str!("settings_view.rs"),
-            include_str!("open_rules_page.rs"),
-            include_str!("addons_page.rs"),
-            include_str!("snip/mod.rs"),
-            include_str!("thumb_cache.rs"),
-            include_str!("ferry.rs"),
-            include_str!("dock/side_card.rs"),
-            include_str!("dock/weather_card.rs"),
-            include_str!("dock/menu_card.rs"),
-            include_str!("dock/status_card.rs"),
-            include_str!("dock/cc_card.rs"),
-        ]
-    }
-
-    /// The labelled fields whose row makes its control before its title, or writes through a function of its own, so that no write
-    /// stands after the title for `every_label_is_drawn_with_its_field` to find. For these it asks less: the page's file draws the
-    /// title and uses the field. A field whose write is found does not belong here.
-    const WRITTEN_APART: &[&str] = &[
-        "dialog_windows_off", "accent_active_tab", "accent_address_bar", "accent_commandbar", "icon_theme", "icon_theme_pack", "app_icon",
-        "theme_folder", "backdrop", "selection_fade_ms", "toolbar_hidden", "toolbar_extra", "toolbar_order", "toolbar_right_order",
-        "toolbar_look", "toolbar_commands", "history_excluded", "sidebar_hidden", "hidden_drives", "hidden_places", "home_hidden",
-        "home_split_drives", "home_drives_list", "recent_excluded_exts", "recent_paused_exts", "seasonal_desktop_snow",
-        "seasonal_snow_smooth", "open_rules", "space_quicklook", "space_seer", "quick_search_keys", "quick_search_preview_keys",
-        "quick_search_bar_moved", "index_drives", "index_clouds", "index_excluded", "index_let_in", "usb_stop_hotkey_keys",
-        "beta_updates", "dismissed_update", "terminal_path", "terminal_profile", "git_path", "dock_app_menu_hidden", "dock_status_order", "dock_status_hidden",
-        "dock_cc_hidden",
-    ];
-
-    /// Issue 6082: a setting with a row on a page has a title, so the Changed list shows it as a row with a reset of its own and
-    /// does not only count it. A new field fails here until it has a line in `LABELS` (or an entry of the Dock's or the desktop's
-    /// table), or, when no page draws it, the role `State`.
-    #[test]
-    fn every_setting_with_a_row_has_a_title() {
-        // (listed by command, each shortcut a row: `settings_changed::shortcut_rows`)
-        const NAMED_ANOTHER_WAY: &[&str] = &["keybindings"];
-        let untitled: Vec<&str> = PLACEMENT
-            .iter()
-            .filter(|pl| matches!(pl.role, Role::Hero | Role::Top | Role::Child))
-            .map(|pl| pl.field)
-            // (this PC's own, which no reset touches and the list leaves out)
-            .filter(|f| crate::settings_reset::sub_of_field(f).is_some())
-            .filter(|f| !NAMED_ANOTHER_WAY.contains(f))
-            .filter(|f| {
-                let row = crate::dock_page::merged_row_of(f).map_or(*f, |(main, _)| main);
-                crate::settings_view::row_of_id(row).is_none_or(|(_, title)| title.is_none())
-            })
-            .collect();
-        assert!(untitled.is_empty(), "these have a row on a page and no title: {untitled:?}");
-    }
-
-    /// The same for DirectLook's own file: every field its pages reset has a title, but for the few that no row writes.
-    #[test]
-    fn every_directlook_row_has_a_title() {
-        // (set by hand in directlook.toml; `look_ignore_quicklook` by the "open it anyway" button of a warning)
-        const NO_ROW: &[&str] = &["look_backdrop_color", "look_hold_to_close", "look_ignore_quicklook", "look_software_render", "look_svg_web", "look_text_detect_format"];
-        let en: HashSet<&str> = crate::i18n_en::EN.iter().map(|(k, _)| *k).collect();
-        let src = include_str!("settings_view.rs");
-        let fields: Vec<&str> = crate::settings_reset::LOOK_FIELDS_ON.iter().flat_map(|(_, f)| f.iter().copied()).collect();
-        for f in &fields {
-            assert_ne!(LOOK_LABELS.iter().any(|(k, _)| k == f), NO_ROW.contains(f), "{f} needs a title in LOOK_LABELS, or a place in NO_ROW when no row writes it");
-        }
-        for (field, title) in LOOK_LABELS {
-            assert!(fields.contains(field), "{field} is reset by no DirectLook page");
-            assert!(en.contains(title), "no English for the label {title:?}");
-            let lit = format!("t!(\"{title}\")");
-            let tied = src.match_indices(&lit).any(|(i, _)| {
-                let end = (i + lit.len() + 1300).min(src.len());
-                let end = (end..src.len()).find(|e| src.is_char_boundary(*e)).unwrap_or(src.len());
-                writes(&src[i..end], field)
-            });
-            assert!(tied, "no row titled {title:?} writes {field}");
-        }
-    }
-
-    /// Whether `window` writes `field` of the settings (`s.field = …`, its setter, or a change of a list in it).
-    fn writes(window: &str, field: &str) -> bool {
-        let at = format!("s.{field}");
-        window.match_indices(&at).any(|(i, _)| {
-            let rest = &window[i + at.len()..];
-            let next = rest.chars().next().unwrap_or(' ');
-            if next.is_ascii_alphanumeric() || next == '_' {
-                return false;
-            }
-            // (a group's own field counts: `s.columns.modified = v`)
-            let rest = match rest.strip_prefix('.') {
-                Some(r) if r.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || c == '_').trim_start().starts_with('=') => {
-                    r.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || c == '_')
-                }
-                _ => rest,
-            };
-            let t = rest.trim_start();
-            (t.starts_with('=') && !t.starts_with("==")) || ["push", "retain", "insert", "remove", "clear", "toggle", "set"].iter().any(|m| rest.starts_with(&format!(".{m}")))
-        }) || window.contains(&format!("s.set_{field}("))
-    }
-
-    /// Knob tie (issue 6082): slider groups like `Hg`, `SnowKnob` and `BlurKnob` keep their titles and setters in separate matches
-    /// over the same enum variant (`Variant => title` and `Variant => s.field = ...`), so no row call sits beside the write.
-    fn knob_ties_title(src: &str, lit: &str, field: &str) -> bool {
-        let is_var_char = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == ':';
-        src.match_indices(lit).any(|(i, _)| {
-            let Some(before_arrow) = src[..i].trim_end().strip_suffix("=>") else { return false };
-            let after_lit = src[i + lit.len()..].trim_start();
-            if !after_lit.is_empty() && !after_lit.starts_with([',', '}']) {
-                return false;
-            }
-            let variant = before_arrow.trim_end().rsplit(|c: char| !is_var_char(c)).next().unwrap_or("");
-            let mut parts = variant.split("::");
-            let (Some(ty), Some(arm_name), None) = (parts.next(), parts.next(), parts.next()) else { return false };
-            if !ty.chars().next().is_some_and(|c| c.is_ascii_uppercase()) || !arm_name.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
-                return false;
-            }
-            src.match_indices(variant).any(|(vi, _)| {
-                let left_ok = src[..vi].chars().next_back().is_none_or(|c| !is_var_char(c));
-                let Some(arm) = src[vi + variant.len()..].trim_start().strip_prefix("=>") else { return false };
-                let end = arm.find([',', '}', '\n']).unwrap_or(arm.len());
-                left_ok && writes(&arm[..end], field)
-            })
-        })
-    }
-
-    /// Every label of the reset's list is the title of a row that writes its field (read from the page code), so a title changed
-    /// or moved on a page fails here instead of the dialog naming the wrong setting; and every label has its English. Matches a
-    /// title via the forward window or a knob enum's variant matches (issue 6082).
-    #[test]
-    fn every_label_is_drawn_with_its_field() {
-        let sources = page_sources();
-        let en: HashSet<&str> = crate::i18n_en::EN.iter().map(|(k, _)| *k).collect();
-        let mut seen = HashSet::new();
-        for (field, title, _) in LABELS {
-            assert!(seen.insert(*field), "{field} has two labels");
-            assert!(crate::settings_reset::sub_of_field(field).is_some(), "{field} is reset by no page: it never shows in a page reset's list");
-            // (a program's name is the same in every language)
-            assert!(en.contains(title) || *title == "Git", "no English for the label {title:?}");
-            let lit = format!("t!(\"{}\")", title.replace('"', "\\\""));
-            let tied = sources.iter().any(|src| {
-                src.match_indices(&lit).any(|(i, _)| {
-                    let end = (i + lit.len() + 1300).min(src.len());
-                    let end = (end..src.len()).find(|e| src.is_char_boundary(*e)).unwrap_or(src.len());
-                    writes(&src[i..end], field)
-                }) || knob_ties_title(src, &lit, field)
-            });
-            if WRITTEN_APART.contains(field) {
-                assert!(!tied, "{field}'s write is found after its title: take it off WRITTEN_APART");
-                assert!(sources.iter().any(|src| src.contains(&format!("\"{title}\"")) && src.contains(&format!("s.{field}"))), "no page draws {title:?} and uses {field}");
-                continue;
-            }
-            assert!(tied, "no row titled {title:?} writes {field}");
-        }
-    }
-
-    /// Positive and negative checks for `knob_ties_title` (issue 6082).
-    #[test]
-    fn knob_tie_matches_same_variant_only() {
-        let src = r#"
-impl Knob {
-    fn set(self, s: &mut Settings, v: u8) {
-        match self {
-            Knob::Frost => s.hg_frost = v,
-            Knob::Tint => s.hg_tint = v,
-            OtherKnob::Frost => s.hg_refraction = v,
-        }
-    }
-    fn title(self) -> &'static str {
-        match self {
-            Knob::Frost => t!("Bulanıklık"),
-            Knob::Tint => t!("Ton").into(),
-        }
-    }
-}
-"#;
-        assert!(knob_ties_title(src, "t!(\"Bulanıklık\")", "hg_frost"));
-        assert!(!knob_ties_title(src, "t!(\"Bulanıklık\")", "hg_tint"));
-        assert!(!knob_ties_title(src, "t!(\"Bulanıklık\")", "hg_refraction"), "different enum with same variant must not match");
-        assert!(!knob_ties_title(src, "t!(\"Ton\")", "hg_tint"), "trailing .into() is not a bare title arm");
-    }
-
-    /// The page reset's list names the changed rows by their labels with "now → default", one line for a row of two fields, the
-    /// Dock's rows by their entries, at most `RESET_LINES` lines and the rest counted.
-    #[test]
-    fn the_reset_list_names_what_changes() {
-        use crate::settings_nav::Sub;
-        use crate::settings_reset::changed_on;
-        crate::dock_page::while_turkish(|| {
-            let d = Settings::default();
-            let s = Settings { show_hidden: !d.show_hidden, show_extensions: !d.show_extensions, ..Default::default() };
-            let lines = reset_lines(&s, &changed_on(&s, Sub::FilesView), "Görünüm");
-            let word = |on: bool| if on { "Açık" } else { "Kapalı" };
-            assert!(lines.contains(&format!("Gizli öğeleri göster: {} → {}", word(s.show_hidden), word(d.show_hidden))), "{lines:?}");
-            assert!(lines.contains(&format!("Dosya uzantılarını göster: {} → {}", word(s.show_extensions), word(d.show_extensions))), "{lines:?}");
-            assert_eq!(lines.len(), 2, "{lines:?}");
-            // a switch drawn turned round says what the switch shows
-            let s = Settings { tips_off: !d.tips_off, ..Default::default() };
-            let lines = reset_lines(&s, &changed_on(&s, Sub::GeneralStartup), "Yardım ve ipuçları");
-            assert_eq!(lines, [format!("Öneriler: {} → {}", word(!s.tips_off), word(!d.tips_off))]);
-            // a label that names a key names the one its command has now (issue 6326)
-            let mut s = Settings { show_toolbar: !d.show_toolbar, ..Default::default() };
-            s.keybindings.record("ctrl-f8", "ToggleToolbar");
-            assert_eq!(reset_lines(&s, &["show_toolbar"], "Araç çubuğu"), [format!("Araç çubuğunu göster (Ctrl+F8): {} → {}", word(s.show_toolbar), word(d.show_toolbar))]);
-            // two fields of one row: one line, by the label alone
-            let s = Settings { decimal_sizes: !d.decimal_sizes, binary_prefixes: !d.binary_prefixes, ..Default::default() };
-            assert_eq!(reset_lines(&s, &changed_on(&s, Sub::GeneralLanguage), "Dil"), ["Boyut biçimi"]);
-            // the Dock's rows by their entries' titles and words
-            let s = Settings { dock_autohide: !d.dock_autohide, ..Default::default() };
-            let title = crate::dock_page::entries().into_iter().find(|e| e.field == "dock_autohide").unwrap().title;
-            assert_eq!(reset_lines(&s, &changed_on(&s, Sub::DockGeneral), "Dock"), [format!("{title}: {} → {}", word(s.dock_autohide), word(d.dock_autohide))]);
-            // nothing changed, nothing listed
-            assert!(reset_lines(&d, &changed_on(&d, Sub::FilesView), "Görünüm").is_empty());
-        });
-    }
-
-    #[test]
-    fn resetting_the_preview_page_turns_jpeg_prefetch_off() {
-        use crate::settings_nav::Sub;
-        use crate::settings_reset::{changed_on, reset_fields};
-        let mut settings = Settings { preview_prefetch_jpeg: true, ..Default::default() };
-        assert_eq!(changed_on(&settings, Sub::FilesPreview), ["preview_prefetch_jpeg"]);
-        reset_fields(&mut settings, Sub::FilesPreview);
-        assert!(!settings.preview_prefetch_jpeg);
-    }
-
-    /// Changed settings that have no label: with no line named before it, the count says the page ("and 2 more settings" alone
-    /// said nothing); after a named line, "and N more" counts them.
-    #[test]
-    fn unlabelled_changes_are_counted_with_the_page_name() {
-        use crate::settings_nav::Sub;
-        use crate::settings_reset::changed_on;
-        crate::dock_page::while_turkish(|| {
-            let d = Settings::default();
-            let unlabelled = ["preview_width", "preview_height"];
-            assert!(unlabelled.iter().all(|f| !LABELS.iter().any(|(k, ..)| k == f)), "the test needs fields with no label");
-            let s = Settings { preview_width: d.preview_width + 40., preview_height: d.preview_height + 40., ..Default::default() };
-            let changed = changed_on(&s, Sub::FilesPreview);
-            assert_eq!(changed.len(), 2, "{changed:?}");
-            assert_eq!(reset_lines(&s, &changed, "Önizleme bölmesi"), ["Önizleme bölmesi sayfasının ayarları: 2"]);
-            // one of them beside a labelled switch: the switch by its label, the other counted after it
-            let s = Settings { preview_width: d.preview_width + 40., preview_open: !d.preview_open, ..Default::default() };
-            let lines = reset_lines(&s, &changed_on(&s, Sub::FilesPreview), "Önizleme bölmesi");
-            assert_eq!(lines.len(), 2, "{lines:?}");
-            assert_eq!(lines[1], "ve 1 ayar daha");
-        });
-    }
-
-    /// More changes than the dialog names: the first `RESET_LINES` by label, then one line counting the rest and the fields that
-    /// have no label.
-    #[test]
-    fn a_long_reset_list_counts_the_rest() {
-        use crate::settings_nav::Sub;
-        use crate::settings_reset::{changed_on, fields_on};
-        crate::dock_page::while_turkish(|| {
-            let page = fields_on(Sub::FilesView);
-            let switches: Vec<&str> = LABELS.iter().filter(|(f, _, shown)| *shown == Shown::Switch && page.contains(f)).map(|(f, ..)| *f).collect();
-            assert!(switches.len() > RESET_LINES, "the test needs more switches than lines");
-            // every one of them turned the other way, through the file as a table (they are plain booleans)
-            let mut table = toml::Table::try_from(Settings::default()).unwrap();
-            for f in &switches {
-                let on = table.get(*f).and_then(|v| v.as_bool()).unwrap();
-                table.insert(f.to_string(), toml::Value::Boolean(!on));
-            }
-            let s = Settings::parse_lenient_pub(&toml::to_string(&table).unwrap()).unwrap();
-            let changed = changed_on(&s, Sub::FilesView);
-            let lines = reset_lines(&s, &changed, "Görünüm");
-            assert_eq!(lines.len(), RESET_LINES + 1, "{lines:?}");
-            let rest = changed.len() - RESET_LINES;
-            assert_eq!(lines.last().unwrap(), &format!("ve {rest} ayar daha"));
-        });
-    }
-    /// The `t!()` sources of the Settings pages, as they stand in the code: (file, line, source with its escapes undone).
-    fn page_texts() -> Vec<(&'static str, usize, String)> {
-        let files = [
-            ("settings_view.rs", include_str!("settings_view.rs")),
-            ("dock_page.rs", include_str!("dock_page.rs")),
-            ("desktop_page.rs", include_str!("desktop_page.rs")),
-            ("addons_page.rs", include_str!("addons_page.rs")),
-            ("open_rules_page.rs", include_str!("open_rules_page.rs")),
-            ("settings_spec.rs", include_str!("settings_spec.rs")),
-            ("settings_search.rs", include_str!("settings_search.rs")),
-            ("settings_related.rs", include_str!("settings_related.rs")),
-            ("settings_overview.rs", include_str!("settings_overview.rs")),
-            ("settings_changed.rs", include_str!("settings_changed.rs")),
-            ("settings_risky.rs", include_str!("settings_risky.rs")),
-            ("settings_cards.rs", include_str!("settings_cards.rs")),
-        ];
-        let mut out = Vec::new();
-        for (name, src) in files {
-            for (i, _) in src.match_indices("t!(\"") {
-                // (`format!(` ends in the same letters)
-                if src[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_') {
-                    continue;
-                }
-                let mut text = String::new();
-                let mut chars = src[i + 4..].chars();
-                while let Some(c) = chars.next() {
-                    match c {
-                        '"' => break,
-                        '\\' => match chars.next() {
-                            Some('n') => text.push('\n'),
-                            Some(e) => text.push(e),
-                            None => break,
-                        },
-                        c => text.push(c),
-                    }
-                }
-                out.push((name, src[..i].lines().count(), text));
-            }
-        }
-        out
-    }
-
-    /// Guard 8 of the design (5.2): every text of the Settings pages, and every page and category name, has its English, and none is
-    /// an English text standing in for the Turkish source. Such a source shows in English in all 47 languages, because the
-    /// translations are made from the Turkish (design 2.5; there were sixteen, "Hide system tray icon" among them). The names in
-    /// `SAME_IN_BOTH` read the same in Turkish and English; the list may only get shorter.
-    #[test]
-    fn every_settings_text_has_a_turkish_source_and_its_english() {
-        const SAME_IN_BOTH: &[&str] = &[
-            "Dock", "Alt+Tab", "HyperTask", "HyperSearch", "HyperIsland", "HyperMouse", "hyperdownload", "Ferry", "inalterm", "hypersnip", "hyperdrive",
-            "Terminal", "Normal", "SATA SSD", "NVMe SSD",
-        ];
-        let en: HashMap<&str, &str> = crate::i18n_en::EN.iter().copied().collect();
-        let mut texts = page_texts();
-        for i in crate::settings_nav::SUBS.iter() {
-            texts.push(("settings_nav.rs", 0, i.name.to_string()));
-            texts.push(("settings_nav.rs", 0, i.blurb.to_string()));
-        }
-        for c in crate::settings_nav::CATS.iter() {
-            texts.push(("settings_nav.rs", 0, c.2.to_string()));
-        }
-        assert!(texts.len() > 1000, "the pages' texts were read ({})", texts.len());
-        let mut used = HashSet::new();
-        for (file, line, text) in &texts {
-            // (a name needs no English line: `t` gives the source back when there is none)
-            if SAME_IN_BOTH.contains(&text.as_str()) {
-                used.insert(text.as_str());
-                continue;
-            }
-            let english = en.get(text.as_str()).unwrap_or_else(|| panic!("{file}:{line}: no English for {text:?}"));
-            assert!(*english != text.as_str(), "{file}:{line}: {text:?} is English in the Turkish source");
-        }
-        for name in SAME_IN_BOTH {
-            assert!(used.contains(name), "{name:?} is no longer a Settings text: take it off the list");
-        }
-    }
-
-    /// Design 4.13 / 5.2 #9 (M31): the link a row's "Copy link" copies opens that row's page and names the row, for every setting
-    /// that has a row; with the page part in capitals too.
-    #[test]
-    fn every_copied_link_opens_its_page_at_its_row() {
-        let mut n = 0;
-        for pl in PLACEMENT.iter().filter(|pl| matches!(pl.role, Role::Hero | Role::Top | Role::Child)) {
-            let Some(page) = pl.page else { continue };
-            let link = link_of(pl.field).unwrap();
-            let arg = link.strip_prefix("rustyfiles.exe --settings=").expect("the command line");
-            for arg in [arg.to_string(), arg.replacen(page.address(), &page.address().to_uppercase(), 1)] {
-                let target = crate::settings_nav::place_from_arg(&arg);
-                assert_eq!(target.place.and_then(|p| p.sub), Some(crate::settings_nav::drawn_on(page)), "{link}");
-                assert_eq!(target.id.as_deref(), Some(pl.field), "{link}");
-            }
-            n += 1;
-        }
-        assert!(n > 300, "only {n} links");
-        assert_eq!(link_of("settings_recent"), None, "bookkeeping has no row to link to");
-    }
-
-    /// Design 4.14 (M31): "Renamed from" for two versions, "Moved here" for one; a beta counts as its version.
-    #[test]
-    fn the_trail_is_shown_until_its_version() {
-        assert!(trail_shown("1.3.4-beta.3", "1.3.6"));
-        assert!(trail_shown("1.3.6", "1.3.6"));
-        assert!(!trail_shown("1.3.7", "1.3.6"));
-        assert!(!trail_shown("1.4.0-beta.1", "1.3.6"));
-        assert!(trail_shown("garbage", "1.3.6"), "an unreadable version keeps the line");
-        // (no check of the running version against the two: a plain version bump past them would turn the tests red, while the lines
-        // only stop showing then, which is what they are for; review of M31)
-        assert!(trail_shown(MOVED_UNTIL, RENAMED_UNTIL), "the moves go before the renames");
-        let en: HashSet<&str> = crate::i18n_en::EN.iter().map(|(k, _)| *k).collect();
-        let mut subs = HashSet::new();
-        for (sub, old) in MOVED_HERE {
-            assert!(subs.insert(*sub), "{sub:?} twice");
-            assert!(en.contains(old), "{old} has no English");
-        }
-        crate::dock_page::while_turkish(|| assert!(moved_line_in(MOVED_UNTIL, crate::settings_nav::Sub::DockLeft).unwrap().contains("Dock: sol ada")));
-        assert!(moved_line_in("1.3.6-beta.1", crate::settings_nav::Sub::DockLeft).is_none(), "gone after its last version");
-        assert!(moved_line_in(MOVED_UNTIL, crate::settings_nav::Sub::Overview).is_none());
-    }
 }

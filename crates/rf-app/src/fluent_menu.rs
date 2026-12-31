@@ -543,44 +543,6 @@ pub fn show_context_original_icons(menu: Menu, pos: Point<Pixels>, window: &mut 
     show_ex(menu, pos, None, explorer_context, true, None, 0., false, None, window, cx)
 }
 
-/// Desktop menus match the Dock's popups in Automatic mode: glass even when their own window has none, and no glass while the Dock
-/// has none.
-#[cfg(windows)]
-pub fn show_on_desktop(menu: Menu, pos: Point<Pixels>, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
-    show_ex(menu, pos, Some(desktop_has_glass()), false, false, None, 0., false, None, window, cx)
-}
-
-/// Whether the desktop's own menus and questions are on glass now.
-pub(crate) fn desktop_has_glass() -> bool {
-    #[cfg(windows)]
-    {
-        use crate::dock::look;
-        desktop_glass(crate::settings::glass_available(), look::plain(), look::popup_no_glass())
-    }
-    #[cfg(not(windows))]
-    crate::settings::glass_available()
-}
-
-/// Whether the desktop's menus ask for glass. A plain Dock ("Solid background", Performance mode) starts none for its popups, and a
-/// menu that starts it anyway is see-through until the glass is there.
-#[cfg(windows)]
-fn desktop_glass(available: bool, plain: bool, popup_no_glass: bool) -> bool {
-    available && !plain && !popup_no_glass
-}
-
-/// A menu of the Alt+Tab switcher: on glass in Automatic mode, even when its own window has no glass.
-#[cfg(windows)]
-pub fn show_on_glass(menu: Menu, pos: Point<Pixels>, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
-    show_ex(menu, pos, Some(crate::settings::glass_available()), false, false, None, 0., false, None, window, cx)
-}
-
-/// [`show_on_glass`] without taking the foreground: while Alt is held, the hooked switcher
-/// never activates, so a focused menu would steal the foreground from whatever is behind it.
-#[cfg(windows)]
-pub fn show_on_glass_passive(menu: Menu, pos: Point<Pixels>, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
-    show_ex(menu, pos, Some(crate::settings::glass_available()), false, false, None, 0., true, None, window, cx)
-}
-
 /// [`show`] at least `width` wide: a menu of long names (Windows Terminal's profiles, "Developer Command Prompt for VS 18") that
 /// the usual width would cut short. Its submenus are as wide.
 pub fn show_wide(menu: Menu, pos: Point<Pixels>, width: f32, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
@@ -942,10 +904,6 @@ fn watch_orphan(view: Entity<MenuView>, cx: &mut App) {
             cx.background_executor().timer(ORPHAN_LOOK).await;
             let go_on = cx.update(|cx| {
                 let Some(h) = host(cx).filter(|h| h.view == view && h.popup) else { return false };
-                if crate::snip::active(cx) {
-                    was_down = geo::any_button_down();
-                    return true;
-                }
                 let down = geo::any_button_down();
                 let pressed = down && !std::mem::replace(&mut was_down, down);
                 was_down = down;
@@ -2735,16 +2693,6 @@ mod tests {
     use super::{AfterClose, Capsule, Item, Menu, MenuIcon, Quick, quick_into_rows, quick_with_current_keys, split_tip, MnemonicMatch, after_close, capsule_target, expand_sides, first_letter_match, level_height, level_scrolls, menu_put_away, mnemonic_candidates, mnemonic_match, popup_height, should_reactivate_menu_owner, without_stray_separators};
 
     #[cfg(windows)]
-    #[test]
-    fn desktop_menus_have_glass_only_while_the_dock_popups_do() {
-        use super::desktop_glass;
-        use rf_ui::look::{Material::Automatic, Popup};
-        let surface = |plain, popup_no_glass| Automatic.resolve(desktop_glass(true, plain, popup_no_glass), false, true, true);
-        assert_eq!(surface(false, false), Popup::Glass);
-        assert_eq!(surface(true, false), Popup::Acrylic, "a plain Dock");
-        assert_eq!(surface(false, true), Popup::Acrylic, "a Dock that follows a theme without glass");
-        assert!(!desktop_glass(false, false, false));
-    }
 
     #[test]
     fn only_shell_menus_wait_for_the_first_batch_and_the_wait_is_bounded() {

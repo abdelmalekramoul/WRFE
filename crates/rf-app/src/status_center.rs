@@ -1367,8 +1367,6 @@ fn transfer_now(
 ) {
     // Check both sides before any archive probe, shell dispatch or local undo record.
     if rf_core::hyperdrive::is_cloud(&dest) || sources.iter().any(|p| rf_core::hyperdrive::is_cloud(p)) {
-        #[cfg(windows)]
-        cloud_transfer(cx, kind, sources, dest, after, paste_window);
         return;
     }
     let record = replay.is_none();
@@ -1553,73 +1551,8 @@ fn transfer_now(
     set_route(cx, id, route);
 }
 
-#[cfg(windows)]
-fn cloud_transfer(
-    cx: &mut App, kind: Transfer, sources: Vec<std::path::PathBuf>, dest: std::path::PathBuf,
-    after: Option<Box<dyn FnOnce(Vec<std::path::PathBuf>, &mut App)>>, paste_window: Option<AnyWindowHandle>,
-) {
-    use crate::hyperdrive::transfer;
-    use rf_core::hyperdrive::{CloudPath, is_cloud};
-    let Some(generation) = transfer::generation() else { return };
-    let verb = if kind == Transfer::Move { t!("Taşınıyor") } else { t!("Kopyalanıyor") };
-    let title = format!("hyperdrive · {verb}: {} → {}", named(&sources), short(&dest));
-    let queue_one = cx.global::<crate::settings::Settings>().copy_queue_one;
-    let slot = transfer_queue().reserve();
-    let listed = sources.clone();
-    let route = route_of(&sources, &dest);
-    let arrived = Arc::new(parking_lot::Mutex::new(Vec::new()));
-    let landed = arrived.clone();
-    let (reread, noted) = reread_after();
-    let mut folders = HashSet::new();
-    if let Some(p) = CloudPath::parse(&dest) {
-        folders.insert(p.address());
-    }
-    for p in &sources {
-        if let Some(parent) = CloudPath::parse(p).and_then(|p| p.parent()) {
-            folders.insert(parent.address());
-        }
-    }
-    let on_done: OnDone = Box::new(move |_, cx| {
-        if let Some(f) = after {
-            f(std::mem::take(&mut *arrived.lock()), cx);
-        }
-        reread(cx);
-        crate::workspace::reread_cloud(&folders, cx);
-    });
-    let id = start_tracked(cx, title, move |t| {
-        let _slot = slot;
-        if queue_one && !_slot.wait_turn(&t.cancel, || (t.on_progress)(0, 0, Some(t!("Sırada bekliyor…").into()))) {
-            return Ok(false);
-        }
-        if !is_cloud(&dest) && dest.is_absolute() {
-            noted.note_made(std::slice::from_ref(&dest));
-        } else if kind == Transfer::Move && sources.iter().all(|s| s.is_absolute() && !is_cloud(s)) {
-            noted.note_delete(&sources);
-        }
-        transfer::run(generation, kind, &sources, &dest, &t, |p| landed.lock().push(p))
-    }, Some(on_done), paste_window);
-    mark_cloud(cx, id);
-    set_names(cx, id, &listed);
-    set_route(cx, id, route);
-}
 
-#[cfg(windows)]
-pub(crate) fn cloud_cancel(cx: &App, id: u64) -> Option<Arc<AtomicBool>> {
-    let ops = cx.try_global::<OpsGlobal>()?.0.read(cx);
-    Some(ops.ops.iter().find(|op| op.id == id)?.cancel.clone())
-}
 
-#[cfg(windows)]
-pub(crate) fn mark_cloud(cx: &mut App, id: u64) {
-    // RC has stop, but no way to pause an individual job.
-    if let Some(entity) = cx.try_global::<OpsGlobal>().map(|g| g.0.clone()) {
-        entity.update(cx, |ops, _| {
-            if let Some(op) = ops.ops.iter_mut().find(|o| o.id == id) {
-                op.cloud_transfer = true;
-            }
-        });
-    }
-}
 
 /// What an operation's worker found the operation may change, for the panes to be read again when it is over (see [`reread_after`]).
 struct Noted(Arc<std::sync::Mutex<rf_core::touched::Touched>>);
@@ -3012,29 +2945,6 @@ pub fn render_button(ops: &Entity<Ops>, anchored: bool, p: &Palette, cx: &App) -
         .children(crate::transfer_view::ring_layer(&ring, ring_color, p.text, animate))
         .children(crate::transfer_view::pulse_layer(&ring, p.accent, animate))
         .child(Icon::new(if unseen { L::CircleAlert } else { L::ListChecks }).size(icon::MD))
-        .when(running == 0 && matches!(crate::installer::state(), crate::installer::State::Ready(_)), |d| {
-            let dot = div().absolute().top(px(5.)).right(px(5.)).size(px(7.)).rounded_full().bg(p.accent);
-            // a few seconds of pulse when it becomes ready (an endless one would keep drawing frames)
-            let fresh = crate::installer::ready_since().is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(8));
-            if fresh {
-                let ring = p.accent;
-                d.child(dot).child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .rounded(theme::RADIUS_SM)
-                        .border_2()
-                        .border_color(ring)
-                        .with_animation(
-                            "sc-pulse",
-                            Animation::new(std::time::Duration::from_millis(1300)).repeat().with_easing(pulsating_between(0.0, 0.9)),
-                            |el, t| el.opacity(t),
-                        ),
-                )
-            } else {
-                d.child(dot)
-            }
-        })
         .when(running > 1, |d| {
             d.child(
                 div()
@@ -3080,10 +2990,7 @@ pub fn render_flyout(ops: &Entity<Ops>, p: &Palette, top: Pixels, cx: &App) -> O
         list = list.child(render_op(ops, op, p, cx));
     }
     let (close_e, clear_e) = (ops.clone(), ops.clone());
-    let update = update_row(p);
-    let body: AnyElement = if o.ops.is_empty() && update.is_some() {
-        div().into_any_element()
-    } else if o.ops.is_empty() {
+    let body: AnyElement = if o.ops.is_empty() {
         div()
             .py_6()
             .flex()
@@ -3150,7 +3057,6 @@ pub fn render_flyout(ops: &Entity<Ops>, p: &Palette, top: Pixels, cx: &App) -> O
                                     .child(t!("Tamamlananları temizle")),
                             ),
                     )
-                    .children(update)
                     .child(body),
             )
             .into_any_element(),
@@ -3240,8 +3146,7 @@ fn render_op(ops: &Entity<Ops>, op: &OpState, p: &Palette, cx: &App) -> AnyEleme
                     d.child(render_names(op, p))
                 })
                 .children(render_route(op, p))
-                .when_some(running.then(|| crate::downloads_view::card_bar(op.id, &p)).flatten(), |d, bar| d.child(bar))
-                .when(running && crate::downloads_view::card_bar(op.id, &p).is_none(), |d| {
+                .when(running, |d| {
                     d.child(
                         div()
                             .h(px(3.))
@@ -4292,10 +4197,7 @@ fn panel(ops: &Entity<Ops>, p: &Palette, cx: &App) -> Div {
         list = list.child(render_op(ops, op, p, cx));
     }
     let clear_e = ops.clone();
-    let update = update_row(p);
-    let body: AnyElement = if o.ops.is_empty() && update.is_some() {
-        div().into_any_element()
-    } else if o.ops.is_empty() {
+    let body: AnyElement = if o.ops.is_empty() {
         div().py_6().flex().justify_center().text_sm().text_color(p.text_secondary).child(t!("Devam eden dosya işlemleri yok")).into_any_element()
     } else {
         div().id("sc-list").max_h(px(460.)).overflow_y_scroll().child(list).into_any_element()
@@ -4325,168 +4227,11 @@ fn panel(ops: &Entity<Ops>, p: &Palette, cx: &App) -> Div {
                         .child(t!("Tamamlananları temizle")),
                 ),
         )
-        .children(update)
         .child(body)
 }
 
-/// The app's own update, pinned at the top of the Status Center while it downloads and once it
-/// is ready (`None` otherwise).
-fn update_row(p: &Palette) -> Option<AnyElement> {
-    use crate::installer::State;
-    let store = matches!(crate::installer::state(), State::StoreUpdate);
-    let (title, detail, pct, ready) = match crate::installer::state() {
-        State::Downloading(v, pct) => (t!("rustyfiles {v} indiriliyor").replace("{v}", &v), crate::i18n::pct(pct as f32), Some(pct), false),
-        State::Preparing(v) => (t!("rustyfiles {v} hazırlanıyor").replace("{v}", &v), t!("Hazırlanıyor…").to_string(), None, false),
-        State::Ready(v) => (t!("rustyfiles {v} hazır").replace("{v}", &v), t!("Yeniden başlatınca kurulur").to_string(), None, true),
-        // (the Store edition: told here too; its button opens the Store page instead of restarting)
-        State::StoreUpdate => (t!("Microsoft Store'da yeni sürüm var.").to_string(), String::new(), None, true),
-        _ => return None,
-    };
-    Some(
-        v_flex()
-            .mx_1()
-            .mb_1()
-            .px_3()
-            .py_2p5()
-            .gap_2()
-            .rounded(theme::RADIUS_SM)
-            .bg(p.selection)
-            .border_1()
-            .border_color(p.accent)
-            .child(
-                h_flex()
-                    .gap_3()
-                    .items_center()
-                    .child(Icon::new(if ready { L::RefreshCw } else { L::Download }).size(icon::MD).text_color(p.accent))
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(title))
-                            .child(div().text_xs().text_color(p.text_secondary).child(detail)),
-                    )
-                    .when(ready, |d| {
-                        d.child(
-                            rf_ui::a11y::button(div().id("sc-update-restart"), if store { t!("Microsoft Store'da aç") } else { t!("Yeniden başlat") })
-                                .px_3()
-                                .py_1()
-                                .rounded(theme::RADIUS_SM)
-                                .bg(p.accent)
-                                .text_color(p.accent_text)
-                                .text_xs()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .cursor_pointer()
-                                .hover(|s| s.opacity(0.9))
-                                .child(if store { t!("Microsoft Store'da aç") } else { t!("Yeniden başlat") })
-                                .on_click(move |_, _, cx| {
-                                    if store {
-                                        cx.open_url(crate::settings_view::STORE_PAGE);
-                                    } else {
-                                        crate::installer::restart_to_update_saving(cx);
-                                    }
-                                }),
-                        )
-                    }),
-            )
-            .children(pct.map(|pct| {
-                div().h(px(3.)).w_full().rounded_full().bg(p.pressed).child(div().h_full().rounded_full().bg(p.accent).w(relative((pct as f32 / 100.).clamp(0.02, 1.0))))
-            }))
-            .into_any_element(),
-    )
-}
 
-/// The version whose "update ready" toast was closed (it doesn't come back for that version).
-static TOAST_CLOSED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// A small card at the bottom of the window once an update is downloaded: the version, Restart
-/// and Later. Slides in once; "Later" (or restarting) hides it for that version.
-pub fn update_toast(p: &Palette, picker: bool, dismissed: Option<&str>) -> Option<AnyElement> {
-    let crate::installer::State::Ready(v) = crate::installer::state() else { return None };
-    // file dialogs of other apps don't get it; a version put off with Later stays put off across starts (issue 2076)
-    if picker || dismissed == Some(v.as_str()) || TOAST_CLOSED.lock().unwrap().as_deref() == Some(v.as_str()) {
-        return None;
-    }
-    let ver = v.clone();
-    // an important fix (see `installer::IMPORTANT_MARK`): said so, in the danger colour, with a warning sign
-    let important = crate::installer::is_important(&v);
-    let (edge, sign) = if important { (p.danger, L::TriangleAlert) } else { (p.accent, L::RefreshCw) };
-    let (title, line) = if important {
-        (t!("Önemli güncelleme: rustyfiles {v}").replace("{v}", &v), t!("Önemli düzeltmeler içeriyor. Şimdi yeniden başlatın.").to_string())
-    } else {
-        (t!("rustyfiles {v} hazır").replace("{v}", &v), t!("Yeniden başlatınca kurulur").to_string())
-    };
-    Some(
-        div()
-            .absolute()
-            .bottom(px(44.))
-            .left_0()
-            .right_0()
-            .flex()
-            .justify_center()
-            .child(
-                h_flex()
-                    .id("update-toast")
-                    .gap_3()
-                    .pl_4()
-                    .pr_2()
-                    .py_2()
-                    .items_center()
-                    .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(edge)
-                    .when(important, |d| d.border_2())
-                    .shadow_lg()
-                    // the pointer on the card is not on the row under it: no hover, no hover details from the list behind (user, 2026-12-04)
-                    .occlude()
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(Icon::new(sign).size(icon::MD).text_color(edge))
-                    .child(
-                        v_flex()
-                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(title))
-                            .child(div().text_xs().text_color(p.text_secondary).child(line)),
-                    )
-                    .child(
-                        rf_ui::a11y::button(div().id("update-toast-restart"), t!("Yeniden başlat"))
-                            .ml_2()
-                            .px_3()
-                            .py_1p5()
-                            .rounded(theme::RADIUS_SM)
-                            .bg(p.accent)
-                            .text_color(p.accent_text)
-                            .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .cursor_pointer()
-                            .hover(|s| s.opacity(0.9))
-                            .child(t!("Yeniden başlat"))
-                            .on_click(|_, _, cx| {
-                                crate::installer::restart_to_update_saving(cx);
-                            }),
-                    )
-                    .child(
-                        rf_ui::a11y::button(div().id("update-toast-later"), t!("Sonra"))
-                            .px_3()
-                            .py_1p5()
-                            .rounded(theme::RADIUS_SM)
-                            .text_sm()
-                            .text_color(p.text_secondary)
-                            .cursor_pointer()
-                            .hover(|s| s.bg(p.hover))
-                            .child(t!("Sonra"))
-                            .on_click(move |_, window, cx| {
-                                *TOAST_CLOSED.lock().unwrap() = Some(ver.clone());
-                                // remembered, so the next start does not apply this version by itself (issue 2076)
-                                crate::settings::update(cx, |s| s.dismissed_update = Some(ver.clone()));
-                                window.refresh();
-                            }),
-                    )
-                    .with_animation(("update-toast-in", v.len()), Animation::new(std::time::Duration::from_millis(260)).with_easing(ease_out_quint()), |el, t| {
-                        el.opacity(t).mb(px(-12. * (1. - t)))
-                    }),
-            )
-            .into_any_element(),
-    )
-}
 
 /// FIFO gate used when Settings › Copy › "Queue copy and move jobs one at a time" is enabled (issue 4717).
 struct TransferQueue {

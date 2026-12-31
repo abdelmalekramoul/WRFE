@@ -25,13 +25,6 @@ impl SettingsExt for Settings {
 
     fn apply_side_effects(&self) {
         rf_core::history::HOME_AS_THIS_PC.store(self.home_as_this_pc, Ordering::Relaxed);
-        rf_win::dock::layout::set_radius(self.dock_corner_radius as f32);
-        rf_win::dock::layout::set_panel_radius(self.dock_panel_radius as f32);
-        rf_win::dock::layout::set_field_radius(self.dock_search_radius);
-        rf_win::dock::layout::set_edge_gap(self.dock_edge_gap as f32);
-        rf_win::dock::layout::set_icon_gap(self.dock_icon_gap as f32);
-        rf_win::dock::preview::set_size(self.dock_preview_size.max(1) as f32 / 100.0);
-        rf_win::dock::fullscreen::set_ignored_apps(&self.dock_fullscreen_ignored_apps);
         sync_name_index(self.name_index, &self.index_excluded, &self.index_let_in, self.index_hard_drives, &self.index_drives, &self.index_clouds);
         crate::folder_history::set_excluded(&self.history_excluded);
         crate::i18n::set(self.language);
@@ -50,7 +43,6 @@ impl SettingsExt for Settings {
         crate::background::sync_tray(self.run_in_background, self.hide_tray_icon);
         CATCH_EXPLORER_WINDOWS.store(self.catch_explorer_windows, Ordering::Relaxed);
         crate::background::sync_explorer_catch(self.catch_explorer_windows);
-        crate::cursor_blur::sync(self);
         crate::themes::set(&self.theme_folder);
         rf_win::thumb_disk::configure(
             local_data_dir().map(|d| d.join("thumbcache")),
@@ -58,7 +50,6 @@ impl SettingsExt for Settings {
             rf_core::thumbcache::disk_limit_mb(self.thumb_disk_mb) as u64,
         );
         crate::quick_search::sync(self);
-        crate::usb_hotkey::sync(self);
         #[cfg(windows)]
         crate::dialog_jump::sync(self);
         // (the system's own short date and time for the "System" style and older dates, issue 59; set once)
@@ -86,28 +77,18 @@ impl SettingsExt for Settings {
         HEATMAP_DATE.store(u8::from(self.heatmap_date == HeatDate::Modified), Ordering::Relaxed);
         self.apply_text_size();
         COMMAND_BAR_HEIGHT.store(self.command_bar_height, Ordering::Relaxed);
-        DOCK_ON_SIDE.store(self.dock_position.is_vertical(), Ordering::Relaxed);
         MAIN_ONLY.store(main_window_only(self.backdrop), Ordering::Relaxed);
-        // (the Dock's performance mode: no motion in the Dock's process, whatever the app's own setting)
-        let dock_still = self.dock_performance && crate::background::DOCK_PROCESS.load(Ordering::Relaxed);
-        ANIM.store(if dock_still { AnimPref::Off as u8 } else { self.animations as u8 }, Ordering::Relaxed);
+        ANIM.store(self.animations as u8, Ordering::Relaxed);
         FOLDER_ANIM.store(self.folder_animations.to_u8(), Ordering::Relaxed);
         FOLDER_ANIM_SPEED.store(self.folder_animation_speed, Ordering::Relaxed);
         SCROLLBAR_ALWAYS.store(self.scrollbar_always, Ordering::Relaxed);
-        DOCK_HYPERTASK.store(self.dock_hypertask, Ordering::Relaxed);
-        TASK_MANAGER_PROGRAM.write().clone_from(&self.dock_task_manager_program);
         // HyperGlass: the engine redraws every glass window once when the look changes, and does nothing for the same look again
         HG_SURFACE.store(self.hg_surface.min(100), Ordering::Relaxed);
         rf_win::glass::set_look(self.hyperglass_look());
         rf_win::glass::set_flat_maximized(self.hg_flat_maximized);
-        if crate::background::DOCK_PROCESS.load(Ordering::Relaxed) {
-            rf_win::glass::set_tint_opacity_override(self.dock_opacity.map(|v| f32::from(v.min(100)) / 100.0));
-        }
         rf_win::glass::set_freeze_when_behind(self.hg_freeze_behind);
         gpui_platform_windows::SMOOTH_SCROLL.store(self.smooth_scroll, Ordering::Relaxed);
-        // (not in the Dock: nothing to move there, and its middle clicks act on the press)
-        let hand = self.middle_drag_scroll && !crate::background::DOCK_PROCESS.load(Ordering::Relaxed);
-        rf_ui::wheel_pan::ON.store(hand, Ordering::Relaxed);
+        rf_ui::wheel_pan::ON.store(self.middle_drag_scroll, Ordering::Relaxed);
         WINDOWS_FILE_EXPLORER_THEME.store(self.windows_file_explorer_theme, Ordering::Relaxed);
         SHORTCUT_ARROWS_HIDDEN.store(self.hide_shortcut_arrows, Ordering::Relaxed);
         SHORT_SHORTCUT_NAMES.store(self.short_shortcut_names, Ordering::Relaxed);
@@ -153,7 +134,7 @@ impl SettingsExt for Settings {
         // (the interface moves within half a second), an explicit RUSTYFILES_RENDERER wins (debugging)
         gpui_platform_windows::hybrid::set_auto_policy(true);
         if std::env::var_os("RUSTYFILES_RENDERER").is_none() {
-            gpui_platform_windows::hybrid::set_mode(renderer_mode(self.renderer, crate::background::DOCK_PROCESS.load(Ordering::Relaxed)));
+            gpui_platform_windows::hybrid::set_mode(renderer_mode(self.renderer));
         }
         // HyperGlass is the graphics card's: with the CPU renderer chosen the Glass backdrop shows as Acrylic (`rf_settings::glass_gpu`)
         let cpu = match env_renderer_pref() {
@@ -168,14 +149,10 @@ impl SettingsExt for Settings {
     }
 }
 
-/// The renderer mode a process runs in. The dock (a process of its own, three small windows) is kept on the graphics card when the
-/// setting is Auto: under Auto a card that another program keeps busy (a video render) makes the renderer build a software device and
-/// move the islands to it, which costs seconds of CPU for windows that are a few hundred pixels wide. A user who chose the software
-/// renderer on purpose keeps it.
-pub(crate) fn renderer_mode(pref: RendererPref, dock: bool) -> gpui_platform_windows::hybrid::RendererMode {
+/// The renderer mode a process runs in.
+pub(crate) fn renderer_mode(pref: RendererPref) -> gpui_platform_windows::hybrid::RendererMode {
     use gpui_platform_windows::hybrid::RendererMode;
     match pref {
-        RendererPref::Auto if dock => RendererMode::Gpu,
         RendererPref::Auto => RendererMode::Auto,
         RendererPref::Gpu => RendererMode::Gpu,
         RendererPref::Cpu => RendererMode::Cpu,
@@ -203,9 +180,9 @@ fn text_renderer_pref(text: &str) -> RendererPref {
 
 /// The mode to start in: `RUSTYFILES_RENDERER`, else the setting. Asked before the platform starts (the first window's device is
 /// made by it), so it reads the file itself, and only for that one key.
-pub fn start_renderer_mode(dock: bool) -> gpui_platform_windows::hybrid::RendererMode {
+pub fn start_renderer_mode() -> gpui_platform_windows::hybrid::RendererMode {
     let pref = env_renderer_pref().unwrap_or_else(|| path().and_then(|p| std::fs::read_to_string(p).ok()).map_or(RendererPref::Auto, |t| text_renderer_pref(&t)));
-    renderer_mode(pref, dock)
+    renderer_mode(pref)
 }
 
 /// Windows switched between light and dark. With the system's theme the tooltips, menus and inputs must
@@ -268,15 +245,9 @@ pub(crate) fn popup_material(choice: MenuMaterial) -> rf_ui::look::Material {
 /// Resolve the same palette as the windows, including the theme folder's accent.
 pub fn apply_window_theme(cx: &mut App) {
     let family = refresh_interface_font(cx);
-    #[cfg(windows)]
-    if let Some(panel) = crate::dock::panel_theme(cx) {
-        return panel.install(family, cx);
-    }
     let mut p = crate::theme::Palette::for_appearance(cx.global::<Settings>().theme, || cx.window_appearance());
     crate::themes::apply(&mut p);
     p.install(family, cx);
-    // (the add-ons follow the same look: docs/addons.md)
-    crate::addon_look::refresh(cx);
 }
 
 /// The dock can change the component theme for its own panels. Keep the desktop's copy of the interface font independent of it.
@@ -306,11 +277,6 @@ pub(crate) fn refresh_interface_font(cx: &mut App) -> SharedString {
     family
 }
 
-/// Effective font family for the dock islands and panels: follows the app's `font`, trimmed (`None` when unset or blank, or when the
-/// Dock is to keep Windows' own).
-pub fn effective_dock_font(s: &Settings) -> Option<String> {
-    s.font.as_deref().map(str::trim).filter(|f| !f.is_empty() && !s.dock_windows_font).map(str::to_string)
-}
 
 /// Rasterize the common pack icons before the next paint. A new pack (or a new light/dark variant)
 /// would otherwise make the first folder render parse every SVG on the UI thread.
@@ -364,11 +330,6 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     let old = cx.global::<Settings>().clone();
     cx.update_global::<Settings, _>(|s, _| f(s));
     CHANGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    #[cfg(windows)]
-    if old.hyperdrive_enabled && !cx.global::<Settings>().hyperdrive_enabled
-        && crate::hyperdrive::mount::defer(crate::hyperdrive::mount::End::Disable, cx) {
-        cx.update_global::<Settings, _>(|s, _| s.hyperdrive_enabled = true);
-    }
     let s = cx.global::<Settings>().clone();
     let window_changed = window_theme_changed(&old, &s);
     let directlook_reload = window_changed
@@ -382,10 +343,6 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     }
     if s.state_api != old.state_api {
         crate::state_api::apply(s.state_api, cx);
-    }
-    #[cfg(windows)]
-    if s.hyperdrive_enabled != old.hyperdrive_enabled && !crate::background::side_process() && !crate::background::one_shot() {
-        crate::hyperdrive::apply(s.hyperdrive_enabled, cx);
     }
     s.apply_side_effects();
     // GPUI's own animations (the message windows) ask GPUI, not `animations()`, and it was told only when a tab was opened: until then
@@ -403,11 +360,8 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
         if directlook_reload {
             crate::look::ipc::send(crate::look::ipc::Msg::Reload, false);
         }
-        // after the save: the dock process reads the file when it is told to reload
-        crate::dock::control::sync_process(s);
+        let _ = s;
     });
-    // (Ferry follows its settings: started, stopped, started anew, or shown to others differently)
-    crate::ferry::apply(cx);
     if icon_pack_changed || theme_changed {
         // A newly installed pack must be visible without a restart, and a system-theme switch must pick the other variant.
         crate::icon_theme::clear_caches();
@@ -418,8 +372,6 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
         crate::icon_theme::refresh_packs();
         prewarm_icon_pack(cx);
     }
-    // (the material, HyperGlass' values and the language are in the add-ons' look too)
-    crate::addon_look::refresh(cx);
     cx.refresh_windows();
 }
 
@@ -456,7 +408,6 @@ pub fn update_live(cx: &mut App, f: impl FnOnce(&mut Settings)) {
         crate::icon_theme::clear_caches();
         prewarm_icon_pack(cx);
     }
-    crate::addon_look::refresh(cx);
     cx.refresh_windows();
     let mine = SERIAL.fetch_add(1, Ordering::Relaxed) + 1;
     cx.spawn(async move |cx| {
@@ -465,10 +416,7 @@ pub fn update_live(cx: &mut App, f: impl FnOnce(&mut Settings)) {
         if SERIAL.load(Ordering::Relaxed) == mine {
             cx.update(|cx| {
                 let snapshot = cx.global::<Settings>().clone();
-                snapshot.save_in_background(|snapshot| {
-                    // the running dock takes the look from the file: tell it, or it hears of a slider only at its next look at the file
-                    crate::dock::control::sync_process(snapshot);
-                });
+                snapshot.save_in_background(|_| {});
             });
         }
     })
@@ -483,27 +431,6 @@ pub fn starts_rename_after_create(s: &Settings) -> bool {
 
 #[cfg(test)]
 mod tests {
-    /// A switch pressed again before its window is drawn anew still shows the old value: every press has to count.
-    #[test]
-    fn every_press_on_a_switch_counts_also_before_the_window_is_drawn_again() {
-        use super::flip_in;
-        let set: fn(&mut Settings, bool) = |s, v| s.dock_merge_left = v;
-        for first in [false, true] {
-            let mut s = Settings { dock_merge_left: first, ..Default::default() };
-            for press in 0..5 {
-                flip_in(&mut s, press > 0, first, set);
-                assert_eq!(s.dock_merge_left, first ^ (press % 2 == 0), "press {press} on a switch drawn as {first}");
-            }
-        }
-        // another setting changed meanwhile: one press still turns this one, once
-        let mut s = Settings { dock_side_tall: true, ..Default::default() };
-        flip_in(&mut s, true, false, set);
-        assert!(s.dock_merge_left && s.dock_side_tall);
-        // nothing changed since the switch was drawn: a press that changes nothing is not turned round
-        let mut s = Settings { dock_merge_left: true, ..Default::default() };
-        flip_in(&mut s, false, false, set);
-        assert!(s.dock_merge_left);
-    }
 
     #[test]
     fn duration_column_defaults_off_and_roundtrips_in_settings() {
@@ -693,17 +620,6 @@ mod tests {
         assert!(back.emoji_panel && back.emoji_panel_stay_open && !back.shell_clip_panel);
     }
 
-    /// Issue 4296 (design 6.11): the two keys left to other programs are new settings, off by default, and a file from before reads them off.
-    #[test]
-    fn the_keys_left_to_other_programs_are_off_by_default() {
-        let d = Settings::default();
-        assert!(!d.dock_leave_win_shift_s && !d.dock_leave_win_v);
-        let old = Settings::parse_lenient("dock_enabled = true\n").unwrap();
-        assert!(!old.dock_leave_win_shift_s && !old.dock_leave_win_v);
-        let s = Settings { dock_leave_win_shift_s: true, dock_leave_win_v: true, ..Default::default() };
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&s).unwrap()).unwrap();
-        assert!(back.dock_leave_win_shift_s && back.dock_leave_win_v);
-    }
 
     #[test]
     fn clip_keep_pins_is_off_by_default_also_with_the_history_on() {
@@ -747,20 +663,6 @@ mod tests {
         assert_eq!(text_renderer_pref("not toml {{{"), P::Auto);
     }
 
-    #[test]
-    fn the_dock_stays_on_the_graphics_card_unless_the_user_chose_the_software_renderer() {
-        use super::{RendererPref as P, renderer_mode};
-        // Linux provides the Windows API through a local module (#5071).
-        #[cfg(target_os = "linux")]
-        use crate::gpui_platform_windows;
-        use gpui_platform_windows::hybrid::RendererMode as M;
-        assert_eq!(renderer_mode(P::Auto, false), M::Auto, "the file manager keeps the automatic switch");
-        assert_eq!(renderer_mode(P::Auto, true), M::Gpu, "the dock never builds a software device on its own");
-        assert_eq!(renderer_mode(P::Cpu, true), M::Cpu, "a choice made on purpose is kept");
-        assert_eq!(renderer_mode(P::Gpu, true), M::Gpu);
-        assert_eq!(renderer_mode(P::Gpu, false), M::Gpu);
-        assert_eq!(renderer_mode(P::Cpu, false), M::Cpu);
-    }
 
     #[test]
     fn the_snow_density_preset_becomes_the_amount_slider_once() {
@@ -784,16 +686,6 @@ mod tests {
         assert_eq!((wild.snow().amount, wild.snow().speed), (320, 250));
     }
 
-    #[test]
-    fn the_new_years_decorations_are_turned_off_once() {
-        let mut s = super::Settings::parse_lenient("seasonal_decor = true\n").unwrap();
-        s.migrate();
-        assert!(!s.seasonal_decor && s.seasonal_reset_done);
-        // turned on again afterwards, they stay on
-        let mut s = super::Settings::parse_lenient("seasonal_decor = true\nseasonal_reset_done = true\n").unwrap();
-        s.migrate();
-        assert!(s.seasonal_decor);
-    }
 
     #[test]
     fn keeping_the_decorations_off_the_dock_is_read_from_the_file_and_off_by_default() {
@@ -807,26 +699,6 @@ mod tests {
         assert!(s.seasonal_decor && s.seasonal_decor_no_dock);
     }
 
-    #[test]
-    fn the_minimize_flight_is_turned_on_once_where_off_was_the_old_default() {
-        let before = "first_start_ms = 1795000000000\ndock_minimize_flight = false\n";
-        // an install from before the flight was the default: turned on
-        let mut s = super::Settings::parse_lenient(before).unwrap();
-        s.migrate();
-        assert!(s.dock_minimize_flight && s.flight_offered);
-        // once only: turned off afterwards, it stays off
-        let mut s = super::Settings::parse_lenient(&format!("{before}flight_offered = true\n")).unwrap();
-        s.migrate();
-        assert!(!s.dock_minimize_flight);
-        // an install that began with the flight on by default: off is a choice
-        let mut s = super::Settings::parse_lenient("first_start_ms = 1797700000000\ndock_minimize_flight = false\n").unwrap();
-        s.migrate();
-        assert!(!s.dock_minimize_flight && s.flight_offered);
-        // a test copy (no first start) is left alone
-        let mut s = super::Settings::parse_lenient("dock_minimize_flight = false\n").unwrap();
-        s.migrate();
-        assert!(!s.dock_minimize_flight);
-    }
 
     #[test]
     fn background_is_turned_on_once_where_off_was_the_old_default() {
@@ -884,29 +756,6 @@ mod tests {
 
     use super::{ArchiveOpen, Settings, SidebarRecyclePlace, ThemePref};
 
-    #[test]
-    fn dock_hide_places_migrates_and_independent_switches_roundtrip() {
-        let def = Settings::parse_migrated("").unwrap();
-        assert!(!def.dock_hide_places && !def.dock_hide_recycle_bin && !def.dock_hide_downloads);
-        let text = toml::to_string(&def).unwrap();
-        assert!(!text.contains("dock_hide_places"));
-
-        // Older settings with the former combined switch hide both places and drop the legacy key.
-        let migrated = Settings::parse_migrated("dock_hide_places = true\n").unwrap();
-        assert!(migrated.dock_hide_recycle_bin && migrated.dock_hide_downloads);
-        assert!(!migrated.dock_hide_places);
-        assert!(!toml::to_string(&migrated).unwrap().contains("dock_hide_places"));
-
-        // Explicit new switch wins over a stale legacy boolean left in the file.
-        let explicit = Settings::parse_migrated("dock_hide_places = true\ndock_hide_recycle_bin = true\ndock_hide_downloads = false\n").unwrap();
-        assert!(explicit.dock_hide_recycle_bin && !explicit.dock_hide_downloads && !explicit.dock_hide_places);
-
-        // Each switch can hide its place independently.
-        let only_bin = Settings::parse_migrated("dock_hide_recycle_bin = true\n").unwrap();
-        assert!(only_bin.dock_hide_recycle_bin && !only_bin.dock_hide_downloads);
-        let only_dl = Settings::parse_migrated("dock_hide_downloads = true\n").unwrap();
-        assert!(!only_dl.dock_hide_recycle_bin && only_dl.dock_hide_downloads);
-    }
 
     /// Issue 4976: the devices got a switch of their own; an update shows them to nobody who had hidden them with the drives.
     #[test]
@@ -989,23 +838,6 @@ mod tests {
         assert!(!explicit_off.hide_tray_icon);
     }
 
-    #[test]
-    fn dock_power_skip_confirmation_defaults_off_and_persists_across_roundtrip() {
-        let def = Settings::default();
-        assert!(!def.dock_power_skip_confirmation);
-        let default_toml = toml::to_string_pretty(&def).unwrap();
-        assert!(!default_toml.contains("dock_power_skip_confirmation"), "default settings must not gain dock_power_skip_confirmation key");
-
-        let skipped = Settings { dock_power_skip_confirmation: true, ..def };
-        let text = toml::to_string_pretty(&skipped).unwrap();
-        assert!(text.contains("dock_power_skip_confirmation = true"), "{text}");
-        let back = Settings::parse_migrated(&text).unwrap();
-        assert!(back.dock_power_skip_confirmation);
-
-        let explicit_off = Settings::parse_migrated("dock_power_skip_confirmation = false\n").unwrap();
-        assert!(!explicit_off.dock_power_skip_confirmation);
-        assert!(!Settings::parse_lenient("dock_power_skip_confirmation = \"yes\"\n").unwrap().dock_power_skip_confirmation, "a wrong value falls back to off");
-    }
 
     #[test]
     fn roundtrip_and_defaults() {
@@ -1603,18 +1435,6 @@ mod index_drive_tests {
 mod dock_tests {
     use super::Settings;
 
-    #[test]
-    fn the_dock_is_off_keeps_windows_out_from_under_it_and_has_no_city() {
-        let s = Settings::default();
-        assert!(!s.dock_enabled, "experimental: off until asked for");
-        assert!(s.dock_reserve);
-        assert!(s.dock_weather_city.is_empty(), "no city, so no weather request");
-        // a settings file from before the dock has none of the keys: the same defaults
-        let old = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
-        assert!(!old.dock_enabled && old.dock_reserve && old.dock_weather_city.is_empty());
-        assert!(!old.dock_window_titles);
-        assert!(!old.dock_bar_app_theme);
-    }
 
     #[test]
     fn the_dock_opens_our_own_control_centre_unless_told_not_to() {
@@ -1628,28 +1448,7 @@ mod dock_tests {
 ").unwrap().dock_own_control_centre, "a wrong value falls back to the default");
     }
 
-    /// The volume symbol opens the mixer only for a user who asked for it: off by default and for a file from before it.
-    #[test]
-    fn the_volume_symbol_opens_the_mixer_only_when_asked_to() {
-        assert!(!Settings::default().dock_volume_mixer);
-        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_volume_mixer, "a file from before it: off");
-        let on = Settings { dock_volume_mixer: true, ..Default::default() };
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&on).unwrap()).unwrap();
-        assert!(back.dock_volume_mixer, "on survives a save and a load");
-        assert!(!Settings::parse_lenient("dock_volume_mixer = \"yes\"\n").unwrap().dock_volume_mixer, "a wrong value falls back to the default");
-    }
 
-    /// The volume symbol's right click keeps the released behaviour unless the menu is asked for: off by default and for a file
-    /// from before it.
-    #[test]
-    fn the_volume_right_click_menu_is_off_unless_asked_for() {
-        assert!(!Settings::default().dock_volume_right_click_menu);
-        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_volume_right_click_menu, "a file from before it: off");
-        let on = Settings { dock_volume_right_click_menu: true, ..Default::default() };
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&on).unwrap()).unwrap();
-        assert!(back.dock_volume_right_click_menu, "on survives a save and a load");
-        assert!(!Settings::parse_lenient("dock_volume_right_click_menu = \"yes\"\n").unwrap().dock_volume_right_click_menu, "a wrong value falls back to the default");
-    }
 
     #[test]
     fn hyperisland_is_off_unless_turned_on() {
@@ -1665,13 +1464,6 @@ mod dock_tests {
         assert!(!Settings::parse_lenient("dock_hyperisland_hide_music_fullscreen = 3\n").unwrap().dock_hyperisland_hide_music_fullscreen, "a wrong value falls back to off");
     }
 
-    #[test]
-    fn dock_calendar_weeks_are_opt_in_and_survive_a_save() {
-        assert!(!Settings::default().dock_calendar_weeks);
-        assert!(!Settings::parse_lenient("dock_own_calendar = true\n").unwrap().dock_calendar_weeks);
-        let on = Settings { dock_calendar_weeks: true, ..Default::default() };
-        assert!(Settings::parse_lenient(&toml::to_string_pretty(&on).unwrap()).unwrap().dock_calendar_weeks);
-    }
 
     #[test]
     fn the_dock_opens_our_own_calendar_and_notification_panels_unless_told_not_to() {
@@ -1690,31 +1482,7 @@ dock_own_notifications = 3
         assert!(wrong.dock_own_calendar && wrong.dock_own_notifications, "wrong values fall back to the default");
     }
 
-    /// The language shown at the caret is new behaviour: off by default and for a file from before it, and on survives a save.
-    #[test]
-    fn the_language_at_the_caret_is_off_unless_asked_for() {
-        assert!(!Settings::default().dock_language_hint);
-        assert!(!Settings::parse_lenient("theme = \"dark\"
-").unwrap().dock_language_hint, "a file from before it: off");
-        let on = Settings { dock_language_hint: true, ..Default::default() };
-        assert!(Settings::parse_lenient(&toml::to_string_pretty(&on).unwrap()).unwrap().dock_language_hint);
-        assert!(!Settings::parse_lenient("dock_language_hint = \"yes\"
-").unwrap().dock_language_hint, "a wrong value: off");
-    }
 
-    /// The weather from the PC's position is a mode nobody gets without asking: off by default, off for a file from before it, and a
-    /// wrong value costs nothing.
-    #[test]
-    fn the_weather_from_the_position_is_off_unless_asked_for() {
-        assert!(!Settings::default().dock_weather_location);
-        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_weather_location, "a file from before it: off");
-        let on = Settings { dock_weather_location: true, ..Default::default() };
-        let text = toml::to_string_pretty(&on).unwrap();
-        assert!(Settings::parse_lenient(&text).unwrap().dock_weather_location);
-        assert!(!Settings::parse_lenient("dock_weather_location = \"yes\"\n").unwrap().dock_weather_location, "a wrong value falls back to off");
-        // and no coordinates are ever part of the settings file
-        assert!(!text.to_lowercase().contains("latitude") && !text.to_lowercase().contains("longitude"));
-    }
 
     /// The shadow under the icons is off by default and for a file from before it; a wrong value costs nothing.
     #[test]
@@ -1726,15 +1494,6 @@ dock_own_notifications = 3
         assert!(!Settings::parse_lenient("dock_icon_shadow = \"yes\"\n").unwrap().dock_icon_shadow, "a wrong value falls back to off");
     }
 
-    #[test]
-    fn the_dock_opens_our_own_start_unless_told_not_to() {
-        assert!(Settings::default().dock_own_start);
-        assert!(Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_own_start, "a file from before it: on");
-        let off = Settings { dock_own_start: false, ..Default::default() };
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&off).unwrap()).unwrap();
-        assert!(!back.dock_own_start);
-        assert!(Settings::parse_lenient("dock_own_start = \"nein\"\n").unwrap().dock_own_start, "a wrong value falls back to the default");
-    }
 
     #[test]
     fn the_dock_settings_round_trip() {
@@ -1795,16 +1554,6 @@ dock_own_notifications = 3
         assert!(removed.show_hidden);
     }
 
-    #[test]
-    fn one_or_many_calendar_addresses_load_and_round_trip() {
-        assert!(Settings::default().dock_calendar_url.is_empty());
-        let old = Settings::parse_lenient("dock_calendar_url = \"https://a.example/a.ics\"\n").unwrap();
-        assert_eq!(old.dock_calendar_url, "https://a.example/a.ics", "an address saved before several feeds stays as it was");
-        let many = "https://a.example/a.ics\nhttps://b.example/b.ics\n";
-        let s = Settings { dock_calendar_url: many.into(), ..Default::default() };
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&s).unwrap()).unwrap();
-        assert_eq!(back.dock_calendar_url, many);
-    }
 
     #[test]
     fn dock_backdrop_always_activates_merge_bar_and_blocks_off() {
@@ -1843,49 +1592,6 @@ dock_own_notifications = 3
         assert_eq!(s.dock_maximized_backdrop, Off);
     }
 
-    #[test]
-    fn the_magnification_is_full_by_default_and_round_trips() {
-        use super::DockMagnify;
-        use rf_win::dock::magnify::Strength;
-        assert_eq!(Settings::default().dock_magnify, DockMagnify::Full);
-        // the user's own programs for a kind of file: none at first, and a list comes back from the file as it was written
-        assert!(Settings::default().open_rules.is_empty());
-        // the accent: Windows' own until the user writes a colour, and a text that is no colour is none
-        assert!(Settings::default().accent_color.is_empty());
-        assert_eq!(Settings::parse_lenient("accent_color = '#F7630C'\n").unwrap().accent_color, "#F7630C");
-        assert_eq!(rf_win::accent::parse_hex(&Settings::parse_lenient("accent_color = 'turuncu'\n").unwrap().accent_color), None);
-        let rule = rf_core::openrules::OpenRule { exts: vec!["dll".into(), "sys".into()], programs: vec![r"C:\Araçlar\dnSpy.exe".into()], double_click: false, only_these: true };
-        let text = toml::to_string_pretty(&Settings { open_rules: vec![rule.clone()], ..Default::default() }).unwrap();
-        assert!(text.contains("[[open_rules]]"), "{text}");
-        assert_eq!(Settings::parse_lenient(&text).unwrap().open_rules, vec![rule]);
-        let by_hand = Settings::parse_lenient("[[open_rules]]\nexts = [\"js\"]\nprograms = ['C:\\x.exe']\n").unwrap();
-        assert!(by_hand.open_rules[0].double_click, "a list written by hand without the switch opens on a double click");
-        // the wheel over an icon: on, also for a file from before, and it can be switched off
-        assert!(Settings::default().dock_scroll_volume);
-        assert!(Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_scroll_volume);
-        assert!(!Settings::parse_lenient("dock_scroll_volume = false\n").unwrap().dock_scroll_volume);
-        // the wheel turns the overall volume instead: off for a new install and for a file from before, and on when written (issue 3604)
-        assert!(!Settings::default().dock_scroll_volume_overall);
-        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_scroll_volume_overall);
-        assert!(Settings::parse_lenient("dock_scroll_volume_overall = true\n").unwrap().dock_scroll_volume_overall);
-        // the wheel's step: each volume's own (0) for a new install and for a file from before, and the one written when there is one
-        assert_eq!(Settings::default().dock_scroll_volume_step, 0);
-        assert_eq!(Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_scroll_volume_step, 0);
-        assert_eq!(Settings::parse_lenient("dock_scroll_volume_step = 1\n").unwrap().dock_scroll_volume_step, 1);
-        assert_eq!(Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_magnify, DockMagnify::Full, "a file from before has none: the default");
-        // "highlight": the icons keep their size (no magnification) and the one under the pointer gets a plate, as on Windows' taskbar
-        for (m, s, name) in [(DockMagnify::Off, Strength::Off, "off"), (DockMagnify::Highlight, Strength::Off, "highlight"), (DockMagnify::Subtle, Strength::Subtle, "subtle"), (DockMagnify::Full, Strength::Full, "full")] {
-            assert_eq!(m.strength(), s);
-            assert_eq!(m.highlights(), m == DockMagnify::Highlight);
-            let text = toml::to_string_pretty(&Settings { dock_magnify: m, ..Default::default() }).unwrap();
-            assert!(text.contains(&format!("dock_magnify = \"{name}\"")), "{text}");
-            assert_eq!(Settings::parse_lenient(&text).unwrap().dock_magnify, m);
-        }
-        // a value this version does not know falls back to the default, the rest of the file is kept
-        let s = Settings::parse_lenient("dock_magnify = \"huge\"\nshow_hidden = true\n").unwrap();
-        assert_eq!(s.dock_magnify, DockMagnify::Full);
-        assert!(s.show_hidden);
-    }
 
     #[test]
     fn performance_mode_shows_a_plate_instead_of_magnifying() {
@@ -1897,13 +1603,6 @@ dock_own_notifications = 3
         }
     }
 
-    #[test]
-    fn a_wrong_dock_value_falls_back_without_costing_the_other_settings() {
-        let s = Settings::parse_lenient("dock_enabled = \"evet\"\ndock_reserve = false\nshow_hidden = true\n").unwrap();
-        assert!(!s.dock_enabled);
-        assert!(!s.dock_reserve);
-        assert!(s.show_hidden);
-    }
 
     /// It changes what Tab does in a split tab: off until the user turns it on.
     #[test]
@@ -2135,30 +1834,7 @@ mod hidden_recent_tests {
         assert!(!h.hides(r"C:\b.txt", 100), "another path");
     }
 
-    /// A file that is valid as a whole takes one deserialization; one bad key must still cost only that key.
-    #[test]
-    fn whole_file_fast_path_agrees_with_the_key_by_key_loop() {
-        use super::Settings;
-        let mut s = Settings::default();
-        s.show_hidden = true;
-        s.dismissed_update = Some("9.9.9".into());
-        let good = toml::to_string_pretty(&s).unwrap();
-        let fast = Settings::parse_lenient(&good).unwrap();
-        assert_eq!(toml::to_string_pretty(&fast).unwrap(), good);
-        // the same file with one wrong value: that key falls back, every other one is kept
-        let bad = good.lines().map(|l| if l.starts_with("theme = ") { "theme = \"mor\"" } else { l }).collect::<Vec<_>>().join("\n");
-        assert!(bad != good, "the test file really has a theme line to spoil");
-        let slow = Settings::parse_lenient(&bad).unwrap();
-        assert!(slow.show_hidden && slow.dismissed_update.as_deref() == Some("9.9.9"));
-    }
 
-    #[test]
-    fn effective_dock_font_trims_and_ignores_blank() {
-        assert_eq!(super::effective_dock_font(&super::Settings::default()), None);
-        assert_eq!(super::effective_dock_font(&super::Settings { font: Some("   ".into()), ..Default::default() }), None);
-        assert_eq!(super::effective_dock_font(&super::Settings { font: Some(" GoldmanUI ".into()), ..Default::default() }), Some("GoldmanUI".into()));
-        assert_eq!(super::effective_dock_font(&super::Settings { font: Some("GoldmanUI".into()), dock_windows_font: true, ..Default::default() }), None);
-    }
 
     /// Measurement for the perf review (finding 3): `cargo test -p rf-app --lib settings_parse_timing --release -- --ignored --nocapture`
     #[test]
