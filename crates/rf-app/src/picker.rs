@@ -784,6 +784,8 @@ fn window_title(req: &Request, look: &Look) -> String {
 
 fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) -> bool {
     crate::preview_trace::process_facts("picker: window requested");
+    // (read by the setup window, for its list of the programs that were tried)
+    dialog_log(&format!("app picker: a window for {} ({} bit)", if req.app.is_empty() { "?" } else { &req.app }, if req.small { 32 } else { 64 }));
     if req.forget {
         let key = last_folder_key(&req);
         crate::settings::update(cx, move |st| {
@@ -2342,14 +2344,14 @@ mod tests {
     }
 }
 
-/// Appends a line to `%LOCALAPPDATA%/WRFE/dialog.log` (where the dialog DLL logs).
+/// Appends a line to the log the dialog DLL writes to as well.
 fn dialog_log(line: &str) {
     use std::io::Write;
-    let Some(dir) = std::env::var_os("LOCALAPPDATA") else { return };
-    let path = PathBuf::from(dir).join("WRFE").join("dialog.log");
+    let Some(dir) = wrfe_dialog::safety::data_dir() else { return };
+    let path = dir.join(wrfe_dialog::LOG_FILE);
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(&path) {
-        let _ = writeln!(f, "{secs} WRFE[{}] app {} {line}", std::process::id(), env!("CARGO_PKG_VERSION"));
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = f.write_all(format!("{secs} WRFE[{}] app {} {line}\n", std::process::id(), env!("CARGO_PKG_VERSION")).as_bytes());
     }
 }
 

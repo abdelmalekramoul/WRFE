@@ -19,6 +19,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
 
+#[doc(hidden)]
+pub mod mem;
 pub mod store;
 #[cfg(windows)]
 pub mod win;
@@ -283,6 +285,11 @@ fn main_text(hive: &dyn Hive, place: &Place) -> Res<Option<String>> {
         }
     }
     Ok(None)
+}
+
+/// What stands at a place now: the DLL's file, or the command. `None`: nothing.
+pub fn text_now(hive: &dyn Hive, place: &Place) -> Res<Option<String>> {
+    Ok(main_text(hive, place)?.filter(|t| !t.trim().is_empty()))
 }
 
 pub fn place_now(hive: &dyn Hive, place: &Place) -> Res<Now> {

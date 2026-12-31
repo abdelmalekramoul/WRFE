@@ -9191,6 +9191,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "wrfe-guard"
+version = "1.0.0"
+dependencies = [
+ "embed-resource",
+ "rf-dialog",
+ "serde",
+ "serde_json",
+ "windows",
+ "windows-core",
+ "wrfe-reg",
+]
+
+[[package]]
+name = "wrfe-probe"
+version = "1.0.0"
+dependencies = [
+ "embed-resource",
+ "serde",
+ "serde_json",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
 name = "wrfe-reg"
 version = "1.0.0"
 dependencies = [
