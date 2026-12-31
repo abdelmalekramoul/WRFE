@@ -380,10 +380,6 @@ fn read_apps() -> anyhow::Result<Vec<rf_win::apps::App>> {
 }
 
 fn ask_shell_for_apps() -> anyhow::Result<Vec<rf_win::apps::App>> {
-    if crate::background::DOCK_PROCESS.load(std::sync::atomic::Ordering::Relaxed) {
-        let limit = Duration::from_secs(20);
-        return rf_win::sta::call(limit, rf_win::apps::list).unwrap_or_else(|| anyhow::bail!("the shell did not list the apps in {limit:?}"));
-    }
     rf_win::apps::list()
 }
 

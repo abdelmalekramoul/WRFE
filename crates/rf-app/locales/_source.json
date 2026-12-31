@@ -26734,5 +26734,251 @@
   "key": "Windows cannot do this with \"{name}\": a name that ends with a dot or a space, or is the name of a device, leads it to another item. Rename it first.",
   "tr": "Windows cannot do this with \"{name}\": a name that ends with a dot or a space, or is the name of a device, leads it to another item. Rename it first.",
   "en": "Windows cannot do this with \"{name}\": a name that ends with a dot or a space, or is the name of a device, leads it to another item. Rename it first."
+ },
+ {
+  "id": "3cc86937",
+  "key": "rustyfiles'tan yapıldı",
+  "tr": "rustyfiles'tan yapıldı",
+  "en": "Made from rustyfiles"
+ },
+ {
+  "id": "3c16f253",
+  "key": "WRFE, Özer Güzel'in (gelenmedya) MIT lisanslı rustyfiles dosya gezgininden türetildi. Bağımsız bir programdır; hatalarını rustyfiles'a bildirmeyin.",
+  "tr": "WRFE, Özer Güzel'in (gelenmedya) MIT lisanslı rustyfiles dosya gezgininden türetildi. Bağımsız bir programdır; hatalarını rustyfiles'a bildirmeyin.",
+  "en": "WRFE is derived from the file explorer of rustyfiles by Özer Güzel (gelenmedya), under the MIT licence. It is a separate program: please do not report its problems to rustyfiles."
+ },
+ {
+  "id": "fd3693ed",
+  "key": "Lisans",
+  "tr": "Lisans",
+  "en": "Licence"
+ },
+ {
+  "id": "b52aea2b",
+  "key": "Bu dosya başka bir programda açık. Dosyayı orada kapatıp yeniden deneyin.",
+  "tr": "Bu dosya başka bir programda açık. Dosyayı orada kapatıp yeniden deneyin.",
+  "en": "This file is open in another program. Close it there and try again."
+ },
+ {
+  "id": "28c7cb0a",
+  "key": "Bu klasöre kaydetme izniniz yok. Başka bir klasör seçin.",
+  "tr": "Bu klasöre kaydetme izniniz yok. Başka bir klasör seçin.",
+  "en": "You do not have permission to save in this folder. Choose another folder."
+ },
+ {
+  "id": "4e57875f",
+  "key": "Bu disk yazmaya karşı korumalı. Başka bir yer seçin.",
+  "tr": "Bu disk yazmaya karşı korumalı. Başka bir yer seçin.",
+  "en": "This disk is write-protected. Choose another place."
+ },
+ {
+  "id": "807a9d42",
+  "key": "Bu dosya salt okunur. Başka bir ad yazın.",
+  "tr": "Bu dosya salt okunur. Başka bir ad yazın.",
+  "en": "This file is read-only. Type another name."
+ },
+ {
+  "id": "7c9d44ab",
+  "key": "Bu klasör yok. Yolu denetleyin.",
+  "tr": "Bu klasör yok. Yolu denetleyin.",
+  "en": "This folder does not exist. Check the path."
+ },
+ {
+  "id": "44d7b9d0",
+  "key": "yok.",
+  "tr": "yok.",
+  "en": "does not exist."
+ },
+ {
+  "id": "481f2bde",
+  "key": "Oluşturulsun mu?",
+  "tr": "Oluşturulsun mu?",
+  "en": "Create it?"
+ },
+ {
+  "id": "514a55c7",
+  "key": "Program bulunamadı.",
+  "tr": "Program bulunamadı.",
+  "en": "The program was not found."
+ },
+ {
+  "id": "79c5ac17",
+  "key": "Bu bağımsız değişkenleri doğrudan bir .bat veya .cmd dosyasına verin.",
+  "tr": "Bu bağımsız değişkenleri doğrudan bir .bat veya .cmd dosyasına verin.",
+  "en": "Give these arguments directly to a .bat or .cmd file."
+ },
+ {
+  "id": "222b6380",
+  "key": "Dosya yollarını geçirmek için PowerShell -File kullanın.",
+  "tr": "Dosya yollarını geçirmek için PowerShell -File kullanın.",
+  "en": "Use PowerShell -File to pass file paths."
+ },
+ {
+  "id": "a50489b2",
+  "key": "Adında noktalı virgül olan bir yol Windows Terminal'e verilemez.",
+  "tr": "Adında noktalı virgül olan bir yol Windows Terminal'e verilemez.",
+  "en": "A path with a semicolon in it cannot be passed to Windows Terminal."
+ },
+ {
+  "id": "67c7160d",
+  "key": "Önce bir klasör açın.",
+  "tr": "Önce bir klasör açın.",
+  "en": "Open a folder first."
+ },
+ {
+  "id": "e29f76b3",
+  "key": "Önce dosyaları seçin.",
+  "tr": "Önce dosyaları seçin.",
+  "en": "Select the files first."
+ },
+ {
+  "id": "adc1c627",
+  "key": "Düğme adı",
+  "tr": "Düğme adı",
+  "en": "Button name"
+ },
+ {
+  "id": "a5aa59f0",
+  "key": "Düğme veya program adı",
+  "tr": "Düğme veya program adı",
+  "en": "Button or program name"
+ },
+ {
+  "id": "b7dcc18c",
+  "key": "Program simgesini kullan",
+  "tr": "Program simgesini kullan",
+  "en": "Use the program's icon"
+ },
+ {
+  "id": "e608fae6",
+  "key": "Düğme adı (isteğe bağlı)",
+  "tr": "Düğme adı (isteğe bağlı)",
+  "en": "Button name (optional)"
+ },
+ {
+  "id": "a2cd0c1a",
+  "key": "Araç ipucu (isteğe bağlı)",
+  "tr": "Araç ipucu (isteğe bağlı)",
+  "en": "Tooltip (optional)"
+ },
+ {
+  "id": "a18b71fa",
+  "key": "Program yolu veya PATH üzerindeki adı",
+  "tr": "Program yolu veya PATH üzerindeki adı",
+  "en": "Path of the program, or its name on PATH"
+ },
+ {
+  "id": "1875d614",
+  "key": "Bağımsız değişkenler (isteğe bağlı)",
+  "tr": "Bağımsız değişkenler (isteğe bağlı)",
+  "en": "Arguments (optional)"
+ },
+ {
+  "id": "5804e11f",
+  "key": "{folder} açık klasörü, {selection} seçilen her yolu ayrı bir bağımsız değişken olarak ekler.",
+  "tr": "{folder} açık klasörü, {selection} seçilen her yolu ayrı bir bağımsız değişken olarak ekler.",
+  "en": "{folder} adds the open folder, {selection} adds each selected path as an argument of its own."
+ },
+ {
+  "id": "1e4f0981",
+  "key": "Simge (isteğe bağlı)",
+  "tr": "Simge (isteğe bağlı)",
+  "en": "Icon (optional)"
+ },
+ {
+  "id": "00e4db56",
+  "key": "Gözat…",
+  "tr": "Gözat…",
+  "en": "Browse…"
+ },
+ {
+  "id": "ac170592",
+  "key": "Açılır menüde göster",
+  "tr": "Açılır menüde göster",
+  "en": "Show in a drop-down menu"
+ },
+ {
+  "id": "555d16a8",
+  "key": "Araç çubuğu komutu",
+  "tr": "Araç çubuğu komutu",
+  "en": "Toolbar command"
+ },
+ {
+  "id": "417bdad9",
+  "key": "Programın adını veya tam yolunu girin.",
+  "tr": "Programın adını veya tam yolunu girin.",
+  "en": "Enter the program's name or full path."
+ },
+ {
+  "id": "f52292ba",
+  "key": "Simge dosyasının tam yolunu girin.",
+  "tr": "Simge dosyasının tam yolunu girin.",
+  "en": "Enter the full path of the icon file."
+ },
+ {
+  "id": "1425847e",
+  "key": "Düzenle",
+  "tr": "Düzenle",
+  "en": "Edit"
+ },
+ {
+  "id": "faa286d6",
+  "key": "Komut ekle",
+  "tr": "Komut ekle",
+  "en": "Add a command"
+ },
+ {
+  "id": "c9e1f0c9",
+  "key": "Şu an HyperGlass'ı kullanan bir şey yok: pencerenin arka planı HyperGlass değil.",
+  "tr": "Şu an HyperGlass'ı kullanan bir şey yok: pencerenin arka planı HyperGlass değil.",
+  "en": "Nothing uses HyperGlass at the moment: the window's background is not HyperGlass."
+ },
+ {
+  "id": "5674fa90",
+  "key": "Boşluk seçili dosyayı DirectLook'ta önizler. QuickLook kuruluysa o da seçilebilir.",
+  "tr": "Boşluk seçili dosyayı DirectLook'ta önizler. QuickLook kuruluysa o da seçilebilir.",
+  "en": "Space previews the selected file in DirectLook. If QuickLook is installed, it can be chosen too."
+ },
+ {
+  "id": "9174b746",
+  "key": "Boşluk, Dosya Gezgini'nde ve masaüstünde de önizler. WRFE bunun için çalıştığı sürece klavyeyi dinler.",
+  "tr": "Boşluk, Dosya Gezgini'nde ve masaüstünde de önizler. WRFE bunun için çalıştığı sürece klavyeyi dinler.",
+  "en": "Space previews in File Explorer and on the desktop too. For this WRFE listens to the keyboard while it runs."
+ },
+ {
+  "id": "faab3a9d",
+  "key": "Ayarla ve sına…",
+  "tr": "Ayarla ve sına…",
+  "en": "Set up and test…"
+ },
+ {
+  "id": "57b82f10",
+  "key": "Kurulumu aç…",
+  "tr": "Kurulumu aç…",
+  "en": "Open setup…"
+ },
+ {
+  "id": "eb791899",
+  "key": "Aç / Kaydet pencereleri:",
+  "tr": "Aç / Kaydet pencereleri:",
+  "en": "Open / Save windows:"
+ },
+ {
+  "id": "5eda0b05",
+  "key": "Klasörler ve Win+E:",
+  "tr": "Klasörler ve Win+E:",
+  "en": "Folders and Win+E:"
+ },
+ {
+  "id": "e067e6f3",
+  "key": "Açma, kapatma, sınama ve Windows'u eski hâline döndürme bu pencerede. İlk değişiklikten önce eski ayarlarınız kaydedilir.",
+  "tr": "Açma, kapatma, sınama ve Windows'u eski hâline döndürme bu pencerede. İlk değişiklikten önce eski ayarlarınız kaydedilir.",
+  "en": "Switching on and off, testing, and putting Windows back as it was are in this window. Your old settings are saved before the first change."
+ },
+ {
+  "id": "fd8b1360",
+  "key": "WRFE Kurulum ve Sınama",
+  "tr": "WRFE Kurulum ve Sınama",
+  "en": "WRFE setup and test"
  }
 ]

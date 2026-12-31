@@ -37,6 +37,10 @@ const CLASSES: &str = r"Software\Classes";
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// The value under `Run` that starts WRFE at sign-in.
 pub const RUN_VALUE: &str = "WRFE";
+/// The value under `Run` that has the setup program look, at each sign-in, whether the DLLs are still there ([`Feature::Watch`]).
+pub const WATCH_VALUE: &str = "WRFE check";
+/// The setup program, beside the others.
+pub const SETUP_EXE: &str = "WRFE-Setup.exe";
 
 // ---------------------------------------------------------------- the registry, as the rules see it
 
@@ -149,10 +153,13 @@ pub enum Feature {
     Folders,
     /// WRFE waits in the background from sign-in on.
     Startup,
+    /// A look at each sign-in whether the DLLs can still be loaded; on as long as one of the file windows is. Windows opens no file window
+    /// at all where a DLL is registered that is gone (an antivirus program may take it away): then the registration has to go too.
+    Watch,
 }
 
 impl Feature {
-    pub const ALL: [Feature; 4] = [Feature::Dialogs64, Feature::Dialogs32, Feature::Folders, Feature::Startup];
+    pub const ALL: [Feature; 5] = [Feature::Dialogs64, Feature::Dialogs32, Feature::Folders, Feature::Startup, Feature::Watch];
 
     /// Every place this feature may touch. The backup holds all of them, for every feature, from before the first change.
     pub fn places(self) -> Vec<Place> {
@@ -161,6 +168,7 @@ impl Feature {
             Feature::Dialogs32 => [OPEN_CLSID, SAVE_CLSID].map(|c| Place::tree(format!(r"{CLASSES}\WOW6432Node\CLSID\{c}"))).to_vec(),
             Feature::Folders => FOLDER_VERBS.iter().map(|(verb, _)| Place::tree(format!(r"{CLASSES}\{verb}"))).collect(),
             Feature::Startup => vec![Place { path: RUN.into(), value: Some(RUN_VALUE.into()) }],
+            Feature::Watch => vec![Place { path: RUN.into(), value: Some(WATCH_VALUE.into()) }],
         }
     }
 }
@@ -202,12 +210,13 @@ pub struct Files {
     pub exe: String,
     pub dll64: String,
     pub dll32: String,
+    pub setup: String,
 }
 
 impl Files {
     pub fn in_dir(dir: &Path) -> Files {
         let f = |n: &str| dir.join(n).to_string_lossy().into_owned();
-        Files { exe: f("WRFE.exe"), dll64: f(DLL_NAME), dll32: f(DLL_NAME_32) }
+        Files { exe: f("WRFE.exe"), dll64: f(DLL_NAME), dll32: f(DLL_NAME_32), setup: f(SETUP_EXE) }
     }
 
     /// The file a feature cannot do without.
@@ -216,6 +225,7 @@ impl Files {
             Feature::Dialogs64 => &self.dll64,
             Feature::Dialogs32 => &self.dll32,
             Feature::Folders | Feature::Startup => &self.exe,
+            Feature::Watch => &self.setup,
         }
     }
 }
@@ -249,6 +259,7 @@ fn writes(feature: Feature, files: &Files) -> Vec<(String, String, String)> {
             })
             .collect(),
         Feature::Startup => vec![(RUN.to_string(), RUN_VALUE.to_string(), format!("\"{}\" --background", files.exe))],
+        Feature::Watch => vec![(RUN.to_string(), WATCH_VALUE.to_string(), format!("\"{}\" --watch", files.setup))],
     }
 }
 
@@ -258,7 +269,7 @@ fn is_ours(text: &str) -> bool {
     let t = text.trim().to_lowercase();
     let named = |path: &str, names: &[&str]| names.contains(&path.rsplit(['\\', '/']).next().unwrap_or(""));
     match t.strip_prefix('"') {
-        Some(rest) => named(rest.split('"').next().unwrap_or(""), &["wrfe.exe"]),
+        Some(rest) => named(rest.split('"').next().unwrap_or(""), &["wrfe.exe", "wrfe-setup.exe"]),
         None => named(&t, &[DLL_NAME, DLL_NAME_32]),
     }
 }
@@ -583,6 +594,36 @@ pub fn differences(hive: &dyn Hive, backup: &Backup) -> Res<Vec<(Place, Now)>> {
         }
     }
     Ok(out)
+}
+
+/// Takes registrations of ours away whose file is gone, so that Windows uses its own again. Gives the features and the files that were
+/// missing. This is the one change that WRFE itself makes too, not only the setup program: with such a registration left behind, no
+/// program can open a file window at all.
+pub fn rescue(hive: &dyn Hive, copy: Option<&Backup>, file_there: &dyn Fn(&str) -> bool) -> Res<Vec<(Feature, String)>> {
+    let mut out = Vec::new();
+    for f in [Feature::Dialogs64, Feature::Dialogs32, Feature::Folders] {
+        let Some(file) = registered_file(hive, f)?.filter(|p| !file_there(p)) else { continue };
+        let fresh;
+        let copy = match copy {
+            Some(c) => c,
+            None => {
+                fresh = Backup::take(hive, "", "", "")?;
+                &fresh
+            }
+        };
+        restore(hive, copy, &[f], Mode::Ours, file_there);
+        if !any_ours(hive, f)? {
+            out.push((f, file));
+        }
+    }
+    Ok(out)
+}
+
+/// [`rescue`] on this user's Windows, with the copy that is on the disk.
+#[cfg(windows)]
+pub fn rescue_now() -> Vec<(Feature, String)> {
+    let copy = store::dir().and_then(|d| store::load(&d).ok().flatten());
+    rescue(&win::User, copy.as_ref(), &|f| Path::new(f).is_file()).unwrap_or_default()
 }
 
 // ---------------------------------------------------------------- the .reg file

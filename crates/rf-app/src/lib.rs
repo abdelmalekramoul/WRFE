@@ -406,22 +406,18 @@ pub(crate) fn activate_main_services(cx: &mut App) {
     if std::env::var_os("WRFE_CONFIG_DIR").is_none() || std::env::var_os("WRFE_STATE_API").is_some() {
         state_api::apply(s.state_api, cx);
     }
+    // a DLL of ours that is registered and gone leaves every program without a file window: given back to Windows wherever it is seen
+    #[cfg(windows)]
+    cx.background_spawn(async {
+        for (what, file) in wrfe_reg::rescue_now() {
+            log::warn!("{what:?}: {file} is gone; Windows' own is used again");
+        }
+    })
+    .detach();
     // the folder organizer's watchers (only if a rule runs by itself); not in helper processes
     organizer::init(cx);
     #[cfg(windows)]
     cx.background_spawn(async { ctx_menu::find_bridge() }).detach();
-    // (once the sign-in is over; never from a test copy, whose settings are not the user's)
-    #[cfg(windows)]
-    if std::env::var_os("WRFE_CONFIG_DIR").is_none() && std::env::var_os("WRFE_MULTI_INSTANCE").is_none() {
-        let later = cx.background_executor().timer(std::time::Duration::from_secs(90));
-        cx.background_spawn(async move {
-            later.await;
-            if let Ok(exe) = std::env::current_exe() {
-                rf_win::dialogs::repair_sign_in_task(&rf_win::package::launch_path(&exe));
-            }
-        })
-        .detach();
-    }
 }
 
 fn open_main_window_handle(
@@ -759,7 +755,7 @@ fn early_handover() -> bool {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(message) = plain_folder_launch(&args).map(in_own_names) else { return false };
     let multi = std::env::var_os("WRFE_MULTI_INSTANCE").is_some();
-    let default_file_manager = !multi && rf_win::default_fm::is_enabled(rf_win::default_fm::CLASSES);
+    let default_file_manager = !multi && wrfe_reg::default_fm_on();
     let is_dir = if multi || default_file_manager { None } else { is_dir_bounded(PathBuf::from(&message), std::time::Duration::from_secs(2)) };
     if !hands_over_early(multi, default_file_manager, is_dir) {
         return false;
@@ -1461,7 +1457,7 @@ pub fn main() {
     // folder opens at once; the file, if one comes, is selected in it.
     const SHELL_SELECT_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
     let shell_select = match &start {
-        Some(Location::Path(dir)) if select.is_none() && std::env::var_os("WRFE_MULTI_INSTANCE").is_none() && std::env::var_os("WRFE_INSTANCE").is_none() && rf_win::default_fm::is_enabled(rf_win::default_fm::CLASSES) => {
+        Some(Location::Path(dir)) if select.is_none() && std::env::var_os("WRFE_MULTI_INSTANCE").is_none() && std::env::var_os("WRFE_INSTANCE").is_none() && wrfe_reg::default_fm_on() => {
             let (tx, rx) = std::sync::mpsc::channel();
             // (the shell finds the window only by the ID list of the name it gave: a short form stays one here, issue 6224)
             let dir = short_dir.map_or_else(|| dir.clone(), PathBuf::from);
@@ -1622,10 +1618,7 @@ pub fn main() {
         settings::apply_window_theme(cx);
         settings::prewarm_icon_pack(cx);
         cx.set_global(tags::load());
-        // (the file manager alone tidies the tags: the dock process has its own copy of them, and one writer is enough)
-        if !background::DOCK_PROCESS.load(std::sync::atomic::Ordering::Relaxed) {
-            tags::prune_gone(cx);
-        }
+        tags::prune_gone(cx);
         let ops = cx.new(status_center::Ops::new);
         // the Status Center flyout is its own Acrylic window, opened/closed with `open`
         cx.observe(&ops, |ops, cx| {

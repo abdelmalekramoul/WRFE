@@ -28,7 +28,6 @@ pub mod memory;
 pub mod menu_theme;
 pub mod menuskip;
 pub mod default_fm;
-pub mod default_fm_undo;
 pub mod desktop;
 pub mod design;
 pub mod psd_thumb;

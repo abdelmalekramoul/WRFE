@@ -5,10 +5,10 @@ use std::collections::HashMap;
 
 use wrfe_reg::Feature;
 
-use crate::act::{Copy, Status};
+use crate::act::{Copy, Never, Status, Trouble};
 use crate::programs::{Got, Program};
 use crate::report::{By, Check, Shown};
-use crate::words::{Lang, W, fill};
+use crate::words::{Lang, W, fill, in_order};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub enum Page {
@@ -184,6 +184,8 @@ pub struct Note {
 pub struct View {
     pub lang: Lang,
     pub page: Page,
+    /// Why this PC cannot use WRFE for file windows at all.
+    pub never: Option<Never>,
     pub status: Status,
     /// For [`KINDS`].
     pub checks: [CheckState; 2],
@@ -200,7 +202,7 @@ pub struct View {
 
 impl View {
     pub fn w(&self, w: W) -> String {
-        w.of(self.lang).to_string()
+        in_order(w.of(self.lang))
     }
 
     fn f(&self, w: W, with: &[&str]) -> String {
@@ -213,6 +215,38 @@ impl View {
 
     pub fn note(&mut self, tone: Tone, title: String, text: String) {
         self.note = Some((self.page, Note { tone, title, text }));
+    }
+
+    /// What went wrong, as a heading and a text.
+    pub fn trouble(&self, t: &Trouble) -> (String, String) {
+        match t {
+            Trouble::Never(n) => (self.w(W::NeverTitle), self.w(if *n == Never::Arm { W::NeverArm } else { W::NeverSmart })),
+            Trouble::MissingFile(f) => (self.w(W::FileMissing), self.f(W::FileMissingText, &[f])),
+            Trouble::NotLoaded(bits, e) => (self.f(W::NotLoaded, &[&bits.to_string()]), self.f(W::NotLoadedText, &[e])),
+            Trouble::Other(e) => (self.w(W::ChangeFailed), e.clone()),
+        }
+    }
+
+    /// Several of them as one text, for a message box.
+    pub fn troubles(&self, all: &[Trouble]) -> String {
+        all.iter().map(|t| self.trouble(t)).map(|(a, b)| format!("{a}\n{b}")).collect::<Vec<_>>().join("\n\n")
+    }
+
+    /// The kinds of programs that got Windows' own window back because WRFE's DLL could not be loaded there any more.
+    pub fn gave_back(&self, what: &[(Feature, String)]) -> String {
+        let mark = if self.lang.rtl() { "\u{200E}" } else { "" };
+        let kinds: Vec<String> = what
+            .iter()
+            .filter_map(|(f, e)| {
+                let bits = match f {
+                    Feature::Dialogs64 => 64,
+                    Feature::Dialogs32 => 32,
+                    _ => return None,
+                };
+                Some(format!("{mark}{bits}-bit{mark} ({e})"))
+            })
+            .collect();
+        self.f(W::GaveBack, &[&kinds.join(", ")])
     }
 
     fn checking(&self) -> bool {
@@ -243,6 +277,10 @@ impl View {
         if let Some(f) = &s.missing {
             return Block::Banner(Tone::Bad, self.w(W::FileMissing), self.f(W::FileMissingText, &[f]), None);
         }
+        if let Some(n) = self.never.filter(|_| !a && !b) {
+            let (title, text) = self.trouble(&Trouble::Never(n));
+            return Block::Banner(Tone::Warn, title, text, None);
+        }
         match (a, b) {
             (true, true) => Block::Banner(Tone::Good, self.w(W::BothOn), self.w(W::BothOnText), Some(self.btn(Id::TestNow, W::TestNow, true))),
             (false, false) => Block::Banner(Tone::Info, self.w(W::AllOff), self.w(W::AllOffText), None),
@@ -261,7 +299,7 @@ impl View {
                 Some(t) => self.f(W::TakenOver, &[t]),
                 None => self.w(text),
             };
-            out.push(Block::Switch { id: Id::Switch(i), title: self.w(title), text, on: s.on[i], enabled: !broken });
+            out.push(Block::Switch { id: Id::Switch(i), title: self.w(title), text, on: s.on[i], enabled: !broken && (i > 1 || s.on[i] || self.never.is_none()) });
         }
         out.push(Block::Section(self.w(W::WayBack)));
         match &s.copy {
@@ -358,7 +396,8 @@ impl View {
                 })
                 .collect()
         };
-        let heads: Vec<String> = KINDS.iter().map(|k| self.f(W::ColKind, &[&k.to_string()])).collect();
+        let mark = if self.lang.rtl() { "\u{200E}" } else { "" };
+        let heads: Vec<String> = KINDS.iter().map(|k| format!("{mark}{k}-bit{mark}")).collect();
         out.push(Block::Grid(heads.clone(), rows(0..5)));
         out.push(Block::Buttons(vec![self.btn(Id::NextPrograms, W::NextPrograms, true)]));
         out.push(Block::Section(self.w(W::OldKind)));
@@ -388,7 +427,8 @@ impl View {
             Got::Windows(why) => (Tone::Warn, format!("{}: {}", self.w(W::GotWindows), self.why(why))),
         };
         if p.bits != 0 {
-            text.push_str(&format!(" · {}-bit", p.bits));
+            let mark = if self.lang.rtl() { "\u{200E}" } else { "" };
+            text.push_str(&format!(" · {mark}{}-bit{mark}", p.bits));
         }
         text.push_str(" · ");
         text.push_str(&if p.times == 1 { self.w(W::Once) } else { self.f(W::Times, &[&p.times.to_string()]) });
@@ -500,7 +540,7 @@ mod tests {
 
     fn view(lang: Lang) -> View {
         let mut v = View { lang, ..Default::default() };
-        v.status.on = [true, true, false, false];
+        v.status.on = [true, true, false, false, true];
         v.status.copy = Copy::Saved("31 December".into());
         v.programs = vec![
             Program { name: "a.exe".into(), bits: 64, got: Got::Wrfe, at: 1, times: 2 },
@@ -536,9 +576,9 @@ mod tests {
             other => panic!("{other:?}"),
         };
         assert_eq!(banner(&v), (Tone::Good, W::BothOn.of(Lang::En).into(), Some(Id::TestNow)));
-        v.status.on = [false, true, false, false];
+        v.status.on = [false, true, false, false, true];
         assert!(banner(&v).1.contains("32-bit programs only"));
-        v.status.on = [false; 4];
+        v.status.on = [false; 5];
         assert_eq!(banner(&v).0, Tone::Info);
         v.status.missing = Some(r"C:\x\WRFE.exe".into());
         assert_eq!(banner(&v).0, Tone::Bad);
@@ -548,6 +588,31 @@ mod tests {
         v.status.copy = Copy::Broken("x".into());
         assert!(v.blocks().iter().all(|b| !matches!(b, Block::Switch { enabled: true, .. })));
         assert!(!ids(&v.blocks()).contains(&Id::PutBack));
+    }
+
+    #[test]
+    fn a_pc_that_cannot_is_told_so_and_its_switches_stay_off() {
+        for lang in [Lang::En, Lang::Ar] {
+            for n in [Never::Arm, Never::SmartAppControl] {
+                let mut v = view(lang);
+                (v.never, v.status.on) = (Some(n), [false; 5]);
+                let on: Vec<bool> = v.blocks().iter().filter_map(|b| if let Block::Switch { enabled, .. } = b { Some(*enabled) } else { None }).collect();
+                assert_eq!(on, [false, false, true, true]);
+                assert!(matches!(&v.blocks()[2], Block::Banner(Tone::Warn, t, ..) if *t == v.w(W::NeverTitle)));
+            }
+        }
+    }
+
+    #[test]
+    fn trouble_is_said_in_words() {
+        let v = view(Lang::En);
+        let all = [Trouble::NotLoaded(32, "0x800711C7".into()), Trouble::MissingFile(r"C:\x.dll".into()), Trouble::Never(Never::Arm), Trouble::Other("why".into())];
+        let text = v.troubles(&all);
+        for part in ["32-bit", "0x800711C7", r"C:\x.dll", "ARM", "why"] {
+            assert!(text.contains(part), "{part}: {text}");
+        }
+        let back = v.gave_back(&[(Feature::Dialogs32, "gone".into()), (Feature::Folders, "x".into())]);
+        assert!(back.contains("32-bit (gone)") && !back.contains("64-bit"), "{back}");
     }
 
     #[test]

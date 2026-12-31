@@ -242,7 +242,7 @@ fn run(tx: Sender<u16>, ready: Sender<Result<isize, String>>) {
         let class = w!("WRFEShellHook");
         let wc = WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: Some(wndproc), hInstance: hinst.into(), lpszClassName: class, ..Default::default() };
         RegisterClassExW(&wc);
-        let state = Box::into_raw(Box::new(State { since: Instant::now(), explorer_expected: explorer_expected(crate::shell_switch::current().as_deref()), tx, message: shell_hook_message(), hinst: hinst.into(), taskman: None, taskman_warned: false }));
+        let state = Box::into_raw(Box::new(State { since: Instant::now(), explorer_expected: explorer_expected(None), tx, message: shell_hook_message(), hinst: hinst.into(), taskman: None, taskman_warned: false }));
         let hwnd = match CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, class, w!(""), WS_POPUP, 0, 0, 0, 0, None, None, Some(hinst.into()), Some(state as *const _)) {
             Ok(h) => h,
             Err(e) => {

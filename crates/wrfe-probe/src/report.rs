@@ -43,9 +43,6 @@ impl Check {
     pub fn way_ok(&self) -> bool {
         !self.way.is_empty() && self.way.iter().all(|s| s.ok)
     }
-    pub fn all_ok(&self) -> bool {
-        self.ours && self.commands_ok() == self.commands.len() && self.way_ok()
-    }
 }
 
 /// The answer to `--show` and `--old`.

@@ -27,13 +27,32 @@ macro_rules! words {
     };
 }
 
-/// The text with `{0}`, `{1}`… filled in.
-pub fn fill(text: &str, with: &[&str]) -> String {
+fn arabic(text: &str) -> bool {
+    text.chars().any(|c| ('\u{600}'..='\u{6FF}').contains(&c))
+}
+
+/// Keeps Latin words in order inside Arabic text: "64-bit" would turn into "bit-64" there, and a path would lose its ends.
+pub fn in_order(text: &str) -> String {
+    if !arabic(text) {
+        return text.to_string();
+    }
     let mut out = text.to_string();
-    for (i, w) in with.iter().enumerate() {
-        out = out.replace(&format!("{{{i}}}"), w);
+    for kind in ["64-bit", "32-bit"] {
+        out = out.replace(kind, &format!("\u{200E}{kind}\u{200E}"));
     }
     out
+}
+
+/// The text with `{0}`, `{1}`… filled in.
+pub fn fill(text: &str, with: &[&str]) -> String {
+    let rtl = arabic(text);
+    let mut out = text.to_string();
+    for (i, w) in with.iter().enumerate() {
+        // (a path or a name in Arabic text is a piece of its own, written from left to right)
+        let piece = if rtl && !w.is_empty() && !arabic(w) { format!("\u{202A}{w}\u{202C}") } else { w.to_string() };
+        out = out.replace(&format!("{{{i}}}"), &piece);
+    }
+    in_order(&out)
 }
 
 words! {
@@ -46,8 +65,6 @@ words! {
     OpenWrfe: "Open WRFE", "فتح WRFE";
     On: "on", "يعمل";
     Off: "off", "متوقف";
-    Yes: "Yes", "نعم";
-    No: "No", "لا";
 
     // ---- start
     StartTitle: "WRFE in your programs", "‏WRFE في برامجك";
@@ -102,6 +119,20 @@ words! {
     DiffersFromSaved: "{0} places differ from the saved copy", "هناك {0} مواضع تختلف عن النسخة المحفوظة";
     DiffersText: "That is what the switches above changed. “Put Windows back as it was” undoes all of it.", "هذا ما غيّرته المفاتيح أعلاه. زر “إرجاع Windows كما كان” يلغي كل ذلك.";
     ChangeFailed: "That did not work, and nothing was changed", "لم ينجح ذلك، ولم يتغير أي شيء";
+    NotLoaded: "Windows does not load WRFE into {0}-bit programs", "لا يحمّل Windows ملف WRFE في برامج {0}-bit";
+    NotLoadedText:
+        "This was tried right after switching it on, and it was put back at once: those programs keep Windows' own window. An antivirus program often blocks new files; allow WRFE there and try again. Windows says: {0}",
+        "جُرّب ذلك مباشرة بعد التشغيل، وأُعيد كل شيء فوراً: تبقى مع هذه البرامج نافذة Windows الأصلية. كثيراً ما تمنع برامج مكافحة الفيروسات الملفات الجديدة؛ اسمح لـ WRFE فيها ثم حاول مرة أخرى. يقول Windows: {0}";
+    NeverTitle: "This PC cannot use WRFE for file windows", "لا يمكن لهذا الجهاز استخدام WRFE لنوافذ الملفات";
+    NeverArm:
+        "It has an ARM processor. Many of its programs cannot load a file made for Intel and AMD processors, and would show no file window at all. So the first two switches stay off. WRFE itself works as a file explorer.",
+        "معالج هذا الجهاز من نوع ARM. كثير من برامجه لا يستطيع تحميل ملف مصنوع لمعالجات Intel و AMD، ولن تظهر فيها أي نافذة ملفات. لذلك يبقى المفتاحان الأولان متوقفين. أما WRFE نفسه فيعمل كمستكشف ملفات.";
+    NeverSmart:
+        "Smart App Control is on in Windows Security. It lets only signed programs in, and WRFE is not signed: programs would show no file window at all. So the first two switches stay off.",
+        "ميزة Smart App Control تعمل في أمن Windows. هي لا تسمح إلا بالبرامج الموقّعة، و WRFE غير موقّع: لن تظهر في البرامج أي نافذة ملفات. لذلك يبقى المفتاحان الأولان متوقفين.";
+    GaveBack:
+        "Windows could not load WRFE's file for these programs any more: {0}. They would have shown no file window at all, so WRFE gave them Windows' own window back. An antivirus program may have taken the file away. To use WRFE there again, install it once more.",
+        "لم يعد Windows يستطيع تحميل ملف WRFE في هذه البرامج: {0}. ما كانت لتظهر فيها أي نافذة ملفات، لذلك أعاد لها WRFE نافذة Windows الأصلية. ربما أزال برنامج مكافحة الفيروسات هذا الملف. لاستخدام WRFE فيها مجدداً، ثبّته مرة أخرى.";
 
     // ---- test
     TestTitle: "Does it work?", "هل يعمل؟";
@@ -128,7 +159,6 @@ words! {
     Step2Text:
         "Each button opens a real window, as a program of that kind does. Pick something or press Cancel. Nothing on your disk is changed.",
         "كل زر يفتح نافذة حقيقية كما يفعل برنامج من ذلك النوع. اختر أي شيء أو اضغط إلغاء. لن يتغير أي شيء على القرص.";
-    ColKind: "{0}-bit", "{0}-bit";
     RowOpen: "Open a file", "فتح ملف";
     RowMany: "Open several files", "فتح عدة ملفات";
     RowFolder: "Pick a folder", "اختيار مجلد";
@@ -167,7 +197,7 @@ words! {
     GotAsking: "It is asking now", "يطلب الآن";
     GotWindows: "Windows' own window opened", "فتحت نافذة Windows الأصلية";
     WhyListed: "this program keeps it on purpose (WRFE › Settings › Advanced can change that)", "هذا البرنامج يحتفظ بها عن قصد (يمكن تغيير ذلك من WRFE › الإعدادات › متقدم)";
-    WhyOff: "WRFE is stopped everywhere", "‏WRFE متوقف في كل مكان";
+    WhyOff: "WRFE was switched off", "كان WRFE متوقفاً";
     WhyFell: "this program closed by itself twice while WRFE's window was open", "أُغلق هذا البرنامج من تلقاء نفسه مرتين أثناء فتح نافذة WRFE";
     WhyNoAnswer: "WRFE did not answer, or you chose it there", "لم يُجب WRFE، أو اخترتها أنت هناك";
     Times: "{0} times", "{0} مرات";
@@ -185,8 +215,8 @@ words! {
         "فقط إدخالات في الجزء الخاص بك من سجل النظام (HKEY_CURRENT_USER). لا يُغيَّر أي ملف من ملفات Windows، ولا حاجة إلى صلاحيات المسؤول، ولا يتأثر المستخدمون الآخرون لهذا الجهاز.";
     StopNow: "Stop WRFE everywhere now", "إيقاف WRFE في كل مكان الآن";
     StopText:
-        "If something goes wrong: this makes every program use Windows' own window again at once, also the programs that are open now.",
-        "إذا حدثت أي مشكلة: هذا يجعل كل البرامج تستخدم نافذة Windows الأصلية فوراً، حتى البرامج المفتوحة الآن.";
+        "If a program shows no file window, closes by itself or does anything strange: this makes every program use Windows' own window again at once, also the programs that are open now. WRFE remembers what was on, for when you start it again.",
+        "إذا لم تظهر نافذة الملفات في برنامج ما، أو أُغلق من تلقاء نفسه، أو حدث أي شيء غريب: هذا يجعل كل البرامج تستخدم نافذة Windows الأصلية فوراً، حتى البرامج المفتوحة الآن. ويتذكر WRFE ما كان يعمل، إلى أن تشغّله من جديد.";
     IfProblem: "If there is a problem", "إذا حدثت مشكلة";
     ByHand: "Undo without WRFE", "الإرجاع بدون WRFE";
     ByHandText:
@@ -229,5 +259,13 @@ mod tests {
     fn gaps_are_filled() {
         assert_eq!(fill("{0} of {1}, {0}", &["a", "b"]), "a of b, a");
         assert_eq!(fill("none", &["a"]), "none");
+    }
+
+    #[test]
+    fn latin_words_keep_their_order_in_arabic() {
+        assert_eq!(in_order("64-bit programs"), "64-bit programs");
+        assert_eq!(in_order("برامج 64-bit"), "برامج \u{200E}64-bit\u{200E}");
+        assert_eq!(fill("الملف {0}", &[r"C:\a\"]), "الملف \u{202A}C:\\a\\\u{202C}");
+        assert_eq!(fill("الملف {0}", &["ملف"]), "الملف ملف");
     }
 }

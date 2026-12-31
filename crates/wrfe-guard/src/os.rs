@@ -15,6 +15,7 @@ use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify
 use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SW_SHOWNORMAL, WM_CLOSE};
 use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR, w};
 
+use crate::act::{Miss, Never};
 use crate::report::{Check, Shown};
 
 /// "31.12.2026 20:15", and the same for a file's name.
@@ -44,6 +45,21 @@ pub fn windows() -> String {
         name = name.replace("Windows 10", "Windows 11");
     }
     format!("{name} {} ({build}.{ubr})", text(w!("DisplayVersion"))).replace("  ", " ")
+}
+
+/// Why this PC cannot use WRFE for file windows, if it cannot.
+pub fn never() -> Option<Never> {
+    use windows::Win32::System::SystemInformation::{IMAGE_FILE_MACHINE, IMAGE_FILE_MACHINE_ARM64};
+    use windows::Win32::System::Threading::{GetCurrentProcess, IsWow64Process2};
+    let (mut program, mut pc) = (IMAGE_FILE_MACHINE::default(), IMAGE_FILE_MACHINE::default());
+    if unsafe { IsWow64Process2(GetCurrentProcess(), &mut program, Some(&mut pc)) }.is_ok() && pc == IMAGE_FILE_MACHINE_ARM64 {
+        return Some(Never::Arm);
+    }
+    // (1: on. 2 is its trial time, in which it blocks nothing)
+    let (mut state, mut len) = (0u32, 4u32);
+    let key = w!(r"SYSTEM\CurrentControlSet\Control\CI\Policy");
+    let read = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, key, w!("VerifiedAndReputablePolicyState"), RRF_RT_REG_DWORD, None, Some(&mut state as *mut u32 as *mut _), Some(&mut len)) };
+    (read.is_ok() && state == 1).then_some(Never::SmartAppControl)
 }
 
 /// Opens a folder, a file or a program the way a double click does.
@@ -202,6 +218,16 @@ fn ask(bits: u32, args: &[&str], limit: Duration) -> Result<String, String> {
     }
     let text = reader.join().unwrap_or_default();
     if text.trim().is_empty() { Err("it ended without an answer".into()) } else { Ok(text) }
+}
+
+/// Whether a program of that kind gets its file windows at all, whoever makes them (`act::Try`).
+pub fn loads(bits: u32) -> Result<(), Miss> {
+    let text = ask(bits, &["--loads"], Duration::from_secs(60)).map_err(Miss::NoAnswer)?;
+    let c: Check = serde_json::from_str(&text).map_err(|e| Miss::NoAnswer(e.to_string()))?;
+    match c.commands.iter().find(|s| !s.ok) {
+        Some(s) => Err(Miss::Refused(s.note.clone())),
+        None => Ok(()),
+    }
 }
 
 /// The automatic check of one kind.

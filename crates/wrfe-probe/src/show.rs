@@ -1,16 +1,18 @@
 //! Real windows, and who put them up.
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, HWND, LPARAM};
+use windows::Win32::Foundation::{CloseHandle, E_ABORT, ERROR_CANCELLED, HWND, LPARAM, S_FALSE};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GW_OWNER, GetClassNameW, GetWindow, GetWindowThreadProcessId, IsWindowVisible};
-use windows::core::{BOOL, HSTRING, Interface, PWSTR, Result, w};
+use windows::core::{BOOL, Error, HSTRING, Interface, PWSTR, Ref, Result, implement, w};
 
 use crate::check::{com, item, path_of, text};
 use crate::report::{By, Shown};
@@ -99,12 +101,123 @@ fn paths(items: Result<IShellItemArray>) -> Vec<String> {
     unsafe { (0..a.GetCount().unwrap_or(0)).filter_map(|i| a.GetItemAt(i).ok()).map(|i| path_of(&i)).collect() }
 }
 
+/// A program that is hard to please, for trying out what only few programs do: it refuses names that begin with "bad" and a folder
+/// named "Music", renames the file when the type changes, and closes the window itself when its button is pressed.
+#[implement(IFileDialogEvents, IFileDialogControlEvents)]
+struct Picky(Rc<RefCell<String>>);
+
+impl Picky_Impl {
+    fn note(&self, what: &str) {
+        let mut s = self.0.borrow_mut();
+        if !s.is_empty() {
+            s.push_str(", ");
+        }
+        s.push_str(what);
+    }
+}
+
+impl IFileDialogEvents_Impl for Picky_Impl {
+    fn OnFileOk(&self, d: Ref<IFileDialog>) -> Result<()> {
+        let path = unsafe { path_of(&d.ok()?.GetResult()?) };
+        let name = path.rsplit('\\').next().unwrap_or("").to_lowercase();
+        if name.starts_with("bad") {
+            self.note("refused");
+            unsafe { d.ok()?.SetFileName(w!("better.txt"))? };
+            return Err(Error::from_hresult(S_FALSE));
+        }
+        self.note("ok");
+        Ok(())
+    }
+    fn OnFolderChanging(&self, _: Ref<IFileDialog>, folder: Ref<IShellItem>) -> Result<()> {
+        if path_of(folder.ok()?).ends_with("\\Music") {
+            self.note("not there");
+            return Err(E_ABORT.into());
+        }
+        Ok(())
+    }
+    fn OnFolderChange(&self, _: Ref<IFileDialog>) -> Result<()> {
+        Ok(())
+    }
+    fn OnSelectionChange(&self, _: Ref<IFileDialog>) -> Result<()> {
+        Ok(())
+    }
+    fn OnShareViolation(&self, _: Ref<IFileDialog>, _: Ref<IShellItem>) -> Result<FDE_SHAREVIOLATION_RESPONSE> {
+        Ok(FDESVR_DEFAULT)
+    }
+    fn OnTypeChange(&self, d: Ref<IFileDialog>) -> Result<()> {
+        let d = d.ok()?;
+        unsafe {
+            if d.GetFileTypeIndex()? == 3 {
+                d.SetFileName(w!("picture by the program.png"))?;
+                d.SetOkButtonLabel(w!("Save &picture"))?;
+            }
+        }
+        Ok(())
+    }
+    fn OnOverwrite(&self, _: Ref<IFileDialog>, _: Ref<IShellItem>) -> Result<FDE_OVERWRITE_RESPONSE> {
+        self.note("asked about overwriting");
+        Ok(FDEOR_DEFAULT)
+    }
+}
+
+impl IFileDialogControlEvents_Impl for Picky_Impl {
+    fn OnItemSelected(&self, _: Ref<IFileDialogCustomize>, id: u32, item: u32) -> Result<()> {
+        self.note(&format!("item {id}/{item}"));
+        Ok(())
+    }
+    fn OnButtonClicked(&self, c: Ref<IFileDialogCustomize>, _: u32) -> Result<()> {
+        self.note("closed by the program");
+        unsafe { c.ok()?.cast::<IFileDialog>()?.Close(E_ABORT) }
+    }
+    fn OnCheckButtonToggled(&self, c: Ref<IFileDialogCustomize>, _: u32, on: BOOL) -> Result<()> {
+        // (one control rules another)
+        unsafe { c.ok()?.SetControlState(24, if on.as_bool() { CDCS_ENABLEDVISIBLE } else { CDCS_VISIBLE }) }
+    }
+    fn OnControlActivating(&self, _: Ref<IFileDialogCustomize>, _: u32) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// Everything few programs use, in one window.
+fn make_picky(d: &IFileDialog, heard: &Rc<RefCell<String>>) -> Result<()> {
+    unsafe {
+        let c: IFileDialogCustomize = d.cast()?;
+        c.EnableOpenDropDown(20)?;
+        c.AddControlItem(20, 0, w!("&Save"))?;
+        c.AddControlItem(20, 1, w!("Save and close"))?;
+        c.AddControlItem(20, 2, w!("Save a copy"))?;
+        c.AddPushButton(21, w!("&Close from the program"))?;
+        c.StartVisualGroup(22, w!("Quality:"))?;
+        c.AddRadioButtonList(23)?;
+        c.AddControlItem(23, 1, w!("Good"))?;
+        c.AddControlItem(23, 2, w!("Best"))?;
+        c.SetSelectedControlItem(23, 1)?;
+        c.EndVisualGroup()?;
+        c.AddMenu(24, w!("Tools"))?;
+        c.AddControlItem(24, 1, w!("First tool"))?;
+        c.AddControlItem(24, 2, w!("Second tool"))?;
+        c.AddText(25, w!("A few words."))?;
+        c.AddSeparator(26)?;
+        c.AddCheckButton(27, w!("Tools on"), true)?;
+        c.MakeProminent(27)?;
+        d.SetFileNameLabel(w!("Name of the picture:"))?;
+        let _ = d.cast::<IFileDialog2>().and_then(|d| d.SetCancelButtonLabel(w!("&Leave")));
+        for place in ["C:\\windows", "C:\\"] {
+            d.AddPlace(&item(place)?, FDAP_BOTTOM)?;
+        }
+        let sink: IFileDialogEvents = Picky(heard.clone()).into();
+        d.Advise(&sink)?;
+    }
+    Ok(())
+}
+
 /// The window as programs of today ask for it.
 pub fn new_kind(kind: &str, owner: isize) -> Shown {
     com();
     let mut out = Shown { bits: usize::BITS, ..Default::default() };
-    let save = matches!(kind, "save" | "extra");
+    let save = matches!(kind, "save" | "extra" | "picky");
     let extra: Mutex<String> = Mutex::default();
+    let heard: Rc<RefCell<String>> = Rc::default();
     let run = || -> Result<Vec<String>> {
         unsafe {
             let class = if save { FileSaveDialog } else { FileOpenDialog };
@@ -126,7 +239,7 @@ pub fn new_kind(kind: &str, owner: isize) -> Shown {
                     d.SetOptions(options | FOS_ALLOWMULTISELECT)?;
                     d.SetTitle(&HSTRING::from(format!("Test: pick several files ({bits}-bit)")))?;
                 }
-                "save" | "extra" => {
+                "save" | "extra" | "picky" => {
                     // (nothing is written: the test only asks where)
                     d.SetFileTypes(&types)?;
                     d.SetFileTypeIndex(2)?;
@@ -143,6 +256,9 @@ pub fn new_kind(kind: &str, owner: isize) -> Shown {
             }
             if let Some(home) = std::env::var("USERPROFILE").ok().and_then(|h| item(&h).ok()) {
                 d.SetDefaultFolder(&home)?;
+            }
+            if kind == "picky" {
+                make_picky(&d, &heard)?;
             }
             let c = if kind == "extra" { Some(d.cast::<IFileDialogCustomize>()?) } else { None };
             if let Some(c) = &c {
@@ -174,6 +290,9 @@ pub fn new_kind(kind: &str, owner: isize) -> Shown {
     }
     out.by = watch.end();
     out.extra = extra.into_inner().unwrap_or_default();
+    if kind == "picky" {
+        out.extra = heard.take();
+    }
     out
 }
 

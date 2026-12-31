@@ -1,12 +1,11 @@
 use super::*;
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use crate::mem::Mem;
 
 
 fn files() -> Files {
-    Files { exe: r"C:\WRFE\WRFE.exe".into(), dll64: r"C:\WRFE\wrfe_dialog.dll".into(), dll32: r"C:\WRFE\wrfe_dialog32.dll".into() }
+    Files::in_dir(Path::new(r"C:\WRFE"))
 }
 
 fn yes(_: &str) -> bool {
@@ -62,7 +61,7 @@ fn features_are_apart_from_each_other() {
     restore(&m, &b, &[Feature::Dialogs64], Mode::Ours, &yes);
     assert!(!any_ours(&m, Feature::Dialogs64).unwrap());
     assert!(is_on(&m, Feature::Dialogs32).unwrap());
-    assert_eq!(registered_file(&m, Feature::Dialogs32).unwrap().as_deref(), Some(r"C:\WRFE\wrfe_dialog32.dll"));
+    assert_eq!(registered_file(&m, Feature::Dialogs32).unwrap(), Some(files().dll32));
 }
 
 #[test]
@@ -206,4 +205,28 @@ fn odd_values_keep_their_bytes() {
     let mut lower = BTreeMap::new();
     lower.insert("a".to_string(), Node::default());
     assert!(Node { values: BTreeMap::new(), keys }.same(&Node { values: BTreeMap::new(), keys: lower }));
+}
+
+/// The one state that would leave every program without file windows: our DLL registered and gone. Whoever looks first repairs it.
+#[test]
+fn a_registration_whose_file_is_gone_is_taken_away() {
+    let m = Mem::default();
+    m.text(r"Software\Microsoft\Windows\CurrentVersion\Run", "OneDrive", "x");
+    let before = m.state();
+    let files = Files::in_dir(Path::new(r"C:\P"));
+    let copy = Backup::take(&m, "", "", "").unwrap();
+    for f in [Feature::Dialogs64, Feature::Dialogs32, Feature::Folders] {
+        apply(&m, f, &files, &copy).unwrap();
+    }
+    assert_eq!(rescue(&m, Some(&copy), &|_| true), Ok(vec![]), "all there: nothing is touched");
+    let only32 = |f: &str| !f.ends_with(DLL_NAME_32);
+    let gone = rescue(&m, Some(&copy), &only32).unwrap();
+    assert_eq!(gone.iter().map(|(f, _)| *f).collect::<Vec<_>>(), [Feature::Dialogs32]);
+    assert!(is_on(&m, Feature::Dialogs64).unwrap() && !any_ours(&m, Feature::Dialogs32).unwrap());
+    assert_eq!(rescue(&m, Some(&copy), &|_| false).unwrap().len(), 2);
+    assert_eq!(m.state(), before);
+    // also when the copy is gone with the rest (empty keys may stay then: nobody knows any more whose they are)
+    apply(&m, Feature::Dialogs64, &files, &copy).unwrap();
+    assert_eq!(rescue(&m, None, &|_| false).unwrap().len(), 1);
+    assert!(Feature::ALL.iter().all(|f| !any_ours(&m, *f).unwrap()));
 }

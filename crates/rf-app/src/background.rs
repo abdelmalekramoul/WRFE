@@ -41,21 +41,17 @@ fn labels() -> rf_win::tray::Labels {
     }
 }
 
-/// Bu süreç DirectLook: WRFE'nin bildirim alanı simgesi gösterilmez (DirectLook'un kendisi var).
+/// This process is DirectLook, the preview: WRFE's own icon in the notification area is not shown (DirectLook has one of its own).
 pub static DIRECTLOOK_PROCESS: AtomicBool = AtomicBool::new(false);
-
-/// This process is the dock (`WRFE --dock`): a side process like DirectLook, so it owns no tray icon, no name index and no
-/// hotkey, and does not start or stop the dock itself.
-pub static DOCK_PROCESS: AtomicBool = AtomicBool::new(false);
 
 /// This process is a one-shot window opened beside an already running instance it cannot hand over to, an elevated one (issue
 /// 2591) or one that does not answer: it owns no tray icon, does not stay in the background when closed, and leaves machine-wide
-/// services (Dock, DirectLook, Explorer catch, name index, handover/search pipes) to that instance.
+/// services (DirectLook, Explorer catch, name index, handover/search pipes) to that instance.
 pub static ONE_SHOT_PROCESS: AtomicBool = AtomicBool::new(false);
 
-/// A process that only helps the main WRFE (DirectLook, the dock) and must leave the machine-wide things to it.
+/// A process that only helps the main WRFE (DirectLook) and must leave the machine-wide things to it.
 pub fn side_process() -> bool {
-    DIRECTLOOK_PROCESS.load(Ordering::Relaxed) || DOCK_PROCESS.load(Ordering::Relaxed)
+    DIRECTLOOK_PROCESS.load(Ordering::Relaxed)
 }
 
 /// True when this process is a one-shot window opened beside an instance it cannot reach.

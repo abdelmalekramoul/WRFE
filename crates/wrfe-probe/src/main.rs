@@ -3,7 +3,9 @@
 //!
 //! * `--check`: without a window: whose DLL answers, whether every command is answered as Windows' own window answers it, and
 //!   whether the whole way to WRFE and back works.
-//! * `--show open|many|folder|save|extra [--owner <window>]`: a real window, and who put it up.
+//! * `--loads`: only whether a program gets the two windows at all, and from which file. Asked right after WRFE was switched on.
+//! * `--show open|many|folder|save|extra|picky [--owner <window>]`: a real window, and who put it up (`picky`: a program that uses
+//!   everything few programs use, for trying it out).
 //! * `--old open|save|folder [--owner <window>]`: the same through the functions programs used before Windows Vista.
 //!
 //! The answer is one JSON object (see `report`).
@@ -25,6 +27,8 @@ fn main() {
     let owner = after("--owner").and_then(|o| o.parse::<isize>().ok()).unwrap_or(0);
     let json = if args.iter().any(|a| a == "--check") {
         serde_json::to_string(&check::run())
+    } else if args.iter().any(|a| a == "--loads") {
+        serde_json::to_string(&check::loads())
     } else if let Some(kind) = after("--show") {
         serde_json::to_string(&show::new_kind(&kind, owner))
     } else if let Some(kind) = after("--old") {
@@ -38,5 +42,5 @@ fn main() {
 
 #[cfg(not(windows))]
 fn main() {
-    let _ = (report::Check::default().all_ok(), report::Shown::default());
+    let _ = (report::Check::default().way_ok(), report::Check::default().commands_ok(), report::Shown::default());
 }

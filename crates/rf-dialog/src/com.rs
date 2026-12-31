@@ -558,10 +558,10 @@ impl Dialog_Impl {
         if crate::says_yes(std::env::var("WRFE_DIALOG_OFF").ok().as_deref()) {
             return Some("WRFE_DIALOG_OFF");
         }
-        let dir = safety::data_dir()?;
-        if safety::switched_off(&dir) {
+        if switched_off(self.save) {
             return Some("WRFE is switched off");
         }
+        let dir = safety::data_dir()?;
         if safety::steps_back(&dir, &exe_name(), process_runs) {
             return Some("this program ended in the middle of a WRFE window before");
         }
@@ -1687,6 +1687,30 @@ fn hooked_by() -> Option<String> {
     HOOKED_BY.iter().find(|m| unsafe { GetModuleHandleW(**m) }.is_ok()).map(|m| wstr(m))
 }
 
+/// Whether WRFE is off by now: stopped everywhere, or no longer registered for this kind of program. A program that was open at that
+/// moment has this DLL loaded and goes on asking it, so the DLL looks each time.
+fn switched_off(save: bool) -> bool {
+    if safety::data_dir().is_some_and(|d| safety::switched_off(&d)) {
+        return true;
+    }
+    !cfg!(test) && !still_registered(if save { &FileSaveDialog } else { &FileOpenDialog })
+}
+
+/// Whether Windows still names a DLL of ours for the class. (The merged view of the registry, as COM itself reads it; a 32-bit program
+/// sees its own part there.)
+fn still_registered(class: &GUID) -> bool {
+    use windows::Win32::System::Registry::{HKEY_CLASSES_ROOT, RRF_RT_REG_SZ, RegGetValueW};
+    let key = windows::core::HSTRING::from(format!(r"CLSID\{{{class:?}}}\InprocServer32"));
+    let mut buf = vec![0u16; 1024];
+    let mut len = (buf.len() * 2) as u32;
+    let read = unsafe { RegGetValueW(HKEY_CLASSES_ROOT, &key, None, RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut c_void), Some(&mut len)) };
+    if read.is_err() {
+        return false;
+    }
+    let text = String::from_utf16_lossy(&buf[..(len as usize / 2).saturating_sub(1).min(buf.len())]).to_lowercase();
+    text.trim().rsplit(['\\', '/']).next().is_some_and(|name| name.starts_with("wrfe_dialog"))
+}
+
 #[implement(IClassFactory)]
 struct Factory {
     save: bool,
@@ -1709,7 +1733,7 @@ impl IClassFactory_Impl for Factory_Impl {
         };
         let why = if crate::says_yes(std::env::var("WRFE_WINDOWS_DIALOG").ok().as_deref()) {
             Some("WRFE_WINDOWS_DIALOG")
-        } else if safety::data_dir().is_some_and(|d| safety::switched_off(&d)) {
+        } else if switched_off(self.save) {
             Some("WRFE is switched off")
         } else {
             listed().then_some("built in or listed by the user")

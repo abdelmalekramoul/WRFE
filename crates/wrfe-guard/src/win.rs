@@ -57,7 +57,6 @@ struct Colors {
     soft: u32,
     accent: u32,
     on_accent: u32,
-    hover: u32,
     good: u32,
     bad: u32,
     warn: u32,
@@ -65,11 +64,11 @@ struct Colors {
 }
 
 const LIGHT: Colors = Colors {
-    back: 0xF7F7F8, side: 0xEEEEF0, card: 0xFFFFFF, line: 0xDCDCE0, text: 0x1B1B1F, soft: 0x5A5A63, accent: 0xB8460E, on_accent: 0xFFFFFF, hover: 0xF0F0F2,
+    back: 0xF7F7F8, side: 0xEEEEF0, card: 0xFFFFFF, line: 0xDCDCE0, text: 0x1B1B1F, soft: 0x5A5A63, accent: 0xB8460E, on_accent: 0xFFFFFF,
     good: 0x1F7A4D, bad: 0xB42318, warn: 0x8A5A00, info: 0x3553C4,
 };
 const DARK: Colors = Colors {
-    back: 0x1C1C1F, side: 0x242428, card: 0x2A2A2E, line: 0x3E3E44, text: 0xF3F3F4, soft: 0xB9B9C2, accent: 0xEC8A52, on_accent: 0x1B1B1F, hover: 0x35353A,
+    back: 0x1C1C1F, side: 0x242428, card: 0x2A2A2E, line: 0x3E3E44, text: 0xF3F3F4, soft: 0xB9B9C2, accent: 0xEC8A52, on_accent: 0x1B1B1F,
     good: 0x57CB93, bad: 0xFF8A80, warn: 0xF2BF4E, info: 0x9DB2FF,
 };
 
@@ -85,7 +84,7 @@ impl Colors {
             };
             let (back, text, accent, on) = (c(COLOR_WINDOW), c(COLOR_WINDOWTEXT), c(COLOR_HIGHLIGHT), c(COLOR_HIGHLIGHTTEXT));
             return (
-                Colors { back, side: back, card: back, line: text, text, soft: text, accent, on_accent: on, hover: back, good: text, bad: text, warn: text, info: text },
+                Colors { back, side: back, card: back, line: text, text, soft: text, accent, on_accent: on, good: text, bad: text, warn: text, info: text },
                 false,
             );
         }
@@ -178,7 +177,7 @@ pub fn retry(title: &str, text: &str) -> bool {
 
 // ------------------------------------------------------------------------------------------------ drawing
 
-struct Pen(HDC, *mut GpGraphics);
+struct Pen(*mut GpGraphics);
 
 impl Pen {
     fn on(dc: HDC) -> Pen {
@@ -187,7 +186,7 @@ impl Pen {
             GdipCreateFromHDC(dc, &mut g);
             GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
         }
-        Pen(dc, g)
+        Pen(g)
     }
 
     fn argb(c: u32) -> u32 {
@@ -208,12 +207,12 @@ impl Pen {
             GdipClosePathFigure(path);
             let mut b: *mut GpSolidFill = std::ptr::null_mut();
             GdipCreateSolidFill(Self::argb(fill), &mut b);
-            GdipFillPath(self.1, b as *mut GpBrush, path);
+            GdipFillPath(self.0, b as *mut GpBrush, path);
             GdipDeleteBrush(b as *mut GpBrush);
             if let Some((c, width)) = line {
                 let mut p: *mut GpPen = std::ptr::null_mut();
                 GdipCreatePen1(Self::argb(c), width, UnitPixel, &mut p);
-                GdipDrawPath(self.1, p, path);
+                GdipDrawPath(self.0, p, path);
                 GdipDeletePen(p);
             }
             GdipDeletePath(path);
@@ -224,7 +223,7 @@ impl Pen {
         unsafe {
             let mut b: *mut GpSolidFill = std::ptr::null_mut();
             GdipCreateSolidFill(Self::argb(c), &mut b);
-            GdipFillEllipse(self.1, b as *mut GpBrush, r.x as f32, r.y as f32, r.w as f32, r.h as f32);
+            GdipFillEllipse(self.0, b as *mut GpBrush, r.x as f32, r.y as f32, r.w as f32, r.h as f32);
             GdipDeleteBrush(b as *mut GpBrush);
         }
     }
@@ -236,7 +235,7 @@ impl Pen {
             GdipSetPenStartCap(p, LineCapRound);
             GdipSetPenEndCap(p, LineCapRound);
             for s in points.windows(2) {
-                GdipDrawLine(self.1, p, s[0].0, s[0].1, s[1].0, s[1].1);
+                GdipDrawLine(self.0, p, s[0].0, s[0].1, s[1].0, s[1].1);
             }
             GdipDeletePen(p);
         }
@@ -274,7 +273,7 @@ impl Pen {
 
 impl Drop for Pen {
     fn drop(&mut self) {
-        unsafe { GdipDeleteGraphics(self.1) };
+        unsafe { GdipDeleteGraphics(self.0) };
     }
 }
 
@@ -430,7 +429,7 @@ fn draw_button(app: &App, d: &DRAWITEMSTRUCT) {
                 let mut p: *mut GpPen = std::ptr::null_mut();
                 let ink = if matches!(look, Look::Primary) { c.on_accent } else { c.text };
                 GdipCreatePen1(Pen::argb(ink), line * 1.5, UnitPixel, &mut p);
-                GdipDrawPath(pen.1, p, path);
+                GdipDrawPath(pen.0, p, path);
                 GdipDeletePen(p);
                 GdipDeletePath(path);
             }
@@ -739,7 +738,7 @@ fn pressed(hwnd: HWND, id: Id) {
         Id::Switch(i) => {
             let feature = Feature::ALL[i];
             let on = with(|app| app.view.status.on[i]) == Some(true);
-            let done = act::switch(&User, &env, feature, !on, &os::now().0, &os::windows());
+            let done = act::switch(&User, &env, feature, !on, &os::now().0, &os::windows(), &os::loads);
             if feature == Feature::Folders {
                 os::associations_changed();
             }
@@ -748,18 +747,29 @@ fn pressed(hwnd: HWND, id: Id) {
                 // (what was checked before is no longer true)
                 app.view.checks = Default::default();
                 if let Err(e) = done {
-                    app.view.note(Tone::Bad, W::ChangeFailed.of(lang).into(), e);
+                    let (title, text) = app.view.trouble(&e);
+                    app.view.note(Tone::Bad, title, text);
                 }
             });
             refresh();
         }
         Id::StopNow | Id::StartAgain => {
-            let done = act::stop_everywhere(&env, id == Id::StopNow);
+            let done = if id == Id::StopNow {
+                act::stop(&User, &env, false).map(|()| Vec::new())
+            } else {
+                act::go_on(&User, &env, &os::now().0, &os::windows(), &os::loads)
+            };
+            os::associations_changed();
             with(|app| {
                 app.view.note = None;
                 app.view.checks = Default::default();
-                if let Err(e) = done {
-                    app.view.note(Tone::Bad, W::ChangeFailed.of(lang).into(), e.to_string());
+                match done {
+                    Ok(t) if t.is_empty() => {}
+                    Ok(t) => {
+                        let text = app.view.troubles(&t);
+                        app.view.note(Tone::Bad, W::ChangeFailed.of(lang).into(), text);
+                    }
+                    Err(e) => app.view.note(Tone::Bad, W::ChangeFailed.of(lang).into(), e),
                 }
             });
             refresh();
@@ -1029,11 +1039,12 @@ pub fn run(env: Env, page: Option<&str>) -> i32 {
             Some("help") => Page::Help,
             _ => Page::Start,
         };
+        let never = env.never;
         let since = std::fs::read_to_string(since_file(&env)).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0);
         let app = App {
             hwnd: h,
             env,
-            view: View { lang, page, ..Default::default() },
+            view: View { lang, page, never, ..Default::default() },
             colors,
             fonts,
             scale,
@@ -1047,6 +1058,16 @@ pub fn run(env: Env, page: Option<&str>) -> i32 {
             since,
         };
         APP.with(|a| *a.borrow_mut() = Some(app));
+        // (a DLL that is registered and gone leaves every program without a file window: that comes before anything else)
+        let gone = wrfe_reg::rescue_now();
+        if !gone.is_empty() {
+            os::associations_changed();
+            with(|app| {
+                let files: Vec<&str> = gone.iter().map(|(_, f)| f.as_str()).collect();
+                let text = fill(W::FileMissingText.of(lang), &[&files.join(", ")]);
+                app.view.note(Tone::Bad, W::FileMissing.of(lang).into(), text);
+            });
+        }
         refresh();
         read_log();
         // in the middle of the screen, as large as fits

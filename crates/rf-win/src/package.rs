@@ -88,28 +88,6 @@ pub fn store_launcher() -> Option<std::path::PathBuf> {
     .clone()
 }
 
-/// The Run value that has the launcher look, at each sign-in, whether the package is still installed ([`store_launcher`];
-/// crates/rf-launcher/src/open.rs `CHECK_VALUE`). It is there only while the Store edition has changed something in Windows that
-/// an uninstall would leave behind (`needed`), and it does nothing while the package is installed.
-pub fn sync_uninstall_check(needed: bool) {
-    const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const VALUE: &str = "WRFE uninstall check";
-    if !is_packaged() {
-        return;
-    }
-    let Ok(run) = windows_registry::CURRENT_USER.create(RUN_KEY) else { return };
-    match store_launcher().filter(|_| needed) {
-        Some(launcher) => {
-            let command = format!("\"{}\" --uninstall-check", launcher.display());
-            if run.get_string(VALUE).ok().as_deref() != Some(command.as_str()) {
-                let _ = run.set_string(VALUE, &command);
-            }
-        }
-        None => {
-            let _ = run.remove_value(VALUE);
-        }
-    }
-}
 
 /// [`full_name`] is some: asked once, a process does not change package.
 pub fn is_packaged() -> bool {

@@ -10,6 +10,8 @@
 //! * `--uninstall`: ends WRFE, puts Windows back, checks that. Not 0: the files must stay.
 //! * `--on <what>`, `--off <what>`: `dialogs64`, `dialogs32`, `folders`, `startup`, or several with commas.
 //! * `--restore`: everything exactly as it was before WRFE.
+//! * `--stop`, `--go-on`: stops WRFE everywhere for a while, and starts what was on again.
+//! * `--watch`: the look at each sign-in. A file window that Windows cannot load WRFE's DLL for any more is given back to Windows.
 //! * `--status`: how things stand, as text on the standard output.
 //!
 //! `--quiet` with any of them: no message boxes.
@@ -39,8 +41,10 @@ fn run() -> i32 {
     let has = |a: &str| args.iter().any(|x| x == a);
     let after = |a: &str| args.iter().position(|x| x == a).and_then(|i| args.get(i + 1)).cloned();
     let quiet = has("--quiet");
-    let Some(env) = act::Env::of_this_program() else { return 3 };
+    let Some(mut env) = act::Env::of_this_program() else { return 3 };
+    env.never = os::never();
     let lang = win::language(&env);
+    let view = pages::View { lang, never: env.never, ..Default::default() };
     let tell = |text: &str| {
         if !quiet {
             win::message(words::W::AppTitle.of(lang), text);
@@ -50,19 +54,53 @@ fn run() -> i32 {
     let (now, stamp) = os::now();
     let exe = env.files.join("WRFE.exe");
     if has("--before-update") {
-        // (programs that are open get Windows' own window while the files are changed)
-        let _ = act::stop_everywhere(&env, true);
+        // (every program gets Windows' own window while the files are changed)
+        if let Err(e) = act::stop(&User, &env, true) {
+            tell(&format!("{}\n\n{e}", words::W::ChangeFailed.of(lang)));
+            return 1;
+        }
         while !os::quit_wrfe(&exe) {
             if quiet || !win::retry(words::W::AppTitle.of(lang), words::W::CannotQuit.of(lang)) {
-                let _ = act::stop_everywhere(&env, false);
+                let _ = act::go_on(&User, &env, &now, &os::windows(), &os::loads);
                 return 2;
             }
         }
         return 0;
     }
     if has("--install") {
-        return match act::install(&User, &env, &now, &os::windows()) {
-            Ok(()) => 0,
+        return match act::install(&User, &env, &now, &os::windows(), &os::loads) {
+            Ok(trouble) => {
+                os::associations_changed();
+                if !trouble.is_empty() {
+                    tell(&view.troubles(&trouble));
+                }
+                0
+            }
+            Err(e) => {
+                tell(&format!("{}\n\n{e}", words::W::ChangeFailed.of(lang)));
+                1
+            }
+        };
+    }
+    if has("--watch") {
+        // (once the sign-in is over)
+        std::thread::sleep(std::time::Duration::from_secs(8));
+        let gone = act::look_after(&User, &env, &os::loads);
+        if !gone.is_empty() {
+            os::associations_changed();
+            tell(&view.gave_back(&gone));
+        }
+        return 0;
+    }
+    if has("--stop") || has("--go-on") {
+        let done = if has("--stop") { act::stop(&User, &env, false).map(|()| Vec::new()) } else { act::go_on(&User, &env, &now, &os::windows(), &os::loads) };
+        os::associations_changed();
+        return match done {
+            Ok(t) if t.is_empty() => 0,
+            Ok(t) => {
+                tell(&view.troubles(&t));
+                1
+            }
             Err(e) => {
                 tell(&format!("{}\n\n{e}", words::W::ChangeFailed.of(lang)));
                 1
@@ -71,10 +109,10 @@ fn run() -> i32 {
     }
     if has("--uninstall") {
         // (first of all: from now on every program, also one that is open, uses Windows' own window)
-        let _ = act::stop_everywhere(&env, true);
+        let _ = act::stop(&User, &env, true);
         while !os::quit_wrfe(&exe) {
             if quiet || !win::retry(words::W::AppTitle.of(lang), words::W::CannotQuit.of(lang)) {
-                let _ = act::stop_everywhere(&env, false);
+                let _ = act::go_on(&User, &env, &now, &os::windows(), &os::loads);
                 return 2;
             }
         }
@@ -102,8 +140,9 @@ fn run() -> i32 {
                     return 1;
                 }
             };
-            if let Err(e) = act::switch(&User, &env, f, on, &now, &os::windows()) {
-                tell(&format!("{}\n\n{e}", words::W::ChangeFailed.of(lang)));
+            if let Err(e) = act::switch(&User, &env, f, on, &now, &os::windows(), &os::loads) {
+                os::associations_changed();
+                tell(&view.troubles(&[e]));
                 return 1;
             }
         }
@@ -127,7 +166,7 @@ fn run() -> i32 {
         };
     }
     if has("--status") {
-        let v = pages::View { status: act::status(&User, &env), ..Default::default() };
+        let v = pages::View { status: act::status(&User, &env), ..view };
         println!("{}", v.as_text(&os::windows()));
         match act::compare(&User, &env) {
             Ok(None) => println!("no saved copy: nothing was changed"),

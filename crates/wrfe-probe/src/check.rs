@@ -57,6 +57,22 @@ fn home_of(object: &IUnknown) -> String {
     }
 }
 
+/// Makes the two windows as any program does, and says where they came from.
+pub fn loads() -> Check {
+    com();
+    let mut c = Check { bits: usize::BITS, ..Default::default() };
+    for (class, name) in [(FileOpenDialog, "Open"), (FileSaveDialog, "Save")] {
+        let (from, note) = match unsafe { CoCreateInstance::<_, IUnknown>(&class, None, CLSCTX_INPROC_SERVER) } {
+            Ok(d) => (home_of(&d), String::new()),
+            Err(e) => (String::new(), format!("{} (0x{:08X})", e.message().trim(), e.code().0 as u32)),
+        };
+        c.commands.push(Step { name: name.into(), ok: note.is_empty(), note });
+        *(if class == FileOpenDialog { &mut c.open_from } else { &mut c.save_from }) = from;
+    }
+    c.ours = is_wrfe(&c.open_from) && is_wrfe(&c.save_from);
+    c
+}
+
 /// Windows' own window object, past any registration.
 fn windows_own(class: &GUID) -> Result<IFileDialog> {
     type Get = unsafe extern "system" fn(*const GUID, *const GUID, *mut *mut c_void) -> HRESULT;

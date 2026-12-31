@@ -58,12 +58,11 @@ pub fn apply_to(links: &[PathBuf], wanted: Option<&str>) -> usize {
     changed
 }
 
-/// [`apply_to`] the usual places ([`candidates`]) and our entries under "Open with" (issue 5789) and in Explorer's menu (issue 3416), and the shell is told when anything
-/// changed (it keeps icons in its cache). Returns how many shortcuts were changed.
+/// [`apply_to`] the usual places ([`candidates`]), and the shell is told when anything changed (it keeps icons in its cache). Returns how
+/// many shortcuts were changed. (Shortcuts only: what stands in the registry belongs to the setup program.)
 pub fn apply(wanted: Option<&str>) -> usize {
     let changed = apply_to(&candidates(), wanted);
-    let entry = crate::default_fm::set_app_icon(wanted, crate::default_fm::CLASSES) | crate::default_fm::set_menu_icon(wanted, crate::default_fm::CLASSES);
-    if changed > 0 || entry {
+    if changed > 0 {
         unsafe {
             use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
             SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None);
