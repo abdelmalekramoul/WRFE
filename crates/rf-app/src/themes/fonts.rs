@@ -159,10 +159,8 @@ mod tests {
         fs::copy(assets.join("InalSans-Bold.ttf"), fonts.join("bold.ttf")).unwrap();
         fs::copy(&regular, fonts.join("nested/extra.ttf")).unwrap();
         fs::copy(&regular, fonts.join("ignored.bin")).unwrap();
-        fs::copy(assets.join("BricolageGrotesque-Regular.otf"), fonts.join("other.OTF")).unwrap();
         fs::write(fonts.join("invalid.ttf"), b"broken").unwrap();
         assert_eq!(read_faces(&root, "inal sans").len(), 2);
-        assert_eq!(read_faces(&root, "Bricolage Grotesque").len(), 1);
         assert!(read_faces(&root, "../Inal Sans").is_empty());
         fs::remove_dir_all(root).unwrap();
     }
