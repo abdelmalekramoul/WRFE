@@ -375,7 +375,7 @@ const BIN_DELETE_QUIET_FLAGS: u32 = FOF_NOCONFIRMATION.0 | FOF_NOERRORUI.0 | FOF
 
 /// Flags for the elevation retry pass when the quiet pass hit an access-denied / elevation-required error on a
 /// protected item (such as a folder originally from `C:\ProgramData`, issue #4819): keeps `FOF_NOCONFIRMATION`
-/// because rustyfiles already confirmed, enables `FOFX_SHOWELEVATIONPROMPT`, and omits `FOF_NOERRORUI`/`FOF_SILENT`
+/// because WRFE already confirmed, enables `FOFX_SHOWELEVATIONPROMPT`, and omits `FOF_NOERRORUI`/`FOF_SILENT`
 /// so Windows can present its administrator / UAC elevation prompt.
 const BIN_DELETE_ELEVATE_FLAGS: u32 = FOF_NOCONFIRMATION.0 | FOFX_SHOWELEVATIONPROMPT.0;
 
@@ -391,9 +391,9 @@ pub fn delete_by_keys(keys: &[String]) -> anyhow::Result<()> {
     anyhow::ensure!(found.len() <= keys.len(), "more items matched than were asked for");
     // Through the shell's file engine, told not to ask: our own dialog has asked already. The bin's "delete" verb asked again in a
     // window of its own whatever the flags said (seen 2026-12-03: SEE_MASK_FLAG_NO_UI did not keep it away), with no owner, so it
-    // could open behind rustyfiles and look like an empty, frozen dialog (issue 870). The engine's own progress window is left out
+    // could open behind WRFE and look like an empty, frozen dialog (issue 870). The engine's own progress window is left out
     // too (FOF_SILENT): it still came up empty and frozen, as it opened on the shell thread, which does not paint while the engine
-    // works, and it took the foreground from rustyfiles (issue 870 again in 1.1.6; measured with the test below).
+    // works, and it took the foreground from WRFE (issue 870 again in 1.1.6; measured with the test below).
     // If that quiet pass hits an access-denied / elevation-required failure (e.g. a folder from ProgramData, issue #4819),
     // retry only the remaining items with `BIN_DELETE_ELEVATE_FLAGS` so Windows can ask for administrator rights.
     let root = Pidl(unsafe { SHGetKnownFolderIDList(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT.0 as u32, None)? });
@@ -511,7 +511,7 @@ impl BinWork {
     }
 
     fn try_for(ms: u32) -> Option<BinWork> {
-        let handle = unsafe { CreateMutexW(None, false, w!("Local\\rustyfiles-recycle-bin")) }.ok()?;
+        let handle = unsafe { CreateMutexW(None, false, w!("Local\\wrfe-recycle-bin")) }.ok()?;
         let got = unsafe { WaitForSingleObject(handle, ms) };
         // (abandoned: whoever held it ended in the middle, and its work with it)
         if got == WAIT_OBJECT_0 || got == WAIT_ABANDONED {
@@ -699,7 +699,7 @@ fn bin_letters() -> anyhow::Result<Vec<char>> {
 /// This user's bin folder on one drive, when there is one. The second result is false when the drive could not be checked.
 fn user_dir_on(l: char, sid: &str) -> (Option<PathBuf>, bool) {
     // a FAT or exFAT volume has no per-user bin folders: Windows puts the $I/$R files straight into X:\$Recycle.Bin (seen on an
-    // exFAT disk here, 2026-12-21), and the bin looked empty in rustyfiles while Explorer's was full (issue 4722)
+    // exFAT disk here, 2026-12-21), and the bin looked empty in WRFE while Explorer's was full (issue 4722)
     reading(l, format!("the volume {l}:"));
     let fs = crate::drives::label_and_fs_of(Path::new(&format!("{l}:\\"))).map(|(_, fs)| fs).unwrap_or_default();
     let dir = bin_dir_for(l, sid, &fs);

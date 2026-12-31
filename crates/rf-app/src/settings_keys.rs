@@ -1,6 +1,6 @@
 //! The settings that name the key of a command ("Text editor (F4)"). WHY (issue 6326): the key was fixed text, wrong once the
 //! command had another shortcut, and nothing said that it can be changed, or where. The key a command has now stands beside such a
-//! setting's title as a link to the command's row in Shortcuts in rustyfiles, and takes the old one's place in the setting's text.
+//! setting's title as a link to the command's row in Shortcuts in WRFE, and takes the old one's place in the setting's text.
 //!
 //! The texts themselves stay as they are, since the translations hang on them: the key is put in when the setting is drawn.
 
@@ -39,7 +39,7 @@ const ROWS: &[(&str, &[Key])] = &[
             },
         ],
     ),
-    ("rustyfiles'ı yeniden başlatmak açık pencereyi öne getirsin", &[Key { action: "NewWindow", spelled: &["Ctrl+N", "Strg+N"] }]),
+    ("WRFE'yi yeniden başlatmak açık pencereyi öne getirsin", &[Key { action: "NewWindow", spelled: &["Ctrl+N", "Strg+N"] }]),
     ("Kayıtlı oturumlar bu pencerede açılsın", REOPEN_TAB),
     ("Kullanılmayan sekmeleri kapat", REOPEN_TAB),
 ];
@@ -49,7 +49,7 @@ pub(crate) fn keys_of(title: &str) -> &'static [Key] {
     ROWS.iter().find(|(source, _)| crate::i18n::t(source) == title).map_or(&[], |(_, keys)| *keys)
 }
 
-/// What stands beside a setting's title for a command it names: the command's name in Shortcuts in rustyfiles, the keys it has now
+/// What stands beside a setting's title for a command it names: the command's name in Shortcuts in WRFE, the keys it has now
 /// as its row there shows them (both built-in ones: "Del / Ctrl+D"; `None` without a shortcut), and whether they are the user's own.
 #[derive(Debug, PartialEq)]
 pub(crate) struct Link {

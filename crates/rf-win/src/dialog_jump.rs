@@ -1,7 +1,7 @@
 //! Shortcut that takes Windows' own Open / Save window to a folder ([`set`], [`go`]).
 //!
-//! WHY: rustyfiles' own Open / Save window has Ctrl+G, but some programs keep Windows' (`rf_dialog::proto::BUILT_IN_WINDOWS_APPS`, the
-//! ones the user listed, and those that never ask for ours). The folder open in rustyfiles is a key away there too.
+//! WHY: WRFE's own Open / Save window has Ctrl+G, but some programs keep Windows' (`rf_dialog::proto::BUILT_IN_WINDOWS_APPS`, the
+//! ones the user listed, and those that never ask for ours). The folder open in WRFE is a key away there too.
 //!
 //! The window goes there by its ADDRESS BAR, as if the folder had been typed into it. WHY not by the file name box, the way the older
 //! programs of this kind go (a folder in that box and Open / Save pressed): the window reads the box when the button's message arrives,
@@ -184,7 +184,7 @@ fn is_file_dialog(h: HWND) -> bool {
     (address_box(&children).is_some() || up_button(&children).is_some()) && !crate::cliphist::paste::target_is_higher_integrity(h.0 as isize)
 }
 
-/// Whether rustyfiles itself opened it (Settings ask for a file here and there, DirectLook saves a picture from a process of its own): it
+/// Whether WRFE itself opened it (Settings ask for a file here and there, DirectLook saves a picture from a process of its own): it
 /// starts where it was told to.
 fn is_ours(h: isize) -> bool {
     let theirs = crate::shellhost::mode::owner_of(h);
@@ -229,7 +229,7 @@ fn tell(dialog: isize, why: Why) {
     }
 }
 
-/// The Open / Save window the user was in last, as long as it is open. Never one that asks for a folder, nor one of rustyfiles' own.
+/// The Open / Save window the user was in last, as long as it is open. Never one that asks for a folder, nor one of WRFE's own.
 pub fn used_last() -> Option<isize> {
     let h = USED.load(Ordering::Acquire);
     (h != 0 && unsafe { IsWindow(Some(HWND(h as *mut _))) }.as_bool()).then_some(h)
@@ -638,7 +638,7 @@ pub struct Limit {
     behind: bool,
 }
 
-/// The Open / Save window used last, taken along to the folder the user has just gone to in rustyfiles, which is in front of it.
+/// The Open / Save window used last, taken along to the folder the user has just gone to in WRFE, which is in front of it.
 ///
 /// WHY at once and not when the user is back in it: Enter pressed there in the moment it changes may go to either folder. Behind, that
 /// moment is over before they come. Neither the keyboard nor the place in front is taken from the window they are in.
@@ -717,7 +717,7 @@ pub fn go(dialog: isize, folder: &Path, opened: Option<Opened>) -> anyhow::Resul
 /// message). Waits for the process that does it: not for the interface's thread.
 ///
 /// WHY a process of its own: a box of the other program is switched off meanwhile, for some milliseconds, or for as long as a drive that
-/// slept needs. If rustyfiles were closed or ended in that moment, the box would stay off as long as the window is open. A process that
+/// slept needs. If WRFE were closed or ended in that moment, the box would stay off as long as the window is open. A process that
 /// does nothing else is not closed with it. Should that process be ended itself, the box is switched on again here.
 ///
 /// `limit`: [`Limit`], with the time that is left.
@@ -725,7 +725,7 @@ fn go_once(dialog: isize, folder: &Path, limit: Option<(Duration, u64, bool)>) -
     use std::os::windows::process::CommandExt;
     let exe = std::env::current_exe()?;
     // (only the file manager's exe answers the argument: another one would show a window)
-    if !exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case("rustyfiles.exe")) {
+    if !exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case("WRFE.exe")) {
         anyhow::bail!("not the file manager's process");
     }
     if !fits(folder) {
@@ -773,7 +773,7 @@ pub fn helper_main(args: &[std::ffi::OsString]) -> i32 {
     };
     let Some(dialog) = dialog.to_str().and_then(|d| d.parse::<isize>().ok()) else { return 1 };
     // one at a time for a window: the keys pressed again while it is on its way
-    let name: Vec<u16> = format!("Local\\rustyfiles-dialog-jump-{dialog}").encode_utf16().chain([0]).collect();
+    let name: Vec<u16> = format!("Local\\wrfe-dialog-jump-{dialog}").encode_utf16().chain([0]).collect();
     // (kept until the process ends)
     let mine = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) };
     if mine.is_err() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {

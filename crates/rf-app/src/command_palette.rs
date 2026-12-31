@@ -79,7 +79,7 @@ fn commands() -> Vec<Cmd> {
         cmd!("Yeni metin belgesi", "", L::FilePlus, NewTextFile),
         cmd!("Yenile", "F5", L::RotateCw, Refresh),
         cmd!("Ağ sürücüsüne bağlan…", "", L::Network, MapNetworkDrive),
-        cmd!("rustyfiles'ı yeniden başlat", "Ctrl+Alt+Shift+R", L::RotateCw, RestartApp),
+        cmd!("WRFE'yi yeniden başlat", "Ctrl+Alt+Shift+R", L::RotateCw, RestartApp),
         cmd!("Oturumu kaydet…", "", L::Save, SaveSession),
         cmd!("Ağ sürücüsü bağlantısını kes…", "", L::Network, DisconnectNetworkDrive),
         cmd!("Geri", "Alt+←", L::ArrowLeft, GoBack),
@@ -630,7 +630,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn visits() -> Vec<Visit> {
-        [r"D:\Projeler\rustyfiles", r"C:\Users\me\Downloads", r"C:\Windows"]
+        [r"D:\Projeler\WRFE", r"C:\Users\me\Downloads", r"C:\Windows"]
             .iter()
             .enumerate()
             .map(|(i, p)| Visit { path: PathBuf::from(p), last_ms: 10 - i as i64, count: 1 })
@@ -651,7 +651,7 @@ mod tests {
         assert_eq!(&*refresh.shown_keys(&bindings), "F5");
         assert!(close.shown_keys(&bindings).is_empty());
         bindings.record("f8", "Refresh");
-        bindings.record("alt-shift-k", "rustyfiles::CloseDuplicateTabs");
+        bindings.record("alt-shift-k", "wrfe::CloseDuplicateTabs");
         assert_eq!(&*refresh.shown_keys(&bindings), "F8");
         assert_eq!(&*close.shown_keys(&bindings), "Alt+Shift+K");
         bindings.record(&crate::keymap_editor::cleared_key("Refresh"), "Refresh");
@@ -711,15 +711,15 @@ mod tests {
     fn folder_mode_lists_past_folders_only_most_recent_first() {
         let (cmds, v) = (commands(), visits());
         let all = filter(PaletteMode::Folders, &cmds, &v, "");
-        assert_eq!(folders(&all), [r"D:\Projeler\rustyfiles", r"C:\Users\me\Downloads", r"C:\Windows"]);
+        assert_eq!(folders(&all), [r"D:\Projeler\WRFE", r"C:\Users\me\Downloads", r"C:\Windows"]);
         assert_eq!(all.len(), 3, "no commands");
-        assert_eq!(folders(&filter(PaletteMode::Folders, &cmds, &v, "rusty")), [r"D:\Projeler\rustyfiles"]);
+        assert_eq!(folders(&filter(PaletteMode::Folders, &cmds, &v, "rusty")), [r"D:\Projeler\WRFE"]);
     }
 
     /// Discussion 1101: words separated by spaces each have to match the tab's name or its path, in any order.
     #[test]
     fn a_tab_is_found_by_several_words_in_any_order() {
-        let path = r"D:\rustyfiles\Hello World";
+        let path = r"D:\WRFE\Hello World";
         assert!(tab_score("Hello World", path, "llo rld tyf").is_some());
         assert!(tab_score("Hello World", path, "tyf llo").is_some(), "any order");
         assert!(tab_score("Hello World", path, "llo xyz").is_none(), "every word must match");

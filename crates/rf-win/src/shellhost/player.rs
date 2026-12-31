@@ -66,7 +66,7 @@ struct Sound {
 }
 
 /// The programs a key may go to, the best first: those that play now, then the one the last key went to (it was paused by that key, so
-/// it is silent now), then the other silent ones. rustyfiles' own sounds are no player to skip a track in.
+/// it is silent now), then the other silent ones. WRFE's own sounds are no player to skip a track in.
 fn order(sounds: &[Sound], last: Option<&Path>, own: Option<&Path>) -> Vec<PathBuf> {
     let same = |a: &Path, b: &Path| a.as_os_str().eq_ignore_ascii_case(b.as_os_str());
     let playing = sounds.iter().filter(|s| s.active);
@@ -205,9 +205,9 @@ mod tests {
     }
 
     #[test]
-    fn rustyfiles_itself_is_no_player_and_a_program_is_there_once() {
-        let own = Path::new(r"C:\rf\rustyfiles.exe");
-        let all = [sound(r"C:\RF\rustyfiles.exe", true), sound(r"C:\a\chrome.exe", true), sound(r"C:\a\chrome.exe", false)];
+    fn wrfe_itself_is_no_player_and_a_program_is_there_once() {
+        let own = Path::new(r"C:\rf\WRFE.exe");
+        let all = [sound(r"C:\RF\WRFE.exe", true), sound(r"C:\a\chrome.exe", true), sound(r"C:\a\chrome.exe", false)];
         assert_eq!(order(&all, None, Some(own)), [Path::new(r"C:\a\chrome.exe")]);
         assert!(order(&[], Some(own), Some(own)).is_empty());
     }

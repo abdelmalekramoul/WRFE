@@ -154,7 +154,7 @@ windows = { version = "0.62", features = [
     # the dock's notification panel: UserNotificationListener (the list other apps have posted, read-only polling) and the app behind each
     "UI_Notifications",
     "UI_Notifications_Management",
-    # Windows' own question whether to pin rustyfiles to the taskbar (rf-win taskbar_pin.rs)
+    # Windows' own question whether to pin WRFE to the taskbar (rf-win taskbar_pin.rs)
     "UI_Shell",
     # our own toasts (Ferry's questions and arrivals: rf-win toast_post.rs)
     "Data_Xml_Dom",
@@ -223,7 +223,7 @@ debug = false
 # Iterating on optimized builds: release without LTO, incremental. A one-line change in rf-app
 # took 144 s with --release (thin LTO links the two exes) against ~10 s in dev (measured by the
 # rustbuilder session). Speed numbers and published builds still come from --release.
-#   cargo build --profile fast -p rf-app   →   target/fast/rustyfiles.exe
+#   cargo build --profile fast -p rf-app   →   target/fast/WRFE.exe
 [profile.fast]
 inherits = "release"
 lto = false

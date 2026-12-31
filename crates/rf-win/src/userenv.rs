@@ -1,7 +1,7 @@
 //! The user's environment variables, read again when they change (issue 3818).
 //!
 //! A program started from here inherits this process's environment. Explorer reads the user's variables again when they are edited;
-//! without that a script double-clicked in rustyfiles sees the values from the moment rustyfiles started, however often they are
+//! without that a script double-clicked in WRFE sees the values from the moment WRFE started, however often they are
 //! changed. So the two registry keys that hold them are watched and what changed there is applied to this process.
 
 use std::collections::HashMap;

@@ -231,7 +231,7 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Vec<Bookmark>) + 'static) {
     cx.refresh_windows();
 }
 
-/// The bookmarks of folders and files follow a rename or a move made in rustyfiles, as the pins do (`places::pins_follow`): the
+/// The bookmarks of folders and files follow a rename or a move made in WRFE, as the pins do (`places::pins_follow`): the
 /// (old, new) paths of one batch.
 pub fn follow(cx: &mut App, pairs: &[(PathBuf, PathBuf)]) {
     ensure_loaded(cx);

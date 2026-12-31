@@ -1,10 +1,10 @@
-//! rustyfiles as the Open / Save dialog. This DLL is registered (per user, HKCU) as the COM
+//! WRFE as the Open / Save dialog. This DLL is registered (per user, HKCU) as the COM
 //! server of Windows' FileOpenDialog and FileSaveDialog classes, so apps that ask Windows for
 //! the common file dialog load it.
 //!
 //! Each object wraps Windows' real dialog (taken straight from comdlg32.dll, whatever the
 //! registry says): every call the app makes is recorded and passed on to it. `Show` asks
-//! rustyfiles (see `ipc`); if the app added its own controls to the dialog, or rustyfiles
+//! WRFE (see `ipc`); if the app added its own controls to the dialog, or WRFE
 //! can't be reached, the real dialog is shown instead, already set up exactly as the app asked.
 
 #![allow(non_snake_case)]
@@ -15,22 +15,22 @@ pub mod proto;
 #[cfg_attr(test, allow(dead_code))]
 mod ipc;
 
-/// One line to `%LOCALAPPDATA%/rustyfiles/dialog.log` (kept under 256 KB): which app asked,
-/// whether rustyfiles answered, and how the app read the result. For diagnosing apps.
+/// One line to `%LOCALAPPDATA%/WRFE/dialog.log` (kept under 256 KB): which app asked,
+/// whether WRFE answered, and how the app read the result. For diagnosing apps.
 #[cfg(windows)]
 pub(crate) fn log(line: &str) {
     use std::io::Write;
     let Some(base) = std::env::var_os("LOCALAPPDATA") else { return };
-    let dir = std::path::PathBuf::from(base).join("rustyfiles");
+    let dir = std::path::PathBuf::from(base).join("WRFE");
     let path = dir.join("dialog.log");
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > 256 << 10) {
         let _ = std::fs::remove_file(&path);
     }
-    // (no folder is made: after an uninstall this DLL may still be asked, and must not bring rustyfiles' folder back)
+    // (no folder is made: after an uninstall this DLL may still be asked, and must not bring WRFE's folder back)
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
         let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         let app = std::env::current_exe().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_default();
-        let _ = writeln!(f, "{secs} {app}[{}] dll {}-{} {line}", std::process::id(), env!("CARGO_PKG_VERSION"), env!("RUSTYFILES_COMMIT"));
+        let _ = writeln!(f, "{secs} {app}[{}] dll {}-{} {line}", std::process::id(), env!("CARGO_PKG_VERSION"), env!("WRFE_COMMIT"));
     }
 }
 
@@ -142,7 +142,7 @@ mod com {
 
     /// The picked paths as an item array, each item made as [`item_for`] makes one: a real item of the file system.
     ///
-    /// WHY (issue 1107: Free Download Manager, a Qt 6 app, took no folder from rustyfiles' picker: "dialog.log: GetResults -> ok",
+    /// WHY (issue 1107: Free Download Manager, a Qt 6 app, took no folder from WRFE's picker: "dialog.log: GetResults -> ok",
     /// and the path box kept the old folder). The array was made of bare ID lists (`SHSimpleIDListFromPath`), which carry no
     /// attributes: Qt's dialog code asks each item whether it is a file system item (SFGAO_FILESYSTEM) before it reads its path, got
     /// no, and read nothing. Windows' own dialog gives real items, as `GetResult` here already did (print drivers check the same).
@@ -194,7 +194,7 @@ mod com {
         sinks: Vec<(u32, IFileDialogEvents)>,
         /// The properties the app gave with SetProperties (a save dialog hands them back).
         properties: Option<IPropertyStore>,
-        /// Picked in rustyfiles (None: not shown by us, the real dialog has the answer).
+        /// Picked in WRFE (None: not shown by us, the real dialog has the answer).
         result: Option<Vec<String>>,
         /// While the app's event sinks are asked what they do with a selection (`folder_label`): the path that is "selected".
         probe: Option<String>,
@@ -437,7 +437,7 @@ mod com {
                 }
             }
             let _shown = Shown(&self.st);
-            let off = std::env::var_os("RUSTYFILES_DIALOG_OFF").is_some();
+            let off = std::env::var_os("WRFE_DIALOG_OFF").is_some();
             let controls = self.st.borrow().customized.join(", ");
             if off || !controls.is_empty() {
                 crate::log(&format!("show: Windows' dialog (the program's own controls: {controls})"));
@@ -491,8 +491,8 @@ mod com {
                 }
             }
             let Some(mut resp) = answer else {
-                // rustyfiles couldn't help: Windows' dialog, set up as the app asked
-                crate::log(&format!("show: no answer from rustyfiles ({:?}), Windows' dialog", req.mode));
+                // WRFE couldn't help: Windows' dialog, set up as the app asked
+                crate::log(&format!("show: no answer from WRFE ({:?}), Windows' dialog", req.mode));
                 return unsafe { self.real.Show(Some(owner)) };
             };
             // A cancel is only the user's dismissal, and a success with no path is no answer at all (see `proto::pick_end`):
@@ -585,7 +585,7 @@ mod com {
     // of the app"). WPF's dialog code asks for the dialog's window in OnFileOk (`(IOleWindow)dialog`, the parent of its overwrite
     // question) before it reads the result. Our object had no IOleWindow: the cast threw, OnFileOk failed, the failure was taken as
     // "accepted" (Chrome answers E_NOTIMPL), and WPF, which had read nothing, gave the app the name the app had put in itself, with
-    // no folder. Windows' dialog object has the interface. While rustyfiles is picking, the "dialog window" is the app's own window
+    // no folder. Windows' dialog object has the interface. While WRFE is picking, the "dialog window" is the app's own window
     // that owns it; otherwise Windows' dialog answers.
     impl windows::Win32::System::Ole::IOleWindow_Impl for Dialog_Impl {
         fn GetWindow(&self) -> Result<HWND> {
@@ -827,7 +827,7 @@ mod com {
         }
         fn GetProperties(&self) -> Result<IPropertyStore> {
             trace("GetProperties");
-            // Picked in rustyfiles: the real dialog was never shown and has none to give (it
+            // Picked in WRFE: the real dialog was never shown and has none to give (it
             // fails, and "Microsoft Print to PDF", which asks for them, then gave up on the file
             // and fell back to its "Print to file" prompt). The app's own properties, else an
             // empty store: nothing was edited.
@@ -849,7 +849,7 @@ mod com {
 
     /// What Windows' dialog tells the app's event sink, passed on with the dialog the app holds (this wrapper) in place of Windows' own
     /// object. An app that keeps its state per dialog (or compares the dialog it is told about with its own) did not recognise
-    /// Windows' object: issue 163, SolidWorks' "Save as PDF" (its own controls, so Windows' dialog was shown) failed with rustyfiles
+    /// Windows' object: issue 163, SolidWorks' "Save as PDF" (its own controls, so Windows' dialog was shown) failed with WRFE
     /// installed. The custom controls' events (`IFileDialogControlEvents`) go the same way when the app's sink takes them.
     ///
     /// `me` and `me_custom` are not counted references: the wrapper owns Windows' dialog, which owns this relay, so the wrapper outlives
@@ -924,7 +924,7 @@ mod com {
     }
 
     /// Every control the app adds marks the dialog as one only Windows' own can show, and is named in the log: which control it is
-    /// decides whether the rustyfiles picker could do without it (issue 6241, Edge's upload dialog).
+    /// decides whether the WRFE picker could do without it (issue 6241, Edge's upload dialog).
     macro_rules! custom {
         ($self:ident, $mark:expr, $call:expr) => {{
             let mark: Option<String> = $mark;
@@ -1099,7 +1099,7 @@ mod com {
             for exe in ["explorer.exe", "EXPLORER.EXE", "sihost.exe", "StartMenuExperienceHost.exe", "SearchHost.exe"] {
                 assert!(is_shell(exe), "{exe}");
             }
-            for exe in ["notepad.exe", "chrome.exe", "WhatsApp.Root.exe", "rustyfiles.exe", "explorer.exe.bak", ""] {
+            for exe in ["notepad.exe", "chrome.exe", "WhatsApp.Root.exe", "WRFE.exe", "explorer.exe.bak", ""] {
                 assert!(!is_shell(exe), "{exe}");
             }
         }
@@ -1141,7 +1141,7 @@ mod com {
         }
 
         thread_local! {
-            /// What "rustyfiles" answers the next Show with.
+            /// What "WRFE" answers the next Show with.
             pub static CANNED: RefCell<Option<crate::proto::Response>> = const { RefCell::new(None) };
         }
 
@@ -1257,7 +1257,7 @@ mod com {
             // (no owner window: the "dialog window" is then the null window, as the app's own would be)
             unsafe { dialog.Show(None).unwrap() };
             let (_, path) = got.borrow().clone().expect("OnFileOk ran and read the result");
-            assert_eq!(path, picked, "the app gets the path picked in rustyfiles, not its own default name");
+            assert_eq!(path, picked, "the app gets the path picked in WRFE, not its own default name");
             // outside Show, Windows' dialog answers (it has no window: an error, not a stale owner)
             let _ = unsafe { dialog.cast::<IOleWindow>().unwrap().GetWindow() };
         }
@@ -1345,7 +1345,7 @@ mod com {
             }
         }
 
-        /// Issue 1107: a folder picked in rustyfiles reaches a Qt 6 app (Free Download Manager), which knows the folder only from
+        /// Issue 1107: a folder picked in WRFE reaches a Qt 6 app (Free Download Manager), which knows the folder only from
         /// OnFolderChanging; a file picked tells the folder it is in.
         #[test]
         fn a_qt_app_is_told_the_folder_of_the_pick_before_on_file_ok() {
@@ -1506,20 +1506,20 @@ mod com {
     //   without it.
     // * SLDWORKS.exe: SolidWorks' "Save as PDF" failed with the wrapper in between, although Windows' dialog itself was shown (it adds
     //   its own controls) (issue 163: "Corrupts the ability of my CAD software from being able to save a drawing as a pdf").
-    // * WindowsTerminal.exe: Terminal crashed a few seconds after its icon picker opened rustyfiles' window (issue 1162: Windows 11
+    // * WindowsTerminal.exe: Terminal crashed a few seconds after its icon picker opened WRFE's window (issue 1162: Windows 11
     //   24H2 26100.9711, Terminal 1.25; "Application Error" in Windows.UI.Xaml.dll, exception 0xC000027B, a stowed exception of
     //   XAML's, while our window was up and the app's thread waited in Show). The same calls made by a plain program here pick and
     //   return normally, so it is something of Terminal's XAML while its UI thread pumps inside our Show. Until that is found, Terminal
     //   keeps Windows' dialog.
     // * dia.exe: Dia from the Store showed no dialog at all on an upload button while the wrapper was in between (issue 2979). Edge
-    //   on the same PC opened rustyfiles fine. The reporter put dia.exe on the Windows dialog list by hand and uploads worked again.
+    //   on the same PC opened WRFE fine. The reporter put dia.exe on the Windows dialog list by hand and uploads worked again.
     //   Until the wrapper works inside Dia it keeps the Windows dialog.
     // * reaper.exe: REAPER closed with no crash log on Ctrl+S in a new project while the dialog was on (1.3.0-beta.1, Windows 11 24H2
     //   26100.9711, Discord "Reaper crash when this setting is on", 2026-12-16), and saved normally with the dialog off. REAPER is not
     //   here to find where it fails, so until then it keeps the Windows dialog.
     // * firefox.exe: with the wrapper in between, Firefox's file picker fails before it asks: the upload button and Save Image As
-    //   show Firefox's own "The Windows file dialog could not be opened" bar and the rustyfiles picker never appears (issues 2724
-    //   and 2809, rustyfiles 1.2.2; dragging the file from rustyfiles works). Firefox picked fine on a PC here, and no dialog.log
+    //   show Firefox's own "The Windows file dialog could not be opened" bar and the WRFE picker never appears (issues 2724
+    //   and 2809, WRFE 1.2.2; dragging the file from WRFE works). Firefox picked fine on a PC here, and no dialog.log
     //   from a failing one has said which step stops yet. Until it does, Firefox keeps the Windows dialog.
     // (the list is proto::BUILT_IN_WINDOWS_APPS: Settings shows it and can switch one off, issue 3325)
 
@@ -1532,7 +1532,7 @@ mod com {
     /// Windows' own shell processes: they get Windows' class straight from comdlg32.dll, so none of our code runs in them. With the
     /// dialog registered, explorer.exe and sihost.exe crashed again and again on one PC from 1.0.7 on, which took down the Start menu, the
     /// taskbar and packaged apps; with only the dialog turned off they ran normally (issue 977). The shell has no Open / Save dialog a
-    /// user would want rustyfiles in, so it is never wrapped there.
+    /// user would want WRFE in, so it is never wrapped there.
     const SHELL: [&str; 12] = [
         "explorer.exe",
         "sihost.exe",
@@ -1577,9 +1577,9 @@ mod com {
                 let text = crate::proto::windows_apps_path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
                 crate::proto::keeps_windows_dialog(&text, &exe)
             };
-            let env_bypass = || crate::env_bypass_enabled(std::env::var("RUSTYFILES_WINDOWS_DIALOG").ok().as_deref());
+            let env_bypass = || crate::env_bypass_enabled(std::env::var("WRFE_WINDOWS_DIALOG").ok().as_deref());
             if let Some(app) = env_bypass()
-                .then_some("RUSTYFILES_WINDOWS_DIALOG")
+                .then_some("WRFE_WINDOWS_DIALOG")
                 .or_else(|| listed().then_some("built in or listed by the user"))
             {
                 crate::log(&format!("create: {app}, Windows' dialog"));
@@ -1636,7 +1636,7 @@ mod com {
     const _: (HRESULT, HRESULT) = (S_OK, E_NOINTERFACE);
 }
 
-/// Whether `RUSTYFILES_WINDOWS_DIALOG` enables native Windows dialogs for this process and its children.
+/// Whether `WRFE_WINDOWS_DIALOG` enables native Windows dialogs for this process and its children.
 #[cfg(any(windows, test))]
 pub(crate) fn env_bypass_enabled(val: Option<&str>) -> bool {
     val.map(str::trim).is_some_and(|v| v.eq_ignore_ascii_case("1") || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("yes") || v.eq_ignore_ascii_case("on"))

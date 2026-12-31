@@ -1,4 +1,4 @@
-//! Persistent user settings (%APPDATA%\rustyfiles\settings.toml) as a GPUI global: the values, their defaults, reading, migrating
+//! Persistent user settings (%APPDATA%\WRFE\settings.toml) as a GPUI global: the values, their defaults, reading, migrating
 //! and writing the file. What a change DOES in the program (`apply_side_effects`, `update`) stays in rf-app's `settings.rs`.
 
 #[cfg(target_os = "linux")]
@@ -747,13 +747,13 @@ pub struct MenuPrefs {
     /// A right click opens Windows' classic menu (the one Shift+right-click gives) instead of ours: for those who set Windows 11 to
     /// the classic menu everywhere (Discord, 2026-11-29).
     pub always_classic: bool,
-    /// Always use a classic-style menu rendered by rustyfiles itself (quick buttons as text rows, classic shell commands
-    /// inlined without "Show more options"), keeping rustyfiles' own theme, Liquid Glass, and animations.
+    /// Always use a classic-style menu rendered by WRFE itself (quick buttons as text rows, classic shell commands
+    /// inlined without "Show more options"), keeping WRFE's own theme, Liquid Glass, and animations.
     pub classic_style: bool,
-    /// Shift+right-click opens Windows' classic menu, as it did until issue 833 (off: rustyfiles' menu with every command, which the
+    /// Shift+right-click opens Windows' classic menu, as it did until issue 833 (off: WRFE's menu with every command, which the
     /// settings and tips had promised).
     pub shift_classic: bool,
-    /// A right click on Home's recent items opens rustyfiles' own menu, as on any file, instead of Windows' (issue 594).
+    /// A right click on Home's recent items opens WRFE's own menu, as on any file, instead of Windows' (issue 594).
     pub home_recent_own_menu: bool,
     /// An item's menu is built in the background once the pointer rests on it, so that a right click on it opens at once (the
     /// shell's handlers then run for items never right-clicked too).
@@ -1056,7 +1056,7 @@ pub enum NarrowPreviewMode {
     Normal,
 }
 
-/// Which Office files the preview pane shows as rustyfiles' own reading of them (`preview_office_reader`).
+/// Which Office files the preview pane shows as WRFE's own reading of them (`preview_office_reader`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OfficeReader {
@@ -1115,11 +1115,11 @@ pub struct Settings {
     /// Where the Open/Save window of other apps opens (issue 1022): centered on the monitor of the app that asked, or at the
     /// top-left of that monitor's work area.
     pub dialog_placement: DialogPlacement,
-    /// Open / Save dialogs start in the active rustyfiles window's folder ahead of the folder sent by the calling app,
+    /// Open / Save dialogs start in the active WRFE window's folder ahead of the folder sent by the calling app,
     /// while still respecting per-app pinned folders (issue 5544).
     /// Off by default to preserve per-app remembered folders.
     pub dialog_auto_jump: bool,
-    /// The folders open in rustyfiles' windows come into our Open / Save window as tabs (issue 226). Off: only the tab it starts in (issue 7446).
+    /// The folders open in WRFE's windows come into our Open / Save window as tabs (issue 226). Off: only the tab it starts in (issue 7446).
     pub dialog_open_tabs: bool,
     pub sidebar_open: bool,
     /// The sidebar as a narrow strip of icons (drag it narrow to get there).
@@ -1248,7 +1248,7 @@ pub struct Settings {
     /// The Properties window's size (logical px) as the user last left it; `None`: the default size (`properties_view::DEFAULT_SIZE`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub props_size: Option<[f32; 2]>,
-    /// The icon file of rustyfiles' own shortcuts (Start menu, desktop, taskbar pin); `None`: the program's own (`rf_win::app_icon`).
+    /// The icon file of WRFE's own shortcuts (Start menu, desktop, taskbar pin); `None`: the program's own (`rf_win::app_icon`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_icon: Option<String>,
     /// The pane's height at the bottom (drag its top edge). Written only once the user has moved it.
@@ -1258,7 +1258,7 @@ pub struct Settings {
     /// only once the user has moved it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview_picture_height: Option<f32>,
-    /// The file's details under its preview (type, size, dates, location, the hash button). Asked for on the rustyfiles Discord: "Hope
+    /// The file's details under its preview (type, size, dates, location, the hash button). Asked for on the WRFE Discord: "Hope
     /// the Properties can have an option to hide".
     pub preview_details: bool,
     /// An RGB histogram of the picture displayed in the right pane.
@@ -1304,7 +1304,7 @@ pub struct Settings {
     /// (right click > Hide), like "Hidden drives"".
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hidden_places: Vec<String>,
-    /// The accent colour of rustyfiles as "#RRGGBB"; empty: Windows' own accent (Settings > Appearance).
+    /// The accent colour of WRFE as "#RRGGBB"; empty: Windows' own accent (Settings > Appearance).
     pub accent_color: String,
     /// A light wash of the accent colour over parts of the window's top, each on its own switch (Settings › Appearance › Theme): the
     /// selected tab, the address bar and the command bar. All off. A user asked on 2026-12-14 for "accent colour in the header or a
@@ -1313,7 +1313,7 @@ pub struct Settings {
     pub accent_address_bar: bool,
     pub accent_commandbar: bool,
     /// The user's own programs for kinds of files (Settings > File types; `rf_core::openrules`): the first program of a list opens
-    /// such a file on a double click, all of them stand first under "Open with". Only rustyfiles follows them.
+    /// such a file on a double click, all of them stand first under "Open with". Only WRFE follows them.
     pub open_rules: Vec<rf_core::openrules::OpenRule>,
     /// Whether a file Windows opens in one of its own packaged apps (Photos, Media Player) goes to that app on its own, without its
     /// folder (Settings › File types; issues 936 and 1449). Off: the app is told about the folder's other pictures, so Previous and
@@ -1321,7 +1321,7 @@ pub struct Settings {
     /// a download mark, because that way of opening it ends before the app looks. On: the file goes to the app through the shell,
     /// as "Open with" does, and Windows does not ask; Previous and Next stay inside that one picture.
     pub open_packaged_alone: bool,
-    /// Closing the last window keeps rustyfiles in the notification area (Files' "leave app
+    /// Closing the last window keeps WRFE in the notification area (Files' "leave app
     /// running in the background"): the next window opens instantly. On for a new install since 2026-12-10 (a folder opened from
     /// scratch took several times as long, and the speed tests people ran showed that start); a settings file keeps its own value.
     pub run_in_background: bool,
@@ -1331,7 +1331,7 @@ pub struct Settings {
     pub hide_tray_icon: bool,
     /// Status bar: listing time and the GPU/CPU renderer badge (developer info).
     pub show_perf_info: bool,
-    /// A notification when a long operation finishes while rustyfiles is not in front.
+    /// A notification when a long operation finishes while WRFE is not in front.
     pub notify_long_ops: bool,
     /// A sound when a copy, move or other long operation ends (off; discussion 929, "like in TeraCopy"): Windows' own sounds.
     pub sound_long_ops: bool,
@@ -1350,7 +1350,7 @@ pub struct Settings {
     /// A new shortcut is named after its target alone, "qwe" and not "qwe.exe - Shortcut" (issue 3058). Off: the names Explorer gives.
     pub short_shortcut_names: bool,
     /// Custom shortcuts: keystroke → action, e.g. `"ctrl-k" = "NewFolder"` (names as in the
-    /// command palette's actions; `rustyfiles::` prefix optional). Applied at startup.
+    /// command palette's actions; `wrfe::` prefix optional). Applied at startup.
     /// Several commands may hold the same keys, written as a list ([`keybindings`]).
     pub keybindings: keybindings::Keybindings,
     /// The folder an app's Open / Save window always starts in, whatever folder the app asks for: the app's program name in lower
@@ -1364,15 +1364,15 @@ pub struct Settings {
     /// own button, removed in Settings › Advanced; mirrored to the file the dialog DLL reads (`rf_dialog::proto::windows_apps_path`).
     pub dialog_windows_apps: Vec<String>,
     /// The quick jump's keys (Ctrl+G) take Windows' own Open / Save windows, which those programs and some others keep, to the folder
-    /// that is open in rustyfiles. Off by default: while such a window is in front its program does not get the keys.
+    /// that is open in WRFE. Off by default: while such a window is in front its program does not get the keys.
     pub dialog_windows_jump: bool,
     /// With it on, they go there by themselves as they open, too. Off by default: only with the keys.
     pub dialog_windows_jump_at_start: bool,
-    /// With `dialog_windows_jump` on, the one used last also goes along when the user goes to another folder, tab or pane in rustyfiles.
+    /// With `dialog_windows_jump` on, the one used last also goes along when the user goes to another folder, tab or pane in WRFE.
     /// Off by default: a window that is open somewhere changes its folder.
     pub dialog_windows_follow: bool,
     /// Built-in programs turned off again (lower-case names, issue 3325): the ones in
-    /// `rf_dialog::proto::BUILT_IN_WINDOWS_APPS` that keep Windows' dialog by default, but that this user asked to get the rustyfiles
+    /// `rf_dialog::proto::BUILT_IN_WINDOWS_APPS` that keep Windows' dialog by default, but that this user asked to get the WRFE
     /// picker back anyway. Empty by default, so every built-in starts on Windows' dialog (`picker::windows_app_lines`).
     pub dialog_windows_off: Vec<String>,
 
@@ -1456,7 +1456,7 @@ pub struct Settings {
     /// A folder opened from outside (Win+E, the desktop, another program) gets a window of its own instead of a tab in the newest
     /// window (issue 77). Off by default.
     pub launch_in_new_window: bool,
-    /// Starting rustyfiles again with no folder to open (the Start menu, a shortcut, rustyfiles.exe) only brings the window that is
+    /// Starting WRFE again with no folder to open (the Start menu, a shortcut, WRFE.exe) only brings the window that is
     /// already open to the front, restored if it was minimised, instead of adding a Home tab to it. A new window is made by New
     /// window (Ctrl+N, the menu, the tray). Off by default.
     pub reuse_window_on_launch: bool,
@@ -1509,7 +1509,7 @@ pub struct Settings {
     pub scrollbar_always: bool,
     /// Generic file icons. `Windows` uses the shell, as before.
     pub icon_theme: IconThemePref,
-    /// Folder name of a freedesktop pack under `%APPDATA%\rustyfiles\icon-themes` (empty = none).
+    /// Folder name of a freedesktop pack under `%APPDATA%\WRFE\icon-themes` (empty = none).
     pub icon_theme_pack: String,
     /// The icons of the interface itself: buttons, menus, Settings.
     pub interface_icons: InterfaceIcons,
@@ -1656,7 +1656,7 @@ pub struct Settings {
     pub text_percent: u16,
     pub show_toolbar: bool,
     pub show_statusbar: bool,
-    /// Leave the " - rustyfiles" ending off the window title, so the taskbar and Alt+Tab show only the
+    /// Leave the " - WRFE" ending off the window title, so the taskbar and Alt+Tab show only the
     /// folder (or custom tab) name, the way File Explorer does (issue 5661). Off by default.
     pub hide_app_name_in_title: bool,
     /// Show the combined duration of selected video/audio files in the status bar. Off by default.
@@ -1725,7 +1725,7 @@ pub struct Settings {
     /// over ours. A user on Discord, 2026-11-20.
     pub show_overlays: bool,
     pub show_checkboxes: bool,
-    /// Settings › Advanced › "Let scripts read the open folders": `rustyfiles --state` answers with the open windows' tabs, folders
+    /// Settings › Advanced › "Let scripts read the open folders": `WRFE --state` answers with the open windows' tabs, folders
     /// and selection (issue 690). Off by default.
     pub state_api: bool,
     pub single_click: ClickPref,
@@ -1881,7 +1881,7 @@ pub struct Settings {
     /// PDF program (issue 5047: Adobe's takes a while for every file). Off: that handler may have a search and a toolbar of its own.
     /// On by default on Linux, which has no such handler: a PDF would never be shown there otherwise.
     pub preview_pdf_own: bool,
-    /// Which Word, Excel and PowerPoint files the preview pane shows as the text rustyfiles reads from them, instead of through
+    /// Which Word, Excel and PowerPoint files the preview pane shows as the text WRFE reads from them, instead of through
     /// Office's own preview (which starts Word or Excel in the background, and takes seconds). A file downloaded from the internet
     /// is always read here, as Office refuses to show it.
     pub preview_office_reader: OfficeReader,
@@ -2086,7 +2086,7 @@ pub struct Settings {
     pub show_flatten: bool,
 
     // ---- DirectLook (Hızlı Bakış, ayrı program): ayarları kendi dosyasında (`look::config`)
-    /// DirectLook kullanılsın mı (kapalıyken rustyfiles onu başlatmaz, Boşluk bir şey yapmaz).
+    /// DirectLook kullanılsın mı (kapalıyken WRFE onu başlatmaz, Boşluk bir şey yapmaz).
     pub directlook_enabled: bool,
     /// Space hands the file to QuickLook (QL-Win) instead of DirectLook (`quicklook`).
     pub space_quicklook: bool,
@@ -2115,7 +2115,7 @@ pub struct Settings {
     /// Keys of the user's own ("shift-space") that open and close the preview of the selected file in HyperSearch, as Space does in a
     /// folder; Esc then closes an open preview before the search. Empty by default: Shift+Enter alone previews.
     pub quick_search_preview_keys: String,
-    /// Short commands for the folder open in the rustyfiles window HyperSearch is opened from ("mkdir name", "sel *.jpg", "?" for all of
+    /// Short commands for the folder open in the WRFE window HyperSearch is opened from ("mkdir name", "sel *.jpg", "?" for all of
     /// them). Off by default: what is typed is then only looked for.
     pub quick_search_commands: bool,
     /// A tap of the Windows key alone opens HyperSearch instead of Start, Windows' or ours (issue 5062). Off by default. It needs
@@ -2786,7 +2786,7 @@ pub fn folder_animation_speed() -> u8 {
 
 /// "Solid" background material: the palette paints an opaque window background. Also on a Windows without materials, whatever the
 /// setting says and in every process (a side process that never loads these settings asks too).
-/// Settings › Right-click menu › "rustyfiles' menu on Recent items", read by the list's selection (where there is no `App`).
+/// Settings › Right-click menu › "WRFE's menu on Recent items", read by the list's selection (where there is no `App`).
 pub fn home_recent_own_menu() -> bool {
     HOME_RECENT_OWN_MENU.load(Ordering::Relaxed)
 }
@@ -2853,7 +2853,7 @@ pub fn solid_backdrop() -> bool {
 }
 
 /// The materials a Windows without Windows 11's materials (Windows 10) still gives the MAIN window: Acrylic, as the old blur behind
-/// it, and HyperGlass, which rustyfiles draws itself. Menus and popups stay plain there, since the blur-behind of a popup covered its
+/// it, and HyperGlass, which WRFE draws itself. Menus and popups stay plain there, since the blur-behind of a popup covered its
 /// whole frame (issue 24). Mica is not among them: there it left the window see-through. Issue 78: a Windows 10 user found Acrylic
 /// right on their PC and asked for it and HyperGlass back.
 pub fn main_window_only(b: BackdropPref) -> bool {
@@ -2862,19 +2862,19 @@ pub fn main_window_only(b: BackdropPref) -> bool {
 
 /// Whether Windows gives windows a material (Mica, Mica Alt, Acrylic): from Windows 11 22H2 on (`rf_win::osver`, issue 24). Where it
 /// does not, every window is the "Solid" look and every popup paints itself: see `theme::window_material` and `rf_ui::look::Popup`.
-/// `RUSTYFILES_NO_BACKDROP=1` answers "no" on any Windows, to look at that state on a developer's PC. Read once.
+/// `WRFE_NO_BACKDROP=1` answers "no" on any Windows, to look at that state on a developer's PC. Read once.
 pub fn materials_available() -> bool {
     static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *V.get_or_init(|| std::env::var_os("RUSTYFILES_NO_BACKDROP").is_none() && rf_win::osver::system_backdrops())
+    *V.get_or_init(|| std::env::var_os("WRFE_NO_BACKDROP").is_none() && rf_win::osver::system_backdrops())
 }
 
-/// Whether rustyfiles's own HyperGlass (D3D11 + DirectComposition) may attach to the dock and glass popups.
+/// Whether WRFE's own HyperGlass (D3D11 + DirectComposition) may attach to the dock and glass popups.
 /// Unlike Windows's Mica and Acrylic (`materials_available`, Windows 11 22H2+), HyperGlass does not use
 /// `DWMWA_SYSTEMBACKDROP_TYPE` and runs on Windows 10 via Desktop Duplication (as the main window already
-/// does, issue 78). `RUSTYFILES_NO_BACKDROP=1` still turns it off for testing the plain fallback.
+/// does, issue 78). `WRFE_NO_BACKDROP=1` still turns it off for testing the plain fallback.
 pub fn glass_available() -> bool {
     static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *V.get_or_init(|| glass_available_for(std::env::var_os("RUSTYFILES_NO_BACKDROP").is_some())) && glass_gpu()
+    *V.get_or_init(|| glass_available_for(std::env::var_os("WRFE_NO_BACKDROP").is_some())) && glass_gpu()
 }
 
 /// HyperGlass is drawn by the graphics card only (user, 2026-12-23: "HyperGlass is GPU only; on the CPU it falls back to Acrylic").
@@ -3397,29 +3397,29 @@ fn next_save() -> u64 {
 /// What this process last knew the settings file to hold (see [`Settings::save`]); `None` before the first `load`.
 pub static BASELINE: crate::merge::BaselineCell = parking_lot::Mutex::new(None);
 
-/// Where data that can be rebuilt lives (remembered folder sizes): `%LOCALAPPDATA%\rustyfiles`,
-/// or `RUSTYFILES_CONFIG_DIR` when set, so test copies keep their data apart.
+/// Where data that can be rebuilt lives (remembered folder sizes): `%LOCALAPPDATA%\WRFE`,
+/// or `WRFE_CONFIG_DIR` when set, so test copies keep their data apart.
 pub fn local_data_dir() -> Option<std::path::PathBuf> {
-    if let Some(d) = std::env::var_os("RUSTYFILES_CONFIG_DIR").filter(|d| !d.is_empty()) {
+    if let Some(d) = std::env::var_os("WRFE_CONFIG_DIR").filter(|d| !d.is_empty()) {
         return Some(std::path::PathBuf::from(d));
     }
     // the portable copy keeps everything in its own folder (issue 71)
     if let Some(d) = rf_win::portable::data_dir() {
         return Some(d);
     }
-    dirs::data_local_dir().map(|d| d.join("rustyfiles"))
+    dirs::data_local_dir().map(|d| d.join("WRFE"))
 }
 
-/// `%APPDATA%\rustyfiles`, or `RUSTYFILES_CONFIG_DIR` when set (portable use, tests).
+/// `%APPDATA%\WRFE`, or `WRFE_CONFIG_DIR` when set (portable use, tests).
 pub fn app_dir() -> Option<std::path::PathBuf> {
-    if let Some(d) = std::env::var_os("RUSTYFILES_CONFIG_DIR").filter(|d| !d.is_empty()) {
+    if let Some(d) = std::env::var_os("WRFE_CONFIG_DIR").filter(|d| !d.is_empty()) {
         return Some(std::path::PathBuf::from(d));
     }
     // the portable copy: its own `data` folder (`rf_win::portable`, issue 71)
     if let Some(d) = rf_win::portable::data_dir() {
         return Some(d);
     }
-    dirs::config_dir().map(|d| d.join("rustyfiles"))
+    dirs::config_dir().map(|d| d.join("WRFE"))
 }
 
 #[cfg(all(test, windows))]

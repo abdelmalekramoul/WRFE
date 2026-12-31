@@ -18,7 +18,7 @@ pub fn encode(store: &Store) -> Option<Vec<u8>> {
         let (kind, parts): (u8, Vec<&[u8]>) = match &e.kept {
             Kept::Text(s) => (0, vec![s.as_bytes()]),
             Kept::Files { paths, move_ } => {
-                // (a name that is not valid Unicode has no bytes to write here: that entry lasts until rustyfiles closes, as before)
+                // (a name that is not valid Unicode has no bytes to write here: that entry lasts until WRFE closes, as before)
                 let Some(names) = paths.iter().map(|p| p.to_str().map(str::as_bytes)).collect::<Option<Vec<_>>>() else { continue };
                 (if *move_ { 2 } else { 1 }, names)
             }

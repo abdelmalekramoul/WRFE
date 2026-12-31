@@ -1,5 +1,5 @@
-//! The windows that were open when rustyfiles restarted itself, for an update or on "Restart rustyfiles": the next start opens every
-//! one of them again, with its tabs, whatever "When rustyfiles starts" says (issue 5132).
+//! The windows that were open when WRFE restarted itself, for an update or on "Restart WRFE": the next start opens every
+//! one of them again, with its tabs, whatever "When WRFE starts" says (issue 5132).
 //!
 //! WHY a file of its own: the settings keep ONE window's tabs, the last session. Each window wrote its own over the one before, so
 //! only one came back, and with "Open specific pages" or "Open a new tab" not even that one. That setting is about a start the user
@@ -76,7 +76,7 @@ fn write(path: &Path, windows: Vec<SavedWindow>, at_ms: i64) -> std::io::Result<
     std::fs::write(path, serde_json::to_vec(&Saved { at_ms, windows })?)
 }
 
-/// The windows in the file, which is removed first: windows that stop rustyfiles from starting must not be tried at every start.
+/// The windows in the file, which is removed first: windows that stop WRFE from starting must not be tried at every start.
 fn take(path: &Path, now_ms: i64) -> Vec<SavedWindow> {
     let Ok(bytes) = std::fs::read(path) else { return Vec::new() };
     if let Err(e) = std::fs::remove_file(path) {
@@ -125,7 +125,7 @@ mod tests {
     fn every_window_comes_back_once() {
         let dir = Folder::new();
         // (a first restart may come before the folder is there)
-        let path = dir.0.join("rustyfiles").join(FILE);
+        let path = dir.0.join("WRFE").join(FILE);
         // ("" is Home)
         let open = vec![window(&["C:\\Work", "D:\\Photos"]), window(&[""])];
         write(&path, open.clone(), 1_000).unwrap();

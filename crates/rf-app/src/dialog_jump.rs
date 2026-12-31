@@ -1,5 +1,5 @@
-//! Windows' own Open / Save windows go to the folder that is open in rustyfiles (`Settings::dialog_windows_jump`, off by default): by
-//! themselves as they open (`Settings::dialog_windows_jump_at_start`), along when the user goes to another folder in rustyfiles
+//! Windows' own Open / Save windows go to the folder that is open in WRFE (`Settings::dialog_windows_jump`, off by default): by
+//! themselves as they open (`Settings::dialog_windows_jump_at_start`), along when the user goes to another folder in WRFE
 //! (`Settings::dialog_windows_follow`), and with the quick jump's keys (Ctrl+G) at any time. How the window is asked to:
 //! `rf_win::dialog_jump`.
 
@@ -16,7 +16,7 @@ use crate::settings::Settings;
 /// The keys held now (None: none).
 static HELD: Mutex<Option<String>> = Mutex::new(None);
 
-/// The keys of the quick jump in rustyfiles' own windows, the user's own ones included. A command without keys keeps Ctrl+G here: this
+/// The keys of the quick jump in WRFE's own windows, the user's own ones included. A command without keys keeps Ctrl+G here: this
 /// has a switch of its own. Keys that are a letter with Shift or AltGr are not held where a file's name is typed: Ctrl+G there too.
 pub fn keys(s: &Settings) -> String {
     s.keybindings.keys_of("QuickJump").filter(|k| rf_win::dialog_jump::takes(k)).unwrap_or("ctrl-g").to_string()
@@ -122,7 +122,7 @@ fn take(dialog: isize, folder: PathBuf, opened: Option<rf_win::dialog_jump::Open
 /// Counts the folders a window was to be taken to: only the last one is meant.
 static ALONG: AtomicU64 = AtomicU64::new(0);
 
-/// Takes `dialog`, wherever it lies, along to `folder`, where the user has gone in rustyfiles.
+/// Takes `dialog`, wherever it lies, along to `folder`, where the user has gone in WRFE.
 fn take_along(dialog: isize, folder: PathBuf) {
     let this = ALONG.fetch_add(1, Ordering::AcqRel) + 1;
     let took = std::thread::Builder::new().name("rf-dialog-along".into()).spawn(move || {
@@ -141,18 +141,18 @@ fn take_along(dialog: isize, folder: PathBuf) {
     }
 }
 
-/// How often the folder open in rustyfiles is looked at while an Open / Save window is open. WHY looked at, and not told: the pane in use,
+/// How often the folder open in WRFE is looked at while an Open / Save window is open. WHY looked at, and not told: the pane in use,
 /// the tab, the window and the way through the folders each change it, in many places.
 const LOOK: Duration = Duration::from_millis(100);
 /// How long the user has to stay in a folder: on the way through several, the window does not go to each.
 const STAYS: Duration = Duration::from_millis(400);
 
-/// When the Open / Save window used last goes along with rustyfiles.
+/// When the Open / Save window used last goes along with WRFE.
 #[derive(Default)]
 struct Follow {
     /// 0: none is open.
     dialog: isize,
-    /// The folder that was open in rustyfiles when the user came to the window, or that it was taken to since.
+    /// The folder that was open in WRFE when the user came to the window, or that it was taken to since.
     known: Option<PathBuf>,
     /// Another one the user has gone to since, and when.
     next: Option<(PathBuf, Instant)>,
@@ -166,7 +166,7 @@ impl Follow {
         }
     }
 
-    /// The folder to take the window to now. `dialog`: the one used last; `folder`: the one open in rustyfiles (none: Home, a server);
+    /// The folder to take the window to now. `dialog`: the one used last; `folder`: the one open in WRFE (none: Home, a server);
     /// `in_app`, `in_dialog`: where the user is. Pure.
     fn look(&mut self, dialog: isize, folder: Option<PathBuf>, in_app: bool, in_dialog: bool, now: Instant) -> Option<PathBuf> {
         if dialog != self.dialog {
@@ -199,7 +199,7 @@ impl Follow {
     }
 }
 
-/// The folder of the rustyfiles window used last, and only that one: going to another without a word, the file would be saved where
+/// The folder of the WRFE window used last, and only that one: going to another without a word, the file would be saved where
 /// nobody looks for it.
 fn open_folder(cx: &mut App) -> Option<PathBuf> {
     crate::workspace::active_folder(cx).filter(|p| !rf_win::ftp::is_remote(p))
@@ -220,7 +220,7 @@ fn opens(folder: &Path, limit: Duration) -> bool {
 mod tests {
     use super::{Duration, Follow, Instant, PathBuf, Settings, keys};
 
-    /// A window that is followed, with the user in rustyfiles (or in the window), told in milliseconds.
+    /// A window that is followed, with the user in WRFE (or in the window), told in milliseconds.
     struct Try(Follow, Instant);
 
     impl Try {
@@ -248,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn looking_into_rustyfiles_takes_no_window_along() {
+    fn looking_into_wrfe_takes_no_window_along() {
         let mut t = Try::new(1, r"C:\left");
         assert_eq!(t.app(0, r"C:\left"), None);
         assert_eq!(t.app(9000, r"c:\LEFT"), None);
@@ -282,7 +282,7 @@ mod tests {
         // (its drive was pulled out while the user is in the window)
         let mut t = Try::new(1, r"E:\photos");
         assert_eq!(t.at(0, r"C:\", false), None);
-        assert_eq!((t.app(100, r"C:\"), t.app(9000, r"C:\")), (None, None), "nor when they look into rustyfiles later");
+        assert_eq!((t.app(100, r"C:\"), t.app(9000, r"C:\")), (None, None), "nor when they look into WRFE later");
         assert_eq!((t.app(9100, r"C:\work"), t.app(9500, r"C:\work")), (None, Some(r"C:\work".into())));
     }
 

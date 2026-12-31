@@ -1,4 +1,4 @@
-//! rustyfiles' own "Pin to taskbar" (issue 184): Windows' question "Would you like to pin rustyfiles to your taskbar?", asked through its
+//! WRFE's own "Pin to taskbar" (issue 184): Windows' question "Would you like to pin WRFE to your taskbar?", asked through its
 //! `TaskbarManager`. A desktop program needed a token from Microsoft for that until KB5074105 (January 2026, builds 26100.7705 and
 //! 26200.7705); since then any program may ask while its window is in front, and the user answers. There is no such call for another
 //! program's pin, nor one that takes a pin away.
@@ -14,7 +14,7 @@ use windows::core::{Interface, PCWSTR};
 
 use crate::wide::wide;
 
-/// Where rustyfiles stands with the taskbar.
+/// Where WRFE stands with the taskbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pin {
     /// This Windows takes no such question from a program: the user pins by hand.
@@ -103,13 +103,13 @@ fn allowed_within(taskbar: &TaskbarManager, time: Duration) -> anyhow::Result<bo
     }
 }
 
-/// The portable copy's shortcut in the folder `programs`: `rustyfiles.lnk`, unless one of that name starts another copy (the installed
+/// The portable copy's shortcut in the folder `programs`: `wrfe.lnk`, unless one of that name starts another copy (the installed
 /// one's must stay as it is) or cannot be read. One whose program is gone is taken over. `target`: as [`started_by`]; `is_there`:
 /// whether a program is.
 fn link_in(programs: &Path, launcher: &Path, target: &dyn Fn(&Path) -> Option<PathBuf>, is_there: &dyn Fn(&Path) -> bool) -> PathBuf {
-    let link = programs.join("rustyfiles.lnk");
+    let link = programs.join("wrfe.lnk");
     match target(&link) {
-        Some(other) if !same_path(&other, launcher) && (other.as_os_str().is_empty() || is_there(&other)) => programs.join("rustyfiles (portable).lnk"),
+        Some(other) if !same_path(&other, launcher) && (other.as_os_str().is_empty() || is_there(&other)) => programs.join("WRFE (portable).lnk"),
         _ => link,
     }
 }
@@ -139,7 +139,7 @@ fn write_link(link: &Path, launcher: &Path, app_id: &str) -> anyhow::Result<()> 
 }
 
 /// Has Windows ask the user. On the UI thread, with a window of ours in front ([`prepare`] first); the answer comes when the user has
-/// given it: whether rustyfiles is pinned now.
+/// given it: whether WRFE is pinned now.
 pub fn ask() -> anyhow::Result<impl Future<Output = anyhow::Result<bool>>> {
     let answer = TaskbarManager::GetDefault()?.RequestPinCurrentAppAsync()?;
     Ok(async move { Ok(answer.await?) })
@@ -152,13 +152,13 @@ mod tests {
     #[test]
     fn the_portable_copys_shortcut_leaves_the_installed_copys_alone() {
         let programs = Path::new(r"C:\Start");
-        let launcher = Path::new(r"D:\Tools\rustyfiles\rustyfiles.exe");
-        let gone = Path::new(r"D:\Old\rustyfiles\rustyfiles.exe");
+        let launcher = Path::new(r"D:\Tools\WRFE\WRFE.exe");
+        let gone = Path::new(r"D:\Old\WRFE\WRFE.exe");
         let named = |there: Option<&'static str>| link_in(programs, launcher, &move |_| there.map(PathBuf::from), &|program| program != gone);
-        assert_eq!(named(None), programs.join("rustyfiles.lnk"), "nothing there yet");
-        assert_eq!(named(Some(r"d:\tools\RustyFiles\rustyfiles.exe")), programs.join("rustyfiles.lnk"), "its own from before");
-        assert_eq!(named(Some(r"C:\Users\a\AppData\Local\rustyfiles\current\rustyfiles.exe")), programs.join("rustyfiles (portable).lnk"));
-        assert_eq!(named(gone.to_str()), programs.join("rustyfiles.lnk"), "its own from before the folder moved");
-        assert_eq!(named(Some("")), programs.join("rustyfiles (portable).lnk"), "one that cannot be read is not ours to replace");
+        assert_eq!(named(None), programs.join("wrfe.lnk"), "nothing there yet");
+        assert_eq!(named(Some(r"d:\tools\WRFE\WRFE.exe")), programs.join("wrfe.lnk"), "its own from before");
+        assert_eq!(named(Some(r"C:\Users\a\AppData\Local\WRFE\current\WRFE.exe")), programs.join("WRFE (portable).lnk"));
+        assert_eq!(named(gone.to_str()), programs.join("wrfe.lnk"), "its own from before the folder moved");
+        assert_eq!(named(Some("")), programs.join("WRFE (portable).lnk"), "one that cannot be read is not ours to replace");
     }
 }

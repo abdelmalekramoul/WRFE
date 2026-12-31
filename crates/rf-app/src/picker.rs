@@ -1,6 +1,6 @@
-//! rustyfiles as the Open / Save dialog of other apps (see crates/rf-dialog). The DLL in the
-//! app starts `rustyfiles --pick <pipe>`; we read its request from the pipe, open a normal
-//! rustyfiles window with a strip at the bottom (name, file type, OK / Cancel) and write the
+//! WRFE as the Open / Save dialog of other apps (see crates/rf-dialog). The DLL in the
+//! app starts `WRFE --pick <pipe>`; we read its request from the pipe, open a normal
+//! WRFE window with a strip at the bottom (name, file type, OK / Cancel) and write the
 //! answer back. Opening a file in that window (double click, Enter) picks it.
 
 use std::cell::{Cell, RefCell};
@@ -14,7 +14,7 @@ use rf_ui::input::{InputEvent, InputState};
 use gpui::*;
 use rf_core::Location;
 use rf_ui::{FluentBuilder as _, h_flex, v_flex};
-use rustyfiles_dialog::proto::{Mode, Request, Response, first_ext, read_msg, write_msg};
+use wrfe_dialog::proto::{Mode, Request, Response, first_ext, read_msg, write_msg};
 
 use crate::folder_view::FolderView;
 use crate::settings::DialogPlacement;
@@ -25,7 +25,7 @@ use crate::workspace::Workspace;
 /// Single-instance message: "pick this pipe's request".
 pub const PICK_PREFIX: &str = "\u{1}pick:";
 
-/// At most this many folders of rustyfiles' windows come into the dialog as tabs.
+/// At most this many folders of WRFE's windows come into the dialog as tabs.
 const MORE_TABS: usize = 12;
 
 pub struct PickSession {
@@ -72,7 +72,7 @@ impl PickSession {
         self.req.mode == Mode::Folder
     }
 
-    /// Written right here, before the window closes: when rustyfiles was started only for this
+    /// Written right here, before the window closes: when WRFE was started only for this
     /// dialog it quits with its last window, and an answer left to another thread could be lost.
     /// The app is already waiting to read, so the write doesn't block.
     fn answer(&self, resp: Response) {
@@ -102,11 +102,11 @@ impl Drop for PickSession {
     }
 }
 
-/// Whether `pipe` is a dialog's pipe as the dialog DLL names it: `\\.\pipe\rustyfiles-pick-` and then only letters, digits and dashes.
+/// Whether `pipe` is a dialog's pipe as the dialog DLL names it: `\\.\pipe\wrfe-pick-` and then only letters, digits and dashes.
 /// Anything else is not opened (a private security report: `--pick \\host\share\x` opened a file on another PC, sending it this user's
 /// credentials, and any local path could be opened).
 fn is_pick_pipe(pipe: &str) -> bool {
-    const PREFIX: &str = r"\\.\pipe\rustyfiles-pick-";
+    const PREFIX: &str = r"\\.\pipe\wrfe-pick-";
     pipe.len() > PREFIX.len()
         && pipe.len() < 200
         && pipe[..PREFIX.len()].eq_ignore_ascii_case(PREFIX)
@@ -154,7 +154,7 @@ pub fn begin(pipe: String, cx: &mut App) {
     .detach();
 }
 
-/// Whether the app that asked takes a folder from its Open dialog too (`rustyfiles_dialog::proto::folder_label_from`).
+/// Whether the app that asked takes a folder from its Open dialog too (`wrfe_dialog::proto::folder_label_from`).
 fn takes_folders(req: &Request) -> bool {
     req.mode == Mode::Open && !req.folder_label.trim().is_empty()
 }
@@ -175,7 +175,7 @@ pub(crate) fn folder_choice(takes: bool, sel: &[(PathBuf, bool)], typed: &str, d
 
 /// The lines of the file the dialog DLL reads (issue 371): the user's own programs, and "!name" for a built-in one that was switched
 /// off (issue 3325). A switch-off wins over an own entry for the same program. The built-ins themselves stay in the DLL: a program that
-/// cannot work with our window is safe before rustyfiles has written anything. Pure.
+/// cannot work with our window is safe before WRFE has written anything. Pure.
 pub(crate) fn windows_app_lines(apps: &[String], off: &[String]) -> Vec<String> {
     let is_off = |a: &str| off.iter().any(|o| o.eq_ignore_ascii_case(a));
     apps.iter().filter(|a| !is_off(a)).cloned().chain(off.iter().map(|o| format!("!{o}"))).collect()
@@ -184,7 +184,7 @@ pub(crate) fn windows_app_lines(apps: &[String], off: &[String]) -> Vec<String> 
 /// Writes [`windows_app_lines`] to the file the dialog DLL reads (issue 371). Off the interface's thread.
 pub(crate) fn mirror_windows_apps(apps: Vec<String>, off: Vec<String>) {
     std::thread::spawn(move || {
-        let Some(path) = rustyfiles_dialog::proto::windows_apps_path() else { return };
+        let Some(path) = wrfe_dialog::proto::windows_apps_path() else { return };
         let apps = windows_app_lines(&apps, &off);
         if apps.is_empty() && !path.exists() {
             return;
@@ -192,7 +192,7 @@ pub(crate) fn mirror_windows_apps(apps: Vec<String>, off: Vec<String>) {
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        if let Err(e) = std::fs::write(&path, rustyfiles_dialog::proto::windows_apps_text(&apps)) {
+        if let Err(e) = std::fs::write(&path, wrfe_dialog::proto::windows_apps_text(&apps)) {
             log::warn!("dialog app list: {e}");
         }
     });
@@ -447,7 +447,7 @@ mod size_tests {
     /// Issue 3325: what is written, read back as the DLL reads it.
     #[test]
     fn a_built_in_program_can_be_switched_off_and_an_own_one_added() {
-        use rustyfiles_dialog::proto::{keeps_windows_dialog, windows_apps_text};
+        use wrfe_dialog::proto::{keeps_windows_dialog, windows_apps_text};
         let file = |apps: &[&str], off: &[&str]| {
             let own = |v: &[&str]| v.iter().map(|a| a.to_string()).collect::<Vec<_>>();
             windows_apps_text(&super::windows_app_lines(&own(apps), &own(off)))
@@ -461,10 +461,10 @@ mod size_tests {
 
     #[test]
     fn only_a_dialogs_pipe_is_opened() {
-        assert!(super::is_pick_pipe(r"\\.\pipe\rustyfiles-pick-1234-0-0123456789abcdef0123456789abcdef"));
+        assert!(super::is_pick_pipe(r"\\.\pipe\wrfe-pick-1234-0-0123456789abcdef0123456789abcdef"));
         assert!(!super::is_pick_pipe(r"\\host\share\x"));
         assert!(!super::is_pick_pipe(r"C:\Users\me\secret.txt"));
-        assert!(!super::is_pick_pipe(r"\\.\pipe\rustyfiles-pick-..\x"));
+        assert!(!super::is_pick_pipe(r"\\.\pipe\wrfe-pick-..\x"));
         assert!(!super::is_pick_pipe(r"\\.\pipe\other"));
     }
 
@@ -542,12 +542,12 @@ mod size_tests {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct StartCandidate {
     path: String,
-    /// True for an auto-jumped active rustyfiles folder (issue 5544): only chosen when confirmed as an existing directory
+    /// True for an auto-jumped active WRFE folder (issue 5544): only chosen when confirmed as an existing directory
     /// within a short timeout so an inaccessible or offline folder falls back cleanly instead of stalling the dialog.
     require_confirmed: bool,
 }
 
-/// Whether a path from rustyfiles' active tab is a candidate filesystem folder an Open / Save dialog can start in (issue 5544).
+/// Whether a path from WRFE's active tab is a candidate filesystem folder an Open / Save dialog can start in (issue 5544).
 /// Virtual locations (Home, Recycle Bin, cloud) already return `None` from `Location::path()`; this also excludes
 /// remote FTP/SFTP URLs without touching the disk on the UI thread (archive paths and deleted folders are rejected off-thread
 /// by `resolve_start_folder` via `require_confirmed`). Pure.
@@ -557,12 +557,12 @@ fn is_usable_active_folder(path: &Path) -> bool {
 
 /// The folders the window may start in, in priority order (the first valid one wins):
 /// 1. The folder pinned for this app (`dialog_folders`).
-/// 2. When `dialog_auto_jump` is on (`active` is `Some`), the active rustyfiles folder (ahead of any folder set by the calling app).
+/// 2. When `dialog_auto_jump` is on (`active` is `Some`), the active WRFE folder (ahead of any folder set by the calling app).
 /// 3. When the app named no folder itself (`folder_from_app == Some(false)`), the folder it last finished in (`dialog_last_folders`).
 /// 4. The folder sent by the calling app (`req.folder`). Pure.
 ///
 /// WHY (HANO on Discord, 2026-12-05: "possible to have the file save the previous folder for open and save dialogs?"). Windows' own
-/// dialog keeps, per program, the folder it was last used in, and starts there when the program asks for no folder. rustyfiles'
+/// dialog keeps, per program, the folder it was last used in, and starts there when the program asks for no folder. WRFE's
 /// window read that memory (the DLL's `GetFolder` fallback) but a pick made in it never updated it, so an app kept opening where
 /// Windows' dialog had last been, days ago.
 fn start_folders(pinned: Option<String>, active: Option<String>, last: Option<String>, req: &Request) -> Vec<StartCandidate> {
@@ -674,7 +674,7 @@ fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) -> bool 
         window_background: crate::theme::window_material(WindowBackgroundAppearance::MicaBackdrop),
         ..rf_ui::title_bar::window_options()
     };
-    // the folders open in rustyfiles' own windows come along as tabs (issue 226), after the one the dialog starts in, unless that is
+    // the folders open in WRFE's own windows come along as tabs (issue 226), after the one the dialog starts in, unless that is
     // switched off (issue 7446)
     let start_path = start.path().map(Path::to_path_buf);
     let with_tabs = cx.try_global::<crate::settings::Settings>().is_none_or(|s| s.dialog_open_tabs);
@@ -924,7 +924,7 @@ fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) -> bool 
 
 /// Whether the picker's startup retry loop should keep pulling the dialog back to the front.
 /// Stops once the picker itself or another window of our own process (such as a newly opened
-/// RustyFiles window from "Open in New Window", issue 658) already holds the foreground.
+/// WRFE window from "Open in New Window", issue 658) already holds the foreground.
 fn should_retry_picker_front(picker_hwnd: isize, front_hwnd: isize, front_is_our_app: bool) -> bool {
     picker_hwnd != 0 && front_hwnd != picker_hwnd && !front_is_our_app
 }
@@ -934,10 +934,10 @@ mod front_retry_tests {
     use super::should_retry_picker_front;
 
     #[test]
-    fn stops_retrying_once_picker_or_another_rustyfiles_window_is_in_front() {
+    fn stops_retrying_once_picker_or_another_wrfe_window_is_in_front() {
         assert!(!should_retry_picker_front(0, 100, false), "invalid picker hwnd");
         assert!(!should_retry_picker_front(42, 42, true), "picker itself is foreground");
-        assert!(!should_retry_picker_front(42, 99, true), "another RustyFiles window is foreground");
+        assert!(!should_retry_picker_front(42, 99, true), "another WRFE window is foreground");
         assert!(should_retry_picker_front(42, 99, false), "host app or another app is foreground");
         assert!(should_retry_picker_front(42, 0, false), "nothing is foreground");
     }
@@ -1220,7 +1220,7 @@ fn finish(ws: &mut Workspace, paths: Vec<PathBuf>, window: &mut Window, cx: &mut
         return;
     }
     // Windows' own dialog puts the file in the recent items itself; ours did not, so a browser's download saved outside Downloads was
-    // nowhere in Home's Recent. The window, off the screen already, is taken away only after that (it waits briefly): a rustyfiles
+    // nowhere in Home's Recent. The window, off the screen already, is taken away only after that (it waits briefly): a WRFE
     // started only for this dialog ends with its window. Not waited for here: the other windows are drawn by this thread.
     let noted = cx.background_spawn(async move {
         rf_win::sta::call(RECENT_LIMIT, move || recent.iter().for_each(|p| rf_win::shell::note_recent(p)));
@@ -1727,7 +1727,7 @@ mod tests {
 
     #[test]
     fn the_button_of_an_open_dialog_selects_unless_the_app_names_it() {
-        use rustyfiles_dialog::proto::{Mode, Request};
+        use wrfe_dialog::proto::{Mode, Request};
         let open = Request { mode: Mode::Open, ..Default::default() };
         assert_eq!(super::ok_label(&open), crate::t!("Seç"));
         assert_eq!(super::ok_label(&Request { ok_label: "&Open".into(), ..open }), "Open", "the app's own words stay");
@@ -1735,7 +1735,7 @@ mod tests {
 
     #[test]
     fn a_folder_typed_as_the_name_gives_the_save_name_back() {
-        use rustyfiles_dialog::proto::{Filter, Mode, Request};
+        use wrfe_dialog::proto::{Filter, Mode, Request};
         let filter = |name: &str, spec: &str| Filter { name: name.into(), spec: spec.into() };
         let save = Request {
             mode: Mode::Save,
@@ -1787,7 +1787,7 @@ mod tests {
     #[test]
     fn address_file_action_handles_open_save_and_folder_modes() {
         use super::{AddressFileAction, address_file_action};
-        use rustyfiles_dialog::proto::Mode;
+        use wrfe_dialog::proto::Mode;
 
         let xpi = PathBuf::from(r"C:\Users\tb\Documents\firefox-extensions\Picket Domain Router-2.0.3.xpi");
         let zip = PathBuf::from(r"C:\Users\tb\archive.zip");
@@ -1809,14 +1809,14 @@ mod tests {
     }
 }
 
-/// Appends a line to `%LOCALAPPDATA%/rustyfiles/dialog.log` (where the dialog DLL logs).
+/// Appends a line to `%LOCALAPPDATA%/WRFE/dialog.log` (where the dialog DLL logs).
 fn dialog_log(line: &str) {
     use std::io::Write;
     let Some(dir) = std::env::var_os("LOCALAPPDATA") else { return };
-    let path = PathBuf::from(dir).join("rustyfiles").join("dialog.log");
+    let path = PathBuf::from(dir).join("WRFE").join("dialog.log");
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(&path) {
-        let _ = writeln!(f, "{secs} rustyfiles[{}] app {} {line}", std::process::id(), env!("CARGO_PKG_VERSION"));
+        let _ = writeln!(f, "{secs} WRFE[{}] app {} {line}", std::process::id(), env!("CARGO_PKG_VERSION"));
     }
 }
 
@@ -1824,7 +1824,7 @@ fn dialog_log(line: &str) {
 mod start_folder_tests {
     use super::{StartCandidate, finished_folder, is_usable_active_folder, resolve_start_folder, start_folders};
     use rf_core::history::Location;
-    use rustyfiles_dialog::proto::{Mode, Request};
+    use wrfe_dialog::proto::{Mode, Request};
     use std::path::{Path, PathBuf};
 
     #[test]
@@ -1854,17 +1854,17 @@ mod start_folder_tests {
         assert_eq!(paths(start_folders(None, None, last(), &req(Some(r"C:\Old"), None))), [r"C:\Old"], "an older DLL: as before");
     }
 
-    /// Issue 5544: auto-jump puts the active rustyfiles folder ahead of the app's own folder and last/default folders,
+    /// Issue 5544: auto-jump puts the active WRFE folder ahead of the app's own folder and last/default folders,
     /// while still keeping per-app pinned folders first.
     #[test]
     fn auto_jump_precedence_overrides_app_folder_but_respects_pins() {
         let active = || Some(r"F:\ActiveTab".to_string());
         let last = || Some(r"D:\LastUsed".to_string());
-        // Common case: app gave only a default folder -> active rustyfiles folder comes first
+        // Common case: app gave only a default folder -> active WRFE folder comes first
         let c = start_folders(None, active(), last(), &req(Some(r"C:\Users\me\Documents"), Some(false)));
         assert_eq!(paths(c.clone()), [r"F:\ActiveTab", r"D:\LastUsed", r"C:\Users\me\Documents"]);
         assert!(c[0].require_confirmed && !c[1].require_confirmed && !c[2].require_confirmed);
-        // No folder from app at all -> active rustyfiles folder comes first
+        // No folder from app at all -> active WRFE folder comes first
         assert_eq!(paths(start_folders(None, active(), last(), &req(None, Some(false)))), [r"F:\ActiveTab", r"D:\LastUsed"]);
         // Explicit initial folder from calling app (e.g. Chromium SetFolder) -> active folder wins, with app's folder as fallback
         assert_eq!(paths(start_folders(None, active(), last(), &req(Some(r"C:\Work"), Some(true)))), [r"F:\ActiveTab", r"C:\Work"]);

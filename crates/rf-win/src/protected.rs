@@ -53,7 +53,7 @@ pub fn refuses(dir: &Path) -> bool {
     if !is_on() {
         return false;
     }
-    let probe = dir.join(format!(".rustyfiles-{}.tmp", std::process::id()));
+    let probe = dir.join(format!(".wrfe-{}.tmp", std::process::id()));
     std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)

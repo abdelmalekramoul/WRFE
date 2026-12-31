@@ -1,4 +1,4 @@
-//! rustyfiles ve DirectLook'un ortak kodu; iki program da bu kütüphaneyi kullanır.
+//! WRFE ve DirectLook'un ortak kodu; iki program da bu kütüphaneyi kullanır.
 
 #[cfg(target_os = "linux")]
 extern crate rf_linux as rf_win;
@@ -197,7 +197,7 @@ fn saved_bounds(values: [f32; 5], display: Option<&(String, [f32; 2])>, cx: &App
 
 /// A window of `want` size in the middle of the main display's free area, made smaller when the display is smaller.
 ///
-/// WHY (issue 176: "the RustyFiles window can only be resized from the top"): the first window was 1280 x 800 whatever the screen,
+/// WHY (issue 176: "the WRFE window can only be resized from the top"): the first window was 1280 x 800 whatever the screen,
 /// so on a 1366 x 768 screen (or a larger one at a larger scale) its edges lay beyond the screen and under the taskbar, where they
 /// cannot be grabbed.
 fn on_primary(want: Size<Pixels>, cx: &App) -> Bounds<Pixels> {
@@ -275,7 +275,7 @@ mod placement_tests {
     }
 }
 
-/// Panics are written to %APPDATA%\rustyfiles\crash.log (the app has no console in release).
+/// Panics are written to %APPDATA%\WRFE\crash.log (the app has no console in release).
 pub(crate) fn install_panic_log() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -299,12 +299,12 @@ pub(crate) fn install_panic_log() {
     }));
 }
 
-/// Whether rustyfiles is registered as the default file manager (HKCU).
+/// Whether WRFE is registered as the default file manager (HKCU).
 pub static DEFAULT_FM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// rustyfiles answers other apps' Open/Save dialogs (registry state, read off the UI thread).
+/// WRFE answers other apps' Open/Save dialogs (registry state, read off the UI thread).
 pub static FILE_DIALOGS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Opens a rustyfiles window. `start = None` restores the session (first window) or opens Home.
+/// Opens a WRFE window. `start = None` restores the session (first window) or opens Home.
 pub fn open_main_window(
     start: Option<Location>,
     ipc: Option<futures::channel::mpsc::UnboundedReceiver<String>>,
@@ -333,7 +333,7 @@ pub(crate) fn open_saved_window(saved: restart_windows::SavedWindow, cx: &mut Ap
     open_main_window_handle(workspace::WindowStart::Saved(saved), None, None, cx).is_some()
 }
 
-/// A new main window for a key the running program caught itself (Win+E while rustyfiles is the default file manager), brought to
+/// A new main window for a key the running program caught itself (Win+E while WRFE is the default file manager), brought to
 /// the front.
 ///
 /// A window opened like that is opened by a program that is NOT in front (it may be minimized, or behind another program), and
@@ -401,7 +401,7 @@ pub(crate) fn activate_main_services(cx: &mut App) {
     let s = cx.global::<settings::Settings>().clone();
     log::info!("main services activated (catch_explorer_windows={})", s.catch_explorer_windows);
     background::sync_explorer_catch(s.catch_explorer_windows);
-    if std::env::var_os("RUSTYFILES_CONFIG_DIR").is_none() || std::env::var_os("RUSTYFILES_STATE_API").is_some() {
+    if std::env::var_os("WRFE_CONFIG_DIR").is_none() || std::env::var_os("WRFE_STATE_API").is_some() {
         state_api::apply(s.state_api, cx);
     }
     // the folder organizer's watchers (only if a rule runs by itself); not in helper processes
@@ -410,7 +410,7 @@ pub(crate) fn activate_main_services(cx: &mut App) {
     cx.background_spawn(async { ctx_menu::find_bridge() }).detach();
     // (once the sign-in is over; never from a test copy, whose settings are not the user's)
     #[cfg(windows)]
-    if std::env::var_os("RUSTYFILES_CONFIG_DIR").is_none() && std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_none() {
+    if std::env::var_os("WRFE_CONFIG_DIR").is_none() && std::env::var_os("WRFE_MULTI_INSTANCE").is_none() {
         let later = cx.background_executor().timer(std::time::Duration::from_secs(90));
         cx.background_spawn(async move {
             later.await;
@@ -559,7 +559,7 @@ fn save_and_quit(cx: &mut App) {
     // the search index keeps its place in the change journal (or its changes): the next start
     // then catches up instead of walking the drives; bounded, quitting must not hang on it
     let (tx, rx) = std::sync::mpsc::channel();
-    // DirectLook leaves with rustyfiles unless it has work of its own (issue 440: it stayed, idle, holding 200 MB)
+    // DirectLook leaves with WRFE unless it has work of its own (issue 440: it stayed, idle, holding 200 MB)
     let look_leaves = !background::one_shot() && !look::config::LookSettings::load().stays_alone();
     std::thread::spawn(move || {
         if look_leaves {
@@ -575,14 +575,14 @@ fn save_and_quit(cx: &mut App) {
     cx.quit();
 }
 
-/// After an eject that failed: what rustyfiles' own processes hold open on the drive, into the log (`rf_win::holders`, issue 622:
+/// After an eject that failed: what WRFE's own processes hold open on the drive, into the log (`rf_win::holders`, issue 622:
 /// "the drive is in use" through three versions, with nothing saying by what). On a thread of its own, so that neither the
 /// interface nor the eject waits for it.
 pub(crate) fn log_drive_holders(letter: char) {
     let _ = std::thread::Builder::new().name("drive-holders".into()).spawn(move || {
         let held = rf_win::holders::own_handles_on(letter);
         if held.is_empty() {
-            log::warn!("{letter}: none of rustyfiles' own processes holds a file open on it: another program does");
+            log::warn!("{letter}: none of WRFE's own processes holds a file open on it: another program does");
         }
         for line in held {
             log::warn!("{letter}: held open by {line}");
@@ -590,10 +590,10 @@ pub(crate) fn log_drive_holders(letter: char) {
     });
 }
 
-/// The variable a restarted rustyfiles is started with: the process id of the one that is ending (see [`restart`]).
-const AFTER_EXIT_ENV: &str = "RUSTYFILES_AFTER_EXIT";
+/// The variable a restarted WRFE is started with: the process id of the one that is ending (see [`restart`]).
+const AFTER_EXIT_ENV: &str = "WRFE_AFTER_EXIT";
 
-/// Restarts rustyfiles: DirectLook and the dock are asked to stop, a new rustyfiles is started that waits for this one to end, and
+/// Restarts WRFE: DirectLook and the dock are asked to stop, a new WRFE is started that waits for this one to end, and
 /// this one quits the usual way (settings and session written). The new one opens the windows that were open and brings the dock and
 /// DirectLook back as the settings say. WHY (after a morning where the dock came up empty): there was no way to start everything afresh short of ending the processes by
 /// hand. Ctrl+Alt+Shift+R and the command palette.
@@ -605,7 +605,7 @@ pub(crate) fn restart(cx: &mut App) {
         // (no folder: the new process opens the last session; its working directory is never the installation folder)
         let dir = std::env::temp_dir();
         if let Err(e) = std::process::Command::new(&me).env(AFTER_EXIT_ENV, &pid).current_dir(dir).spawn() {
-            log::warn!("restart: the new rustyfiles did not start: {e}");
+            log::warn!("restart: the new WRFE did not start: {e}");
         }
     });
     // (give the stops their moment, then quit; the new process waits for this one to be gone)
@@ -621,7 +621,7 @@ pub(crate) fn restart(cx: &mut App) {
     .detach();
 }
 
-/// A restarted rustyfiles: waits (up to ten seconds) for the one that started it to end, so that it does not hand its start to
+/// A restarted WRFE: waits (up to ten seconds) for the one that started it to end, so that it does not hand its start to
 /// that one as a second launch does.
 fn wait_for_the_old_one() {
     let Some(pid) = std::env::var(AFTER_EXIT_ENV).ok().and_then(|p| p.trim().parse::<u32>().ok()) else { return };
@@ -743,7 +743,7 @@ mod own_names_tests {
 
 /// Whether a plain folder launch is handed to the running instance before the rest of the start-up: the settings, logging, the
 /// registry upkeep and the other things this process would do only to end a moment later. Not when a copy is started for a test
-/// (`RUSTYFILES_MULTI_INSTANCE`), when rustyfiles is the default file manager (the shell then names a file to select a moment after
+/// (`WRFE_MULTI_INSTANCE`), when WRFE is the default file manager (the shell then names a file to select a moment after
 /// the folder, and this process waits for that: see `shell_select` in `main`), or when the path is a file (it goes to Explorer or
 /// opens as an archive: the full start-up decides). A path that did not answer in time counts as a folder, as it does there. Pure.
 fn hands_over_early(multi_instance: bool, default_file_manager: bool, is_dir: Option<bool>) -> bool {
@@ -756,7 +756,7 @@ fn hands_over_early(multi_instance: bool, default_file_manager: bool, is_dir: Op
 fn early_handover() -> bool {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(message) = plain_folder_launch(&args).map(in_own_names) else { return false };
-    let multi = std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_some();
+    let multi = std::env::var_os("WRFE_MULTI_INSTANCE").is_some();
     let default_file_manager = !multi && rf_win::default_fm::is_enabled(rf_win::default_fm::CLASSES);
     let is_dir = if multi || default_file_manager { None } else { is_dir_bounded(PathBuf::from(&message), std::time::Duration::from_secs(2)) };
     if !hands_over_early(multi, default_file_manager, is_dir) {
@@ -989,12 +989,12 @@ fn unknown_option(arg: &str, there: impl Fn(&std::path::Path) -> bool) -> bool {
     arg.starts_with("--") && !there(std::path::Path::new(arg))
 }
 
-/// Names the option where the caller can read it, as `rustyfiles convert` does; in a message box when there is no terminal (a
+/// Names the option where the caller can read it, as `WRFE convert` does; in a message box when there is no terminal (a
 /// shortcut, Win+R).
 fn tell_unknown_option(arg: &str) {
     if !state_api::write_out(&format!("unknown option: {arg}")) {
         crate::i18n::set(settings::Settings::load_readonly().map_or(crate::i18n::Lang::System, |s| s.language));
-        rf_win::single_instance::notice("rustyfiles", &format!("{} {arg}", t!("Bilinmeyen seçenek:")));
+        rf_win::single_instance::notice("WRFE", &format!("{} {arg}", t!("Bilinmeyen seçenek:")));
     }
 }
 
@@ -1108,7 +1108,7 @@ fn shell_place_bounded(arg: &str, limit: std::time::Duration) -> Option<rf_win::
     rx.recv_timeout(limit).ok().flatten().filter(|p| p.fs_path.is_none())
 }
 
-/// The last thing a process of rustyfiles does, after [`main`] has returned and what it held is dropped, and before the `exit` of an
+/// The last thing a process of WRFE does, after [`main`] has returned and what it held is dropped, and before the `exit` of an
 /// update: one that has drawn a PDF page (DirectLook, the converter) ends here, see `rf_win::look::pdf::end_process_after_use`. Any
 /// other goes on to its usual end. The last lines of the log are written first: the thread that writes them ends with the process.
 pub fn end_after_pdf(code: i32) {
@@ -1116,12 +1116,12 @@ pub fn end_after_pdf(code: i32) {
     rf_win::look::pdf::end_process_after_use(code);
 }
 
-/// rustyfiles'ın girişi.
-/// Start-up timing (`RUSTYFILES_TRACE_START=1`, logged at info): milliseconds since the process
+/// WRFE'nin girişi.
+/// Start-up timing (`WRFE_TRACE_START=1`, logged at info): milliseconds since the process
 /// was created, at the steps before the first window.
 pub(crate) fn start_mark(step: &str) {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *ON.get_or_init(|| std::env::var_os("RUSTYFILES_TRACE_START").is_some()) {
+    if *ON.get_or_init(|| std::env::var_os("WRFE_TRACE_START").is_some()) {
         eprintln!("start: {step} at {} ms", rf_win::process_age_ms());
     }
 }
@@ -1215,7 +1215,7 @@ pub fn main() {
         let rest: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(convert_video_helper::run(&rest));
     }
-    // `--state`: the running rustyfiles' open folders and selection as JSON, when the user has allowed it (issue 690; see state_api)
+    // `--state`: the running WRFE's open folders and selection as JSON, when the user has allowed it (issue 690; see state_api)
     if std::env::args().nth(1).as_deref() == Some("--state") {
         std::process::exit(state_api::cli_main());
     }
@@ -1238,7 +1238,7 @@ pub fn main() {
         let rest: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(convert_table::run(&rest));
     }
-    // A folder opened while rustyfiles already runs: handed over before anything else of the start is done (see `early_handover`)
+    // A folder opened while WRFE already runs: handed over before anything else of the start is done (see `early_handover`)
     if early_handover() {
         return;
     }
@@ -1250,10 +1250,10 @@ pub fn main() {
     rf_win::shell::suppress_critical_error_dialogs();
     // before any shell icon/thumbnail work: see keep_gdiplus_alive (loader-lock deadlock)
     rf_win::thumbs::keep_gdiplus_alive();
-    // Logs go to stderr and to rustyfiles.log in the settings folder; override the level with
+    // Logs go to stderr and to wrfe.log in the settings folder; override the level with
     // RUST_LOG, or with log-filter.txt in the settings folder (`logfile::filter_override`: the shell host the guard starts gets no
     // RUST_LOG of ours). The hybrid renderer (gpui_platform_windows and gpui_renderer_d3d11 in the new fork, gpui_windows before) logs its GPU/CPU switches at info level.
-    let filter = std::env::var("RUST_LOG").ok().filter(|f| !f.trim().is_empty()).or_else(logfile::filter_override).unwrap_or_else(|| "warn,gpui_windows=info,gpui_platform_windows=info,gpui_renderer_d3d11=info,rustyfiles::start=info".to_string());
+    let filter = std::env::var("RUST_LOG").ok().filter(|f| !f.trim().is_empty()).or_else(logfile::filter_override).unwrap_or_else(|| "warn,gpui_windows=info,gpui_platform_windows=info,gpui_renderer_d3d11=info,wrfe::start=info".to_string());
     env_logger::Builder::new()
         .parse_filters(&filter)
         .target(env_logger::Target::Pipe(logfile::Later::new()))
@@ -1272,7 +1272,7 @@ pub fn main() {
     // (`directlook`, `dock`, `speed`, `shell/dockright`...) still open what they opened
     let settings_arg = std::env::args().nth(1).and_then(|a| a.strip_prefix("--settings=").map(str::to_string));
     let open_look_settings = settings_arg.is_some();
-    // `--pick <pipe>`: an app's Open/Save dialog (rustyfiles_dialog.dll) asks for a file
+    // `--pick <pipe>`: an app's Open/Save dialog (wrfe_dialog.dll) asks for a file
     let pick = (std::env::args().nth(1).as_deref() == Some("--pick")).then(|| std::env::args().nth(2)).flatten();
     // `--quick-search`: the quick search window, as its hotkey opens it (a shortcut of the
     // user's own can run this)
@@ -1375,7 +1375,7 @@ pub fn main() {
             } else {
                 is_dir_bounded(PathBuf::from(&arg), std::time::Duration::from_secs(2))
             };
-            // a browsable archive (DirectLook's "rustyfiles'ta aç") opens like a folder, here
+            // a browsable archive (DirectLook's "WRFE'de aç") opens like a folder, here
             let archive = !shell_namespace && archive_view::is_browsable(std::path::Path::new(&arg));
             // Every option of ours was taken out above, and Explorer has none with two dashes: handed to it, a mistyped one opened
             // Explorer, and the same one again within 5 s (`forwarded_recently`) a window of ours at a place that is not there (issue 5696)
@@ -1425,12 +1425,12 @@ pub fn main() {
         }
     }
     // Cache the registry state for the settings page (read once, off the hot path).
-    // A picker started for another app's Open/Save (--pick) only reads: whichever rustyfiles.exe
+    // A picker started for another app's Open/Save (--pick) only reads: whichever WRFE.exe
     // the dialog DLL started (a test build too) must not re-point the user's registrations.
     // (nor from a portable copy while the installed one is there: those registrations are the installed copy's, discussion 1208)
     let portable_beside_installed = rf_win::portable::data_dir().is_some()
-        && std::env::var_os("LOCALAPPDATA").is_some_and(|d| std::path::Path::new(&d).join(r"rustyfiles\current\rustyfiles.exe").is_file());
-    let registers = pick.is_none() && std::env::var_os("RUSTYFILES_CONFIG_DIR").is_none() && !portable_beside_installed;
+        && std::env::var_os("LOCALAPPDATA").is_some_and(|d| std::path::Path::new(&d).join(r"WRFE\current\WRFE.exe").is_file());
+    let registers = pick.is_none() && std::env::var_os("WRFE_CONFIG_DIR").is_none() && !portable_beside_installed;
     let _ = std::thread::Builder::new().name("rf-start-checks".into()).spawn(move || {
         // copies opened/copied out of archives days ago, and drops from archivers a transfer never finished with
         crate::archive_view::clean_temp();
@@ -1439,7 +1439,7 @@ pub fn main() {
         wrfe_link::refresh_state();
     });
 
-    // more folders on the command line (`rustyfiles.exe "C:\My Pictures" "D:\My Videos"`): each one a tab of the same window, after the
+    // more folders on the command line (`WRFE.exe "C:\My Pictures" "D:\My Videos"`): each one a tab of the same window, after the
     // first (issue 125). Only plain folders that are there (one that is gone is passed over without a word), after a first argument that
     // was one too.
     let more_folders: Vec<String> = if matches!(start, Some(Location::Path(_))) && select.is_none() {
@@ -1459,7 +1459,7 @@ pub fn main() {
     // folder opens at once; the file, if one comes, is selected in it.
     const SHELL_SELECT_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
     let shell_select = match &start {
-        Some(Location::Path(dir)) if select.is_none() && std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_none() && std::env::var_os("RUSTYFILES_INSTANCE").is_none() && rf_win::default_fm::is_enabled(rf_win::default_fm::CLASSES) => {
+        Some(Location::Path(dir)) if select.is_none() && std::env::var_os("WRFE_MULTI_INSTANCE").is_none() && std::env::var_os("WRFE_INSTANCE").is_none() && rf_win::default_fm::is_enabled(rf_win::default_fm::CLASSES) => {
             let (tx, rx) = std::sync::mpsc::channel();
             // (the shell finds the window only by the ID list of the name it gave: a short form stays one here, issue 6224)
             let dir = short_dir.map_or_else(|| dir.clone(), PathBuf::from);
@@ -1493,31 +1493,31 @@ pub fn main() {
         Some(Location::Search { root, query }) => Location::search_ms_link(root, query),
         _ => String::new(),
     };
-    // RUSTYFILES_MULTI_INSTANCE=1 skips forwarding (automated tests run several copies).
-    let multi = std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_some();
+    // WRFE_MULTI_INSTANCE=1 skips forwarding (automated tests run several copies).
+    let multi = std::env::var_os("WRFE_MULTI_INSTANCE").is_some();
     rf_win::handover::trace(&format!("main: launch, request of {} bytes, multi {multi}", message.len()));
     let mut elevated_one_shot = false;
     let _instance = if multi {
         None
     } else {
-        // rustyfiles runs as administrator and this launch does not: the two cannot talk, and this one ran on as a second instance
+        // WRFE runs as administrator and this launch does not: the two cannot talk, and this one ran on as a second instance
         // with its own DirectLook, left behind on every such launch (issue 1732). For an explicit folder/file launch (e.g. Steam's
         // "Browse local files", issue 2591), open a one-shot window that leaves no background services behind; otherwise show the
         // existing notice and end.
         let leave_to_elevated = || {
-            log::warn!("main: rustyfiles already runs as administrator and cannot be reached from this process; this one ends");
+            log::warn!("main: WRFE already runs as administrator and cannot be reached from this process; this one ends");
             if !background_start {
                 crate::i18n::set(settings::Settings::load().language);
                 rf_win::single_instance::notice(
-                    "rustyfiles",
-                    t!("rustyfiles zaten yönetici olarak çalışıyor ve normal açılan bir rustyfiles ona ulaşamıyor. O pencereyi kullanın ya da onu kapatıp rustyfiles'ı yeniden açın."),
+                    "WRFE",
+                    t!("WRFE zaten yönetici olarak çalışıyor ve normal açılan bir WRFE ona ulaşamıyor. O pencereyi kullanın ya da onu kapatıp WRFE'yi yeniden açın."),
                 );
             }
         };
         let open_one_shot = elevated_handoff_opens_one_shot(&message, background_start);
         if rf_win::single_instance::runs_elevated_elsewhere(&rf_win::single_instance::instance_name()) {
             if open_one_shot {
-                log::info!("main: rustyfiles already runs as administrator; opening a one-shot window beside it for this launch");
+                log::info!("main: WRFE already runs as administrator; opening a one-shot window beside it for this launch");
                 elevated_one_shot = true;
                 None
             } else {
@@ -1541,7 +1541,7 @@ pub fn main() {
                 // processes (only here, so a launch that hands over pays nothing for it; issue 1732)
                 rf_win::single_instance::Role::Primary(_) if rf_win::single_instance::elevated_copy_runs() => {
                     if open_one_shot {
-                        log::info!("main: rustyfiles already runs as administrator; opening a one-shot window beside it for this launch");
+                        log::info!("main: WRFE already runs as administrator; opening a one-shot window beside it for this launch");
                         elevated_one_shot = true;
                         None
                     } else {
@@ -1557,7 +1557,7 @@ pub fn main() {
     let one_shot = elevated_one_shot || _instance.as_ref().is_some_and(|g| !g.is_owner());
     if one_shot && background_start {
         // nothing to show, and the services are the other copy's: staying would leave a process with no window and no tray icon
-        log::warn!("main: the running rustyfiles does not answer; this background start ends");
+        log::warn!("main: the running WRFE does not answer; this background start ends");
         return;
     }
     if one_shot {
@@ -1711,12 +1711,12 @@ pub fn main() {
             activate_main_services(cx);
         }
         // Test copies (`multi == true`) explicitly asking for the state pipe still get it when not a picker / quick search.
-        if !promotable_primary && pick.is_none() && !quick_search && std::env::var_os("RUSTYFILES_STATE_API").is_some() {
+        if !promotable_primary && pick.is_none() && !quick_search && std::env::var_os("WRFE_STATE_API").is_some() {
             let on = cx.global::<settings::Settings>().state_api;
             state_api::apply(on, cx);
         }
         // DirectLook ayrı süreç: önceden başlatılır ki ilk Boşluk beklemesin (testlerde değil)
-        if cx.global::<settings::Settings>().directlook_enabled && std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_none() && !one_shot {
+        if cx.global::<settings::Settings>().directlook_enabled && std::env::var_os("WRFE_MULTI_INSTANCE").is_none() && !one_shot {
             look::ipc::send(look::ipc::Msg::Wake, true);
         }
         // "Safely remove" / eject: let go of a drive when Windows asks (see rf_win::removal)

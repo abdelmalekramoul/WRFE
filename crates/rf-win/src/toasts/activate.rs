@@ -702,7 +702,7 @@ pub(super) mod tests {
                 let _ = windows_registry::CURRENT_USER.remove_tree(&self.0);
             }
         }
-        let base = format!(r"Software\rustyfiles-test-toasts-activate-{}", std::process::id());
+        let base = format!(r"Software\wrfe-test-toasts-activate-{}", std::process::id());
         let _guard = KeyGuard(base.clone());
         let app_key = format!(r"{base}\Test.App.Id");
         windows_registry::CURRENT_USER

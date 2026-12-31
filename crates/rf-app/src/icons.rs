@@ -446,7 +446,7 @@ mod category_tests {
 
         let family = rf_core::Entry::new("chair.rfa", EntryKind::File, 1, 0, 0, 0);
         assert!(may_have_thumbnail(&family));
-        let plain = rf_core::Entry::new("chair.rustyfilesnosuchtype", EntryKind::File, 1, 0, 0, 0);
+        let plain = rf_core::Entry::new("chair.WRFEnosuchtype", EntryKind::File, 1, 0, 0, 0);
         assert!(!may_have_thumbnail(&plain));
     }
 

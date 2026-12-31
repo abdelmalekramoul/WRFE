@@ -15,7 +15,7 @@ use crate::look::config::LookSettings;
 /// Tek örnek borusunda Hızlı Bakış isteğinin öneki.
 const IPC_PREFIX: &str = "\u{1}look:";
 
-/// `rustyfiles --look <yol> [top,pin]`.
+/// `WRFE --look <yol> [top,pin]`.
 pub fn parse_look_args(args: &[&str]) -> Option<(PathBuf, ShowOpts)> {
     if args.first().copied() != Some("--look") {
         return None;
@@ -204,12 +204,12 @@ fn handle(m: HookMsg, cx: &mut App) {
     }
 }
 
-/// Önizleme rustyfiles içinden açıldı: Explorer seçimi izlenmez.
+/// Önizleme WRFE içinden açıldı: Explorer seçimi izlenmez.
 pub fn app_source(cx: &mut App) {
     cx.default_global::<LookSystem>().source = None;
 }
 
-/// The preview shows a file of rustyfiles' list, not one of Explorer or the desktop (the system-wide preview).
+/// The preview shows a file of WRFE's list, not one of Explorer or the desktop (the system-wide preview).
 pub fn from_app(cx: &mut App) -> bool {
     cx.default_global::<LookSystem>().source.is_none()
 }

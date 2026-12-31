@@ -176,7 +176,7 @@ pub fn app_key_launch(code: u16, user: &AppKeyValues, machine: &AppKeyValues) ->
     }
 }
 
-/// Whether a `ShellExecute` value is a place of the shell (`::{CLSID}`, `shell:...`): rustyfiles opens it, as Explorer would.
+/// Whether a `ShellExecute` value is a place of the shell (`::{CLSID}`, `shell:...`): WRFE opens it, as Explorer would.
 pub fn is_shell_place(s: &str) -> bool {
     s.starts_with("::") || s.get(..6).is_some_and(|p| p.eq_ignore_ascii_case("shell:"))
 }
@@ -380,7 +380,7 @@ impl Outputs for SystemOutputs {
         let machine = app_key_values(windows_registry::LOCAL_MACHINE, code);
         let Some(launch) = app_key_launch(code, &user, &machine) else { return false };
         let started = match &launch {
-            // This PC and the other places of the shell open in rustyfiles, the file manager of this shell
+            // This PC and the other places of the shell open in WRFE, the file manager of this shell
             AppKeyLaunch::Run(place) if is_shell_place(place) => {
                 std::env::current_exe().map_err(anyhow::Error::from).and_then(|exe| std::process::Command::new(exe).arg(place).spawn().map(drop).map_err(Into::into))
             }
@@ -486,7 +486,7 @@ mod tests {
         assert_eq!(shell_of(None, r"C:\Windows"), Shell::Nobody);
         assert_eq!(shell_of(Some(&owner("explorer.exe", r"C:\Windows\explorer.exe", false)), r"C:\Windows"), Shell::Explorer);
         assert_eq!(shell_of(Some(&owner("cairodesktop.exe", r"C:\Cairo\CairoDesktop.exe", false)), r"C:\Windows"), Shell::Foreign);
-        assert_eq!(shell_of(Some(&owner("rustyfiles.exe", r"C:\x\rustyfiles.exe", true)), r"C:\Windows"), Shell::Nobody);
+        assert_eq!(shell_of(Some(&owner("WRFE.exe", r"C:\x\WRFE.exe", true)), r"C:\Windows"), Shell::Nobody);
         // Windows' host for Store apps, started by the guard: no shell of its own (issue 771)
         assert_eq!(shell_of(Some(&owner("ShellAppRuntime.exe", r"C:\Windows\System32\ShellAppRuntime.exe", false)), r"C:\Windows"), Shell::Nobody);
     }
@@ -515,7 +515,7 @@ mod tests {
         }
     }
 
-    /// Issue 3733: with rustyfiles as the shell, Fn+F9 to F12 (mail, browser home, This PC, calculator) start what Explorer starts.
+    /// Issue 3733: with WRFE as the shell, Fn+F9 to F12 (mail, browser home, This PC, calculator) start what Explorer starts.
     #[test]
     fn launch_keys_follow_the_app_key_table_and_windows_defaults() {
         let none = AppKeyValues::default();

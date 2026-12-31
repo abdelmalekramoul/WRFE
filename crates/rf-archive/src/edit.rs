@@ -687,7 +687,7 @@ fn edit_part(archive: &Path) -> io::Result<(PathBuf, fs::File)> {
             Ok(file) => return Ok((part, file)),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
                 n += 1;
-                part = archive.with_file_name(format!("edit-{}-{n}.rustyfiles.part", std::process::id()));
+                part = archive.with_file_name(format!("edit-{}-{n}.wrfe.part", std::process::id()));
             }
             Err(e) => return Err(e),
         }

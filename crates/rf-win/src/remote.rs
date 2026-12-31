@@ -40,7 +40,7 @@ pub fn new_file(dir_url: &str, name: &str) -> std::io::Result<()> {
     // FTP has no exclusive create like SFTP's (#1716). The name may have been taken since the
     // window listed this folder. Check again before sending an empty file over it.
     check_new_name(dir_url, name, &ftp::list(dir_url)?)?;
-    let tmp = std::env::temp_dir().join(format!("rustyfiles-new-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("wrfe-new-{}", std::process::id()));
     std::fs::create_dir_all(&tmp)?;
     let file = tmp.join(name);
     std::fs::write(&file, b"")?;

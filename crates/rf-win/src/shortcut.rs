@@ -81,7 +81,7 @@ fn save_as(file: &IPersistFile, path: &Path) -> anyhow::Result<()> {
     let long = path.as_os_str().encode_wide().count() > 259;
     let to = if long {
         let run = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        std::env::temp_dir().join(format!("rustyfiles-link-{}-{run}.lnk", std::process::id()))
+        std::env::temp_dir().join(format!("wrfe-link-{}-{run}.lnk", std::process::id()))
     } else {
         path.to_path_buf()
     };
@@ -297,7 +297,7 @@ pub fn hotkey_text(hotkey: u16) -> String {
 pub fn create_asking(refused: &[(PathBuf, PathBuf)]) -> (Vec<PathBuf>, Option<anyhow::Error>) {
     static RUN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let run = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let base = std::env::temp_dir().join(format!("rustyfiles-links-{}-{run}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("wrfe-links-{}-{run}", std::process::id()));
     let mut failed = None;
     let mut made = Vec::new();
     for (n, (dir, links)) in by_folder(refused).into_iter().enumerate() {

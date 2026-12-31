@@ -89,7 +89,7 @@ fn free_name(s: &Settings, name: &str, except: Option<&str>) -> String {
     (2..).map(|i| format!("{name} {i}")).find(|n| !taken(n)).unwrap_or_default()
 }
 
-/// The folders put away follow one renamed or deleted in rustyfiles, as the pinned ones do (`places::pins_follow`). Whether any did.
+/// The folders put away follow one renamed or deleted in WRFE, as the pinned ones do (`places::pins_follow`). Whether any did.
 pub fn follow(s: &mut Settings, from: &Path, to: Option<&Path>) -> bool {
     let mut changed = false;
     for project in &mut s.projects {

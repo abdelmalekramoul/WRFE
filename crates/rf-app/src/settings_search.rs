@@ -277,7 +277,7 @@ const INTENTS: &[(&[&str], bool)] = &[
 const STOP: &[&str] = &[
     "a", "an", "the", "how", "do", "does", "did", "i", "im", "me", "my", "to", "is", "are", "was", "there", "any", "anyway", "way", "can",
     "could", "should", "would", "it", "its", "this", "that", "so", "on", "of", "in", "for", "from", "with", "and", "or", "but", "please",
-    "want", "need", "have", "has", "get", "setting", "settings", "option", "options", "feature", "rustyfiles", "nasil", "ben", "bir",
+    "want", "need", "have", "has", "get", "setting", "settings", "option", "options", "feature", "WRFE", "nasil", "ben", "bir",
     "var", "mi", "mu", "ayar", "ayari", "ayarlar", "acaba", "lutfen", "icin", "ile", "ve", "bu", "su",
 ];
 
@@ -452,9 +452,9 @@ pub(crate) const WORDS: &[(&str, &str)] = &[
     ("Animasyonlar", "animation motion effects reduce animasyon hareket efekt disable animations reduce motion performance mode low-end turn off effects animasyonları kapat анимации движение эффекты отключить уменьшить"),
     ("Hızlı dosya işlemleri", "copy move speed slow stuck engine kopyala taşı hız yavaş takılıyor motor копирование перемещение скорость медленно зависло движок"),
     ("Başka programlardan açılan klasörler şurada açılsın", "new tab new window separate windows open folder tabs explorer win+e double click desktop yeni sekme yeni pencere ayrı pencere klasör aç sekmeler masaüstü disable tabs no tabs virtual desktop open in new window sekmesiz новая вкладка новое окно отдельные окна папка открывается браузер рабочий стол двойной щелчок"),
-    ("Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın", "default file explorer win+e replace explorer open folders varsayılan dosya gezgini explorer yerine default explorer instead of explorer hijack file explorer opens win+r disable file explorer explorer.exe varsayılan dosya yöneticisi файловый менеджер по умолчанию проводник заменить"),
-    ("Explorer pencereleri rustyfiles'a taşınsın", "file explorer windows replace explorer catch dosya gezgini explorer yerine open folders file explorer opens проводник окна папок перехватывать заменить"),
-    ("Windows kabuğu olarak rustyfiles (deneysel)", "shell explorer.exe replace explorer desktop taskbar start menu kabuk masaüstü görev çubuğu başlat оболочка заменить проводник рабочий стол панель задач пуск"),
+    ("Klasörler, Win+E ve Dosya Gezgini WRFE'de açılsın", "default file explorer win+e replace explorer open folders varsayılan dosya gezgini explorer yerine default explorer instead of explorer hijack file explorer opens win+r disable file explorer explorer.exe varsayılan dosya yöneticisi файловый менеджер по умолчанию проводник заменить"),
+    ("Explorer pencereleri WRFE'ye taşınsın", "file explorer windows replace explorer catch dosya gezgini explorer yerine open folders file explorer opens проводник окна папок перехватывать заменить"),
+    ("Windows kabuğu olarak WRFE (deneysel)", "shell explorer.exe replace explorer desktop taskbar start menu kabuk masaüstü görev çubuğu başlat оболочка заменить проводник рабочий стол панель задач пуск"),
     ("Pencere kapatılınca arka planda çalışmaya devam et", "background tray fast start win+e speed arka plan tepsi hızlı açılış фон трей быстрый запуск скорость закрыл окно работает"),
     // (design 3.4, step M11: the rows that were not in the search words before)
     // (design 3.4, M28: the parts' own switches)
@@ -474,8 +474,8 @@ pub(crate) const WORDS: &[(&str, &str)] = &[
     ("Disk kalıplarını çift tıklayınca bağla", "iso img vhd vhdx mount drive disc disk image bağla sürücü"),
     ("Ad çakışmasını pencerenin ortasında sor", "overwrite replace skip keep both prompt popup dialog conflict already exists same name üzerine yaz değiştir atla aynı ad"),
     ("İlerleme nerede görünsün", "status center copy progress progress popup too small progress window kopyalama ilerlemesi"),
-    ("Win+V ile rustyfiles pano geçmişini aç", "clipboard win+v paste history pano geçmişi"),
-    ("Win+. ile rustyfiles emoji panelini aç", "emoji win+. win+; kaomoji"),
+    ("Win+V ile WRFE pano geçmişini aç", "clipboard win+v paste history pano geçmişi"),
+    ("Win+. ile WRFE emoji panelini aç", "emoji win+. win+; kaomoji"),
     ("Windows'un kendi uygulamaları klasörü değil, yalnızca dosyayı açsın", "trusted source unblock photos warning photos previous next güvenilir kaynak"),
     ("Klasörde yazınca", "type to search live filter find as you type quick find yazarak arama"),
     ("Ayarlar ve Geri Dönüşüm Kutusu yeni sekmede açılsın", "settings in new tab keep my folder tab ayarlar yeni sekmede"),
@@ -496,9 +496,9 @@ pub(crate) const WORDS: &[(&str, &str)] = &[
 /// The names a setting had before (design 3.6), as people and our own answers still write them: they find it, and the result
 /// says "Renamed from …" (for two versions after a rename, 4.14). A name the setting still has is no news and is not said.
 const OLD_NAMES: &[(&str, &[&str])] = &[
-    ("Explorer pencereleri rustyfiles'a taşınsın", &["Catch Explorer windows", "Explorer windows other programs open", "Folder windows opened in File Explorer", "Explorer'da açılan klasör pencereleri"]),
-    ("Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın", &["Make rustyfiles the default file manager", "Default file manager (experimental)", "Folders and Win+E open in rustyfiles", "Set as default file manager", "Varsayılan dosya yöneticisi olarak ayarla"]),
-    ("Win+V ile rustyfiles pano geçmişini aç", &["Own clipboard history (experimental)"]),
+    ("Explorer pencereleri WRFE'ye taşınsın", &["Catch Explorer windows", "Explorer windows other programs open", "Folder windows opened in File Explorer", "Explorer'da açılan klasör pencereleri"]),
+    ("Klasörler, Win+E ve Dosya Gezgini WRFE'de açılsın", &["Make WRFE the default file manager", "Default file manager (experimental)", "Folders and Win+E open in WRFE", "Set as default file manager", "Varsayılan dosya yöneticisi olarak ayarla"]),
+    ("Win+V ile WRFE pano geçmişini aç", &["Own clipboard history (experimental)"]),
     ("Düz Dock (camsız)", &["Solid background", "Düz arka plan"]),
     ("Pencere arka planı", &["Background material", "Arka plan malzemesi"]),
     ("Menü arka planı", &["Popup menu material", "Açılır menü malzemesi"]),
@@ -537,7 +537,7 @@ const OLD_NAMES: &[(&str, &[&str])] = &[
     ("Tüm komutları göster", &["Always show every command in the right-click menu", "Sağ tık menüsünde her zaman tüm komutlar"]),
     ("Çift tıklama resimleri DirectLook'ta açsın", &["Open pictures in DirectLook", "Resimleri DirectLook'ta aç"]),
     ("Gösterilen dosya ve klasör sayısı", &["File and folder result limit", "Dosya ve klasör sonuç sınırı"]),
-    ("rustyfiles'ın ad dizini (hızlı)", &["Fast search index", "Hızlı arama dizini"]),
+    ("WRFE'nin ad dizini (hızlı)", &["Fast search index", "Hızlı arama dizini"]),
     ("Windows Arama dizini (dosya içerikleri, kind:, size:)", &["Use the Windows Search index", "Aramada Windows dizinini kullan"]),
     ("Kod düzenleyici (“Düzenleyicide aç”)", &["Editor", "Düzenleyici"]),
     ("Tepsi simgesini gizle", &["Hide system tray icon"]),
@@ -555,18 +555,18 @@ const PHRASES: &[(&str, &[&str], &str)] = &[
     ("Pencere arka planı", &["black in screenshot", "invisible in obs", "not in screen share", "friend can't see my dock", "can't record", "cam"], "HyperGlass ekran görüntülerine ve kayıtlara girmez: başka bir malzeme seçin, örneğin Düz."),
     ("Düz Dock (camsız)", &["glass dock", "glass effect dock", "dock transparent"], "Düz Dock, Dock'un camını kapatır."),
     ("Simge büyütme", &["animations magnify", "animation dock", "no magnify"], "Animasyonlar ayarı yalnızca yumuşak geçişleri kaldırır; büyümeyi durdurmak için burada Kapalı'yı seçin."),
-    ("Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın", &["folders open in explorer", "explorer opens instead", "win+e opens this pc", "replace file explorer", "default manager", "default file manager", "disable file explorer"], "Klasörler ve Win+E rustyfiles'ta açılır."),
+    ("Klasörler, Win+E ve Dosya Gezgini WRFE'de açılsın", &["folders open in explorer", "explorer opens instead", "win+e opens this pc", "replace file explorer", "default manager", "default file manager", "disable file explorer"], "Klasörler ve Win+E WRFE'de açılır."),
     ("Klasör ağacı", &["drives section missing"], "Klasör ağacı açıkken sürücüler ağacın içindedir."),
     ("Düzenini değiştirdiğiniz klasörler kendi düzenini korur", &["columns come back", "folders first does nothing", "layout resets"], "Düzenini değiştirdiğiniz klasörler kendi düzenini korur."),
     ("Windows'un kendi uygulamaları klasörü değil, yalnızca dosyayı açsın", &["photos asks trusted source"], ""),
-    ("Arşivleri klasör gibi aç", &["zip opens inside rustyfiles"], ""),
+    ("Arşivleri klasör gibi aç", &["zip opens inside WRFE"], ""),
     ("Tüm komutları göster", &["create shortcut missing"], "Seyrek kullanılan komutlar Shift+sağ tıkla gelir."),
-    ("Her zaman klasik Windows menüsü", &["win11 context menu", "windows 11 menu"], "Windows 11'in kendi menüsü sunulmaz: rustyfiles'ın menüsü ya da klasik menü açılır."),
+    ("Her zaman klasik Windows menüsü", &["win11 context menu", "windows 11 menu"], "Windows 11'in kendi menüsü sunulmaz: WRFE'nin menüsü ya da klasik menü açılır."),
     ("Çizim", &["high cpu"], ""),
     ("Windows'un adlarda izin vermediği karakterleri düzelt", &["dot disappears at the end"], ""),
     // (design 3.5, M33)
     // (the key alone asks for what Win+V does, not for leaving it: "Leave Win+V…" has the shorter title and came first, M33)
-    ("Win+V ile rustyfiles pano geçmişini aç", &["win+v"], ""),
+    ("Win+V ile WRFE pano geçmişini aç", &["win+v"], ""),
     ("Sürücü alanı sayıyla", &["free space"], ""),
     ("Dock boyutu", &["dock bigger", "dock smaller"], ""),
     // (issue 3546: in Russian the words alone tie with the flat Dock, which is the more asked setting and came first)
@@ -574,7 +574,7 @@ const PHRASES: &[(&str, &[&str], &str)] = &[
 
 /// The settings people ask about most (faq-discord section 1, in its order): among equals, the first gets 30 points, the last 1.
 const POPULAR: &[&str] = &[
-    "Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın",
+    "Klasörler, Win+E ve Dosya Gezgini WRFE'de açılsın",
     "Pencere arka planı",
     "Düz Dock (camsız)",
     "Simge büyütme",
@@ -587,7 +587,7 @@ const POPULAR: &[&str] = &[
     "Menü arka planı",
     "Dock boyutu",
     "Animasyonlar",
-    "Explorer pencereleri rustyfiles'a taşınsın",
+    "Explorer pencereleri WRFE'ye taşınsın",
     // (before the thumbnail cache, whose title is shorter)
     "Küçük resimleri göster",
 ];

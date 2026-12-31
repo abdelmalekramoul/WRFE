@@ -280,7 +280,7 @@ impl Ops {
     }
 
     /// Takes away the finished operations that ended longer ago than Settings › Advanced › "Clear finished operations" allows
-    /// (discussion 700: a rustyfiles that stays open for days kept every card).
+    /// (discussion 700: a WRFE that stays open for days kept every card).
     fn drop_old(&mut self, cx: &mut Context<Self>) {
         let hours = cx.global::<crate::settings::Settings>().status_clear_hours;
         if hours > 0 {

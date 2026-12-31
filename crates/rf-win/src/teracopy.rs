@@ -11,7 +11,7 @@ use crate::fileops::Transfer;
 use crate::runcmd::{Found, Started};
 
 /// TeraCopy's program, from the folder its installer writes down for the whole PC. The user's own part of the registry is not asked:
-/// any program can write there, and rustyfiles may be running as administrator.
+/// any program can write there, and WRFE may be running as administrator.
 pub fn installed() -> Option<PathBuf> {
     let folder = windows_registry::LOCAL_MACHINE.open(r"SOFTWARE\Code Sector\TeraCopy").ok()?.get_string("Path").ok()?;
     program_in(&folder)
@@ -50,7 +50,7 @@ fn plain(p: &Path) -> Option<&str> {
 pub fn hand_over(exe: &Path, kind: Transfer, sources: &[PathBuf], dest: &Path, lists: &Path) -> anyhow::Result<()> {
     anyhow::ensure!(takes(sources, dest), "not plain paths");
     let args = arguments(kind, &write_list(sources, lists)?, dest);
-    // (as every program is started here: with the rights rustyfiles has)
+    // (as every program is started here: with the rights WRFE has)
     match crate::runcmd::start(&Found { exe: exe.to_path_buf(), args }, exe.parent().unwrap_or(dest)) {
         Started::Failed(why) => anyhow::bail!(why),
         Started::Yes | Started::Pending | Started::Declined => Ok(()),

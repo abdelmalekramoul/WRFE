@@ -2560,7 +2560,7 @@ fn zstd_encoder<W: Write>(out: W, level: u32) -> io::Result<zstd::Encoder<'stati
 /// Creates `dest_archive` from files / folders. `level` is 0 (store / fastest) to 9 (smallest);
 /// 5 is a good default. Folders are added recursively under their own name; symlinks are added as
 /// links (on Windows, symlinks and junctions are skipped). If `dest_archive` already exists a free name (`x (2).zip`) is used —
-/// see [`CompressStats::path`]. The archive is written to `<name>.rustyfiles.part` and renamed on success,
+/// see [`CompressStats::path`]. The archive is written to `<name>.wrfe.part` and renamed on success,
 /// so cancellation or failure never leaves a truncated archive behind.
 pub fn compress(
     sources: &[PathBuf],
@@ -2574,7 +2574,7 @@ pub fn compress(
 }
 
 /// Turns `archive` into a new archive of `format` beside it (the converter's step 1e: zip, 7z, tar.zst into one another), named after
-/// it (`photos.zip` -> `photos.7z`, `photos (2).7z` when that is taken: no file is ever replaced). Written to `<name>.rustyfiles.part`, renamed
+/// it (`photos.zip` -> `photos.7z`, `photos (2).7z` when that is taken: no file is ever replaced). Written to `<name>.wrfe.part`, renamed
 /// at the end. An archive with a password fails as its extraction does ([`PasswordError`]): it is not converted. A symbolic link stays
 /// one; the second name of a file in a tar (a hard link) becomes a file with the same content, as when it is extracted.
 pub fn convert(
@@ -2909,12 +2909,12 @@ pub const DICT_MAX: u64 = 1 << 30;
 /// means decoding everything.
 const SOLID_BLOCK: u64 = 1 << 30;
 
-/// The file an archive is written into before it is renamed into place: `<archive>.rustyfiles.part`. The name says whose it is,
+/// The file an archive is written into before it is renamed into place: `<archive>.wrfe.part`. The name says whose it is,
 /// because [`create_part`] removes what it finds there: with a plain `<archive>.part`, a browser's unfinished download of that name
 /// (or any file someone called so) was removed.
 pub(crate) fn part_path(archive: &Path) -> PathBuf {
     let mut s = archive.as_os_str().to_os_string();
-    s.push(".rustyfiles.part");
+    s.push(".wrfe.part");
     PathBuf::from(s)
 }
 
@@ -3608,7 +3608,7 @@ mod tests {
         assert_eq!(st.path, arch);
         assert_eq!(st.files, 4);
         assert!(st.dirs >= 4); // proje, sub, deep, empty
-        assert!(arch.exists() && !out.join(format!("{name}.rustyfiles.part")).exists());
+        assert!(arch.exists() && !out.join(format!("{name}.wrfe.part")).exists());
         assert_eq!(last.done_bytes, last.total_bytes);
 
         let listed = list(&arch).unwrap();
@@ -3811,7 +3811,7 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// The same item compressed twice at once: both wrote into `a.zip.rustyfiles.part`, so the one that ended first gave the
+    /// The same item compressed twice at once: both wrote into `a.zip.wrfe.part`, so the one that ended first gave the
     /// other's half-written archive its name, and stopping the other left it at that.
     #[test]
     fn two_archives_of_one_name_at_once_do_not_share_a_part() {
@@ -3869,7 +3869,7 @@ mod tests {
     #[test]
     fn a_leftover_part_is_not_packed() {
         let root = make_tree();
-        fs::write(root.join("proje.zip.001.rustyfiles.part"), b"left behind").unwrap();
+        fs::write(root.join("proje.zip.001.wrfe.part"), b"left behind").unwrap();
         let opts = CompressOptions { volume_size: Some(10_000), ..Default::default() };
         let st = compress_with(&[root.clone()], &root.join("proje.zip"), Format::Zip, 0, &opts, &mut |_| {}, &|| false).unwrap();
         let entries = list(&st.path).unwrap();
@@ -5482,7 +5482,7 @@ mod tests {
             assert!(after.iter().any(|p| p == want), "{name}: {want} yok: {after:?}");
         }
         assert_eq!(after.len(), before.len() + 4, "{name}");
-        assert!(!out.join(format!("{name}.rustyfiles.part")).exists());
+        assert!(!out.join(format!("{name}.wrfe.part")).exists());
 
         // 2. adding the same folder again renames the folder, not the files
         let st = add(&arch, &[src.join("ek")], "proje/sub", opts, &mut |_| {}, &|| false).unwrap();
@@ -5548,7 +5548,7 @@ mod tests {
         let e = delete(&arch, &["proje".into()], opts, &mut |_| {}, &|| true).unwrap_err();
         assert!(e.downcast_ref::<Cancelled>().is_some(), "{name}: {e:?}");
         assert_eq!(fs::read(&arch).unwrap(), same);
-        assert!(!out.join(format!("{name}.rustyfiles.part")).exists());
+        assert!(!out.join(format!("{name}.wrfe.part")).exists());
         assert_eq!(fs::read_dir(&out).unwrap().filter(|e| e.as_ref().unwrap().path().is_file()).count(), 1);
 
         let _ = fs::remove_dir_all(root.parent().unwrap());

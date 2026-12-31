@@ -17,7 +17,7 @@
 //! A network drive that is not an SMB share is never asked. Cloud drives mounted through WinFsp (Filen, rclone) are network drives
 //! of a server name that exists nowhere (`\\Filen\Filen`): no machine has that name, Windows spends 2 to 4 seconds finding that
 //! out (measured here: 2.3 s and 3.7 s), the limit passed meanwhile and the drive read as "the server does not answer" (0.9.9, a
-//! Discord report: "I can't open my network drive with rustyfiles"). Two things keep that from happening: a drive letter is asked
+//! Discord report: "I can't open my network drive with WRFE"). Two things keep that from happening: a drive letter is asked
 //! only when the SMB redirector serves it ([`smb_device`]), and a lookup that is still running at the limit is not an answer of
 //! "silent" ([`ask`]).
 
@@ -334,7 +334,7 @@ fn answers_ping(ip: std::net::Ipv4Addr, wait: Duration) -> bool {
     use windows::Win32::NetworkManagement::IpHelper::{IcmpCloseHandle, IcmpCreateFile, IcmpSendEcho, ICMP_ECHO_REPLY, IP_SUCCESS};
     let Ok(h) = (unsafe { IcmpCreateFile() }) else { return false };
     // (an echo with data in it, and room for the answer's record, its data and the error of an unroutable address)
-    let asked = b"rustyfiles";
+    let asked = b"WRFE";
     let size = std::mem::size_of::<ICMP_ECHO_REPLY>() + asked.len() + 64;
     let mut reply = vec![0u64; size.div_ceil(8)];
     // (the wait of one echo is also the pause before the next: a reply comes back long before its time is up, or not at all)

@@ -58,7 +58,7 @@ impl Location {
                 Some(Location::RecycleBin)
             }
             // (the Settings page, as a saved session names it)
-            "rustyfiles:settings" => Some(Location::Settings),
+            "wrfe:settings" => Some(Location::Settings),
             _ => None,
         }
     }

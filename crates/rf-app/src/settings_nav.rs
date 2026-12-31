@@ -84,7 +84,7 @@ pub const CATS: [(Cat, L, &str); 11] = [
     (Cat::Overview, L::Grid2x2, "Genel bakış"),
     // (design 1.1, M14: what was "Windows ile bütünleşme" under the Dock, and the start and background switches of General: asked
     // first and most, R1, and the old page was named after the Dock and shell, not after Explorer, I1537)
-    (Cat::Windows, L::AppWindow, "rustyfiles ve Windows"),
+    (Cat::Windows, L::AppWindow, "WRFE ve Windows"),
     (Cat::Appearance, L::Palette, "Görünüm"),
     // (design 2.2: FAQ #13, people asked for "new window" and "separate windows", and looked for them under General)
     (Cat::Tabs, L::PanelTop, "Sekmeler ve pencereler"),
@@ -127,7 +127,7 @@ const fn s(sub: Sub, cat: Cat, icon: L, name: &'static str, blurb: &'static str,
 /// Every sub-page, in the order its category lists them.
 pub static SUBS: [SubInfo; 41] = [
     s(Sub::Overview, Cat::Overview, L::Grid2x2, "Genel bakış", "En çok sorulan ayarlar, son değişiklikler ve özellikler", true),
-    s(Sub::WindowsExplorer, Cat::Windows, L::FolderOpen, "Dosya Gezgini'nin yerine", "Klasörler, Win+E ve Dosya Gezgini rustyfiles'ta açılsın ya da Explorer kalsın", true),
+    s(Sub::WindowsExplorer, Cat::Windows, L::FolderOpen, "Dosya Gezgini'nin yerine", "Klasörler, Win+E ve Dosya Gezgini WRFE'de açılsın ya da Explorer kalsın", true),
     s(Sub::WindowsStartup, Cat::Windows, L::Power, "Açılış ve arka plan", "Windows ile başlatma, pencere kapanınca arka planda çalışma", true),
     s(Sub::WindowsDialogs, Cat::Windows, L::AppWindow, "Aç ve Kaydet pencereleri", "Diğer programların Aç, Kaydet ve klasör seçme pencereleri", true),
     s(Sub::AppearanceTheme, Cat::Appearance, L::Palette, "Tema ve renkler", "Açık ve koyu tema, vurgu rengi, arka plan, simge teması", true),
@@ -159,12 +159,12 @@ pub static SUBS: [SubInfo; 41] = [
     s(Sub::Aliases, Cat::Files, L::Bookmark, "Takma adlar", "Klasörlere kısa adlar", true),
     s(Sub::FileTypes, Cat::Files, L::FileType, "Dosya türleri", "Hangi dosyanın hangi programla açılacağı", true),
     s(Sub::ContextMenu, Cat::ContextMenu, L::Menu, "Sağ tık menüsü", "Menüdeki komutlar ve menünün davranışı", true),
-    // (design 1.9, M20: the keys of rustyfiles' windows apart from the ones that work everywhere, which were on three pages; and the
+    // (design 1.9, M20: the keys of WRFE's windows apart from the ones that work everywhere, which were on three pages; and the
     // mouse's page has what Ctrl+wheel and a pinch do, from Layout and sorting)
-    s(Sub::Shortcuts, Cat::Input, L::Keyboard, "rustyfiles'taki kısayollar", "Klavye kısayolları, komut paleti, Total Commander tuşları", true),
+    s(Sub::Shortcuts, Cat::Input, L::Keyboard, "WRFE'deki kısayollar", "Klavye kısayolları, komut paleti, Total Commander tuşları", true),
     s(Sub::Scrolling, Cat::Input, L::Mouse, "Fare ve dokunmatik yüzey", "Akıcı kaydırma, Ctrl+tekerlek, sıkıştırma", true),
     s(Sub::HyperSearch, Cat::Search, L::Search, "HyperSearch", "Her yerden arama: kısayolu, web araması, yer imleri", true),
-    s(Sub::FileSearch, Cat::Search, L::FileSearch, "Klasörlerde arama", "Windows Arama dizini, rustyfiles'ın ad dizini, dizine alınan diskler ve klasörler", true),
+    s(Sub::FileSearch, Cat::Search, L::FileSearch, "Klasörlerde arama", "Windows Arama dizini, WRFE'nin ad dizini, dizine alınan diskler ve klasörler", true),
     s(Sub::FilesPreview, Cat::Look, L::PanelRight, "Önizleme paneli", "Yeri ve gösterdiği bilgiler", true),
     s(Sub::LookWindow, Cat::Look, L::Eye, "Boşlukla önizleme (DirectLook)", "DirectLook'u açma, penceresi ve davranışı", true),
     // (DirectLook's Content and Files to preview, nine rows, as one page; "İçerik" was one word with Properties' "Contains")

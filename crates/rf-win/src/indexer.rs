@@ -8,7 +8,7 @@
 //! ([`crate::nameindex::Index::refresh_dirs`]). Indexes are saved after a build and at most every
 //! ten minutes while they change. [`stop`] ends it all.
 //!
-//! An index nobody searches for a while is let go of ([`SLEEP_AFTER`]): it is the biggest thing a rustyfiles in the background holds
+//! An index nobody searches for a while is let go of ([`SLEEP_AFTER`]): it is the biggest thing a WRFE in the background holds
 //! (about 70 MB for 2.7 million files). The saved file and the change journal bring it back at the next search, or already when
 //! HyperSearch opens ([`wake`]). Only where the volume has a journal: elsewhere what changed meanwhile would be missed.
 
@@ -127,7 +127,7 @@ fn on_drive(root: &Path, letter: char) -> bool {
 /// showed this process holding `\\?\D:\` as "a folder being watched"). A volume with no change journal (exFAT, FAT32) is followed
 /// with a recursive watcher on its root, which keeps the root open for good. A tab on the drive goes Home when the drive is to be
 /// removed; this watcher did not hear of it, so an indexed external disk without a journal could never be ejected while
-/// rustyfiles ran, from its own sidebar or from Windows. Not covered: a walk of the drive that is running at that moment (it
+/// WRFE ran, from its own sidebar or from Windows. Not covered: a walk of the drive that is running at that moment (it
 /// holds folders open until it ends).
 pub fn release_drive(letter: char) -> usize {
     let slots: Vec<Arc<Slot>> = service().lock().as_ref().map(|s| s.slots.clone()).unwrap_or_default();
@@ -152,7 +152,7 @@ fn release(slot: &Slot) {
 
 /// How long nobody has touched the keyboard or mouse before a walk that can wait starts: a walk reads the whole drive (minutes and
 /// audible on a hard drive, a burst on every core on an SSD). WHY (Discord, 2026-11-23: fans at full speed for days on an older PC
-/// with hard drives, gone once rustyfiles was uninstalled).
+/// with hard drives, gone once WRFE was uninstalled).
 const IDLE_BEFORE_WALK: Duration = Duration::from_secs(60);
 
 /// How often a network root (SMB) is walked again whole: its change reports cannot be counted on
@@ -200,7 +200,7 @@ fn wait_until_idle(root: &Path, cancel: &AtomicBool) -> bool {
 /// nothing is walked again inside that window, so a machine that is busy for its own reasons
 /// is never whole-walked over and over by us.
 ///
-/// WHY (issue 2839: rustyfiles burning CPU and metadata I/O for hours while sitting idle in
+/// WHY (issue 2839: WRFE burning CPU and metadata I/O for hours while sitting idle in
 /// the dock, no file operation by the user, ~157k "other" I/O operations a second and
 /// several cores). A non-journaled root is followed by a recursive watcher and refreshed
 /// once a second from it, and a volume that is busy for its own reasons (a sync client's
@@ -405,7 +405,7 @@ fn end(slots: &[Arc<Slot>], workers: Vec<Worker>) {
 /// Throws away the saved indexes in `dir` that were made while other folders were left out than `left_out` (the user's choices:
 /// paths, and names that count on every drive), so that the next [`start`] walks those roots anew. A saved index is only brought up to date with what changed on the disk:
 /// it kept the contents of a folder left out since, and answered "nothing found" inside one let in again (issue 1230). The choices
-/// are kept beside the indexes, so one made while rustyfiles did not run, or while the index was off, counts too. Stops a running
+/// are kept beside the indexes, so one made while WRFE did not run, or while the index was off, counts too. Stops a running
 /// set when there is something to throw away: it would save its indexes again.
 pub fn forget_made_otherwise(dir: &Path, left_out: &[String]) {
     let kept = dir.join("left-out.txt");
@@ -936,7 +936,7 @@ fn is_cloud_drive(root: &Path) -> bool {
 ///
 /// NOT AN EXTERNAL DISK (issue 622: "the drive is in use" at every eject). Windows calls a USB hard disk fixed, so it was indexed
 /// like an internal one, and the index keeps a handle on the root of every drive it follows (seen on this PC with a handle list:
-/// one on each indexed drive's root for as long as rustyfiles runs). A drive with an open handle cannot be ejected. A disk picked
+/// one on each indexed drive's root for as long as WRFE runs). A drive with an open handle cannot be ejected. A disk picked
 /// by its letter in Settings is still indexed, whatever it is.
 fn indexed_by_itself(d: &crate::drives::Drive) -> bool {
     d.kind == crate::drives::DriveKind::Fixed && !d.external && matches!(d.fs.to_ascii_uppercase().as_str(), "NTFS" | "REFS")

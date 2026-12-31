@@ -131,9 +131,9 @@ impl SettingsExt for Settings {
         }, Ordering::Relaxed);
         *ICON_PACK.get_or_init(|| parking_lot::RwLock::new(String::new())).write() = self.icon_theme_pack.clone();
         // the card's busy-then-CPU move of Auto is the window layer's policy, and it is off until asked; a chosen Gpu or Cpu is applied now
-        // (the interface moves within half a second), an explicit RUSTYFILES_RENDERER wins (debugging)
+        // (the interface moves within half a second), an explicit WRFE_RENDERER wins (debugging)
         gpui_platform_windows::hybrid::set_auto_policy(true);
-        if std::env::var_os("RUSTYFILES_RENDERER").is_none() {
+        if std::env::var_os("WRFE_RENDERER").is_none() {
             gpui_platform_windows::hybrid::set_mode(renderer_mode(self.renderer));
         }
         // HyperGlass is the graphics card's: with the CPU renderer chosen the Glass backdrop shows as Acrylic (`rf_settings::glass_gpu`)
@@ -159,9 +159,9 @@ pub(crate) fn renderer_mode(pref: RendererPref) -> gpui_platform_windows::hybrid
     }
 }
 
-/// What `RUSTYFILES_RENDERER` (`auto`, `gpu`, `cpu`: a try or a debugging run) says, if it is set to one of them.
+/// What `WRFE_RENDERER` (`auto`, `gpu`, `cpu`: a try or a debugging run) says, if it is set to one of them.
 fn env_renderer_pref() -> Option<RendererPref> {
-    match std::env::var("RUSTYFILES_RENDERER").ok()?.trim().to_ascii_lowercase().as_str() {
+    match std::env::var("WRFE_RENDERER").ok()?.trim().to_ascii_lowercase().as_str() {
         "auto" => Some(RendererPref::Auto),
         "gpu" => Some(RendererPref::Gpu),
         "cpu" => Some(RendererPref::Cpu),
@@ -178,7 +178,7 @@ fn text_renderer_pref(text: &str) -> RendererPref {
     }
 }
 
-/// The mode to start in: `RUSTYFILES_RENDERER`, else the setting. Asked before the platform starts (the first window's device is
+/// The mode to start in: `WRFE_RENDERER`, else the setting. Asked before the platform starts (the first window's device is
 /// made by it), so it reads the file itself, and only for that one key.
 pub fn start_renderer_mode() -> gpui_platform_windows::hybrid::RendererMode {
     let pref = env_renderer_pref().unwrap_or_else(|| path().and_then(|p| std::fs::read_to_string(p).ok()).map_or(RendererPref::Auto, |t| text_renderer_pref(&t)));
@@ -1272,7 +1272,7 @@ theme = \"dark\"
 /// so it never competes with opening the window.
 fn sync_name_index(on: bool, excluded: &[String], let_in: &[String], hard_drives: bool, drives: &[String], clouds: &[String]) {
     use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
-    // DirectLook reads these settings too, and so does a one-shot window beside another copy: the index is rustyfiles' (a second
+    // DirectLook reads these settings too, and so does a one-shot window beside another copy: the index is WRFE's (a second
     // indexer would walk every drive again and write the same index files)
     if crate::background::side_process() || crate::background::one_shot() {
         return;
@@ -1357,19 +1357,19 @@ fn sync_name_index(on: bool, excluded: &[String], let_in: &[String], hard_drives
             return;
         }
         // extra instances (tests, the speed test's) leave it to the main one
-        // (RUSTYFILES_INDEX=1 indexes there too, for testing)
-        let extra = (std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_some() || std::env::var_os("RUSTYFILES_INSTANCE").is_some()) && std::env::var_os("RUSTYFILES_INDEX").is_none();
-        if STATE.load(Ordering::Relaxed) != 2 || std::env::var_os("RUSTYFILES_NO_INDEX").is_some() || extra {
+        // (WRFE_INDEX=1 indexes there too, for testing)
+        let extra = (std::env::var_os("WRFE_MULTI_INSTANCE").is_some() || std::env::var_os("WRFE_INSTANCE").is_some()) && std::env::var_os("WRFE_INDEX").is_none();
+        if STATE.load(Ordering::Relaxed) != 2 || std::env::var_os("WRFE_NO_INDEX").is_some() || extra {
             return;
         }
         // a copy with its own settings folder (tests, portable) keeps its index there too
-        let dir = match std::env::var_os("RUSTYFILES_CONFIG_DIR").map(std::path::PathBuf::from).or_else(rf_win::portable::data_dir) {
+        let dir = match std::env::var_os("WRFE_CONFIG_DIR").map(std::path::PathBuf::from).or_else(rf_win::portable::data_dir) {
             Some(cfg) => cfg.join("index"),
-            None => std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, std::path::PathBuf::from).join("rustyfiles").join("index"),
+            None => std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, std::path::PathBuf::from).join("WRFE").join("index"),
         };
         rf_win::indexer::forget_made_otherwise(&dir, &choices);
-        // RUSTYFILES_INDEX_ROOTS="E:\;F:\" picks the roots (testing)
-        let roots = || match std::env::var("RUSTYFILES_INDEX_ROOTS") {
+        // WRFE_INDEX_ROOTS="E:\;F:\" picks the roots (testing)
+        let roots = || match std::env::var("WRFE_INDEX_ROOTS") {
             Ok(v) => v.split(';').filter(|s| !s.is_empty()).map(std::path::PathBuf::from).collect(),
             // the drives picked one by one (empty: the automatic set — every local fixed
             // NTFS/ReFS drive, plus hard drives per the setting; network drives only when

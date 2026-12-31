@@ -25,7 +25,7 @@ pub fn in_pin(p: &Path) -> Option<String> {
     p.to_str().filter(|s| s.starts_with("smb://")).and_then(rf_win::gvfs::folder_address)
 }
 
-/// Whether Home's item `p` opens in rustyfiles: a pinned address is always a folder's; a path, in a connected share too, can be a file's.
+/// Whether Home's item `p` opens in WRFE: a pinned address is always a folder's; a path, in a connected share too, can be a file's.
 pub fn opens_as_folder(p: &Path) -> bool {
     #[cfg(target_os = "linux")]
     if in_pin(p).is_some() {

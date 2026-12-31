@@ -39,7 +39,7 @@ fn ms(t: std::io::Result<std::time::SystemTime>) -> i64 {
 
 /// Whether a name in `path` ends in a space or a dot, as in `C:\Windows \System32`. Explorer can't make such a folder. They are
 /// used to pass for Windows' own, so an antivirus may keep one as a trap and stop the program that asks for write access in it:
-/// holding the Last Access time asks for that, and measuring `C:\` got rustyfiles frozen (issue 6692). What is in such a folder is
+/// holding the Last Access time asks for that, and measuring `C:\` got WRFE frozen (issue 6692). What is in such a folder is
 /// opened for reading only, and its Last Access time is not kept.
 pub(crate) fn has_look_alike_name(path: &Path) -> bool {
     path.to_string_lossy().split(['\\', '/']).any(|name| name != "." && name != ".." && name.ends_with([' ', '.']))

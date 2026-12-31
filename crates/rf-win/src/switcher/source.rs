@@ -43,7 +43,7 @@ fn hwnd(h: isize) -> HWND {
 
 /// The window property that marks one of our shell windows. Any process can read it, which is how the switcher in one process
 /// leaves out the dock's windows of another.
-const MARK: windows::core::PCWSTR = w!("rustyfiles.shell-window");
+const MARK: windows::core::PCWSTR = w!("wrfe.shell-window");
 
 /// Marks a window of ours as part of the shell (dock island, panel, desktop window, the switcher): it is never listed. Take the
 /// mark off again before the window is destroyed ([`unmark_shell_window`]): Windows keeps window properties until then.
@@ -270,7 +270,7 @@ pub fn is_on_current_virtual_desktop(h: isize) -> bool {
 }
 
 /// Whether a folder opened from outside may go into the window `h`: it is on the desktop in front, so the launch does not jump to
-/// another one (issue 2033). On Windows 10 with no Explorer running (rustyfiles as the shell) nobody answers that: the class is not
+/// another one (issue 2033). On Windows 10 with no Explorer running (WRFE as the shell) nobody answers that: the class is not
 /// registered. The window is taken then. Counted as "unknown", every folder got a new window (issue 6943). Windows 11 (build 26300)
 /// answers without Explorer too.
 pub fn launch_may_use(h: isize) -> bool {

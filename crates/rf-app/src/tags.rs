@@ -1,4 +1,4 @@
-//! Tags as a GPUI global, persisted to %APPDATA%\rustyfiles\tags.json.
+//! Tags as a GPUI global, persisted to %APPDATA%\WRFE\tags.json.
 
 use std::path::{Path, PathBuf};
 
@@ -79,7 +79,7 @@ pub fn forget_deleted(cx: &mut App, paths: Vec<PathBuf>) {
 }
 
 /// Tagged items that are gone from the disk leave the tags, once, a while after the file manager starts, off the interface thread.
-/// Issue 1722: items deleted outside rustyfiles, or before 1.2.0, stayed in the tags and Home kept counting them. Only an item that is
+/// Issue 1722: items deleted outside WRFE, or before 1.2.0, stayed in the tags and Home kept counting them. Only an item that is
 /// certainly deleted goes ([`is_gone`]): a tag that stays for nothing is a row too many, one that is lost cannot be found again.
 pub fn prune_gone(cx: &mut App) {
     let paths = cx.global::<Tags>().0.all_paths();

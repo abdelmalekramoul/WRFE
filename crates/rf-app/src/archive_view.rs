@@ -937,7 +937,7 @@ fn matching(list: &[rf_archive::ArchiveEntry], prefix: &str, root: &Path, is_mat
 
 /// Where items opened or copied out of archives are extracted.
 pub(crate) fn temp_root() -> PathBuf {
-    std::env::temp_dir().join("rustyfiles-arsiv")
+    std::env::temp_dir().join("wrfe-arsiv")
 }
 
 /// The copies the last drag out of an archive was made of, each with the member it was extracted from, and the stamp (change
@@ -1099,7 +1099,7 @@ fn staging_dir_in(dest: &Path) -> Option<PathBuf> {
     static SERIAL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     let n = SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = dest.join(format!(".rustyfiles-unpack-{}-{stamp:x}{n}", std::process::id()));
+    let dir = dest.join(format!(".wrfe-unpack-{}-{stamp:x}{n}", std::process::id()));
     std::fs::create_dir(&dir).ok()?;
     // (elsewhere the dot in front of the name hides it)
     #[cfg(windows)]
@@ -1299,8 +1299,8 @@ pub fn clean_temp() {
 }
 
 /// A file beside the temp copies of a cut that waits for its paste (`shell_view::delete_once_moved`). The size limit leaves such a
-/// folder alone, whichever running rustyfiles cleans. The age limit does not: a mark left by a crash must not keep it for ever.
-pub(crate) const CUT_WAITS: &str = ".rustyfiles-cut-waits";
+/// folder alone, whichever running WRFE cleans. The age limit does not: a mark left by a crash must not keep it for ever.
+pub(crate) const CUT_WAITS: &str = ".wrfe-cut-waits";
 
 /// Whether `sources` are the temp copies of a cut from a server or a phone that waits for its paste.
 ///
@@ -1311,11 +1311,11 @@ pub(crate) fn of_a_waiting_cut(sources: &[PathBuf]) -> bool {
 }
 
 /// A file beside the temp copies that were put on the clipboard, holding the clipboard's sequence number at that moment. While the
-/// number is still the same they can be pasted, and the size limit leaves them alone, whichever running rustyfiles cleans.
+/// number is still the same they can be pasted, and the size limit leaves them alone, whichever running WRFE cleans.
 ///
 /// WHY (issue 5138): with more than the limit copied out of an archive, the next extraction (the preview pane showing another member
 /// is one) deleted the copies before they were pasted.
-const ON_CLIPBOARD: &str = ".rustyfiles-on-clipboard";
+const ON_CLIPBOARD: &str = ".wrfe-on-clipboard";
 
 /// Marks the temp folders of `copies`, just put on the clipboard (see [`ON_CLIPBOARD`]).
 pub(crate) fn mark_on_clipboard(copies: &[PathBuf]) {
@@ -1771,7 +1771,7 @@ pub enum PaneCopy {
 
 /// The rule for a member of `size` bytes.
 ///
-/// WHY (rustyfiles Discord, 2026-11-24: "large image files (>64MB) inside archives" showed in DirectLook and not in the pane): the
+/// WHY (WRFE Discord, 2026-11-24: "large image files (>64MB) inside archives" showed in DirectLook and not in the pane): the
 /// pane took nothing over 64 MB, so that arrow-keying through an archive did not decode every big member on the way. Resting on
 /// one is not passing over it. A very big one is still left alone: its copy would fill the temp folder for a glance.
 pub fn pane_copy(size: u64) -> PaneCopy {

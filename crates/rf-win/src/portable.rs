@@ -5,12 +5,12 @@
 //! an update replaces `current\` and nothing else. So the data goes into `data\` beside `current\`: it moves with the folder (a USB
 //! stick, another PC) and survives updates.
 //!
-//! The first time the folder is made, the files the program had kept in `%APPDATA%\rustyfiles` until now (its settings, layouts,
+//! The first time the folder is made, the files the program had kept in `%APPDATA%\WRFE` until now (its settings, layouts,
 //! sessions) are COPIED into it, so a portable copy that ran before keeps what it had. Folders (the file index, the jobs) are not
 //! copied: they are made again. Nothing is moved or deleted in AppData.
 //!
 //! Scoop (issue 459: an update from 1.0.3 to 1.0.4 "reset" the settings): it unpacks every version into a folder of its own,
-//! `scoop\apps\rustyfiles\<version>\`, so each version found no `data\` and started from AppData's old copy. When the folder has
+//! `scoop\apps\WRFE\<version>\`, so each version found no `data\` and started from AppData's old copy. When the folder has
 //! no settings yet, the newest `data\` of a sibling folder (the previous version's) is taken first. That also covers Scoop's
 //! `persist`, which hands a new version an empty `data\` the first time.
 
@@ -72,7 +72,7 @@ fn fill_new(root: &Path, dir: &Path) {
     if let Some(prev) = newest_sibling_data(root) {
         log::info!("portable: settings taken from {}", prev.display());
         first_fill(&prev, dir);
-    } else if let Some(old) = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("rustyfiles")) {
+    } else if let Some(old) = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("WRFE")) {
         first_fill(&old, dir);
         // (AppData's settings are the installed copy's: its tabs and window place are not this copy's)
         strip_inherited(&dir.join("settings.toml"));
@@ -130,7 +130,7 @@ pub fn can_go_away() -> bool {
     *YES.get_or_init(|| std::env::current_exe().is_ok_and(|exe| can_go_away_for(&exe, &|p| p.is_file())))
 }
 
-/// The portable copy's own launcher, `<root>\rustyfiles.exe`: Velopack's stub beside `current\`, which an update leaves where it is.
+/// The portable copy's own launcher, `<root>\WRFE.exe`: Velopack's stub beside `current\`, which an update leaves where it is.
 /// `None` for an installed copy, or a portable folder without one.
 pub fn launcher() -> Option<PathBuf> {
     data_dir()?;
@@ -142,7 +142,7 @@ pub fn launcher() -> Option<PathBuf> {
 /// Gives a window of the portable copy what the taskbar pins: the launcher ([`launcher`]), not the running program.
 ///
 /// WHY (issue 184: "with each update the pinning goes away", on the portable copy). A pinned window is pinned as its program,
-/// `current\rustyfiles.exe`; an update replaces `current\`, and Windows drops a pin whose file went away. The installed copy has
+/// `current\WRFE.exe`; an update replaces `current\`, and Windows drops a pin whose file went away. The installed copy has
 /// Velopack's Start menu shortcut, which the taskbar pins instead (same AppUserModelID); the portable copy has none. With the
 /// window's relaunch command set to the launcher, the pin is a shortcut to the launcher, which every update keeps.
 pub fn mark_window(hwnd: isize, app_id: &str) {
@@ -162,7 +162,7 @@ pub fn mark_window(hwnd: isize, app_id: &str) {
         unsafe {
             store.SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from(app_id))?;
             store.SetValue(&PKEY_AppUserModel_RelaunchCommand, &PROPVARIANT::from(command.as_str()))?;
-            store.SetValue(&PKEY_AppUserModel_RelaunchDisplayNameResource, &PROPVARIANT::from("rustyfiles"))?;
+            store.SetValue(&PKEY_AppUserModel_RelaunchDisplayNameResource, &PROPVARIANT::from("WRFE"))?;
             store.SetValue(&PKEY_AppUserModel_RelaunchIconResource, &PROPVARIANT::from(icon.as_str()))?;
             store.Commit()
         }
@@ -179,24 +179,24 @@ mod tests {
     #[test]
     fn only_a_copy_in_a_portable_folder_has_a_data_folder_of_its_own() {
         let marker = |root: &'static str| move |p: &Path| p == Path::new(root).join(".portable");
-        let exe = Path::new(r"E:\Tools\rustyfiles\current\rustyfiles.exe");
-        assert_eq!(data_dir_for(exe, &marker(r"E:\Tools\rustyfiles")), Some(PathBuf::from(r"E:\Tools\rustyfiles\data")));
+        let exe = Path::new(r"E:\Tools\WRFE\current\WRFE.exe");
+        assert_eq!(data_dir_for(exe, &marker(r"E:\Tools\WRFE")), Some(PathBuf::from(r"E:\Tools\WRFE\data")));
         assert_eq!(data_dir_for(exe, &|_| false), None, "an installed copy has no .portable beside current");
-        assert_eq!(data_dir_for(Path::new(r"E:\build\rustyfiles.exe"), &|_| true), None, "a build is not in current");
+        assert_eq!(data_dir_for(Path::new(r"E:\build\WRFE.exe"), &|_| true), None, "a build is not in current");
     }
 
     /// Issue 6401: the USB stick's copy, not the installed one, a build or Scoop's.
     #[test]
     fn only_a_portable_copy_that_scoop_does_not_keep_can_go_away() {
-        let root = Path::new(r"E:\Tools\rustyfiles");
-        let exe = root.join("current").join("rustyfiles.exe");
-        let has = |names: &'static [&'static str]| move |p: &Path| names.iter().any(|n| p == Path::new(r"E:\Tools\rustyfiles").join(n));
+        let root = Path::new(r"E:\Tools\WRFE");
+        let exe = root.join("current").join("WRFE.exe");
+        let has = |names: &'static [&'static str]| move |p: &Path| names.iter().any(|n| p == Path::new(r"E:\Tools\WRFE").join(n));
         assert!(can_go_away_for(&exe, &has(&[".portable"])));
         assert!(!can_go_away_for(&exe, &has(&[])), "an installed copy");
         assert!(!can_go_away_for(&exe, &has(&[".portable", "manifest.json", "install.json"])), "an older Scoop's");
         assert!(!can_go_away_for(&exe, &has(&[".portable", "scoop-manifest.json", "scoop-install.json"])), "Scoop's");
         assert!(can_go_away_for(&exe, &has(&[".portable", "manifest.json"])), "one file of that name is not Scoop");
-        assert!(!can_go_away_for(Path::new(r"E:\build\rustyfiles.exe"), &|_| true), "a build");
+        assert!(!can_go_away_for(Path::new(r"E:\build\WRFE.exe"), &|_| true), "a build");
     }
 
     #[test]

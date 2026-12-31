@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use windows::Win32::Foundation::{HANDLE, HWND, RECT};
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetPropW, GetWindowRect, SetPropW};
 
-const MARK: windows::core::PCWSTR = windows::core::w!("rustyfiles.HyperSearch");
+const MARK: windows::core::PCWSTR = windows::core::w!("wrfe.HyperSearch");
 
 fn hwnd_of(hwnd: isize) -> HWND {
     HWND(hwnd as *mut _)

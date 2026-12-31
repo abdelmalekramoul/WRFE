@@ -1,4 +1,4 @@
-//! Inside the calling app: hand the request to rustyfiles and wait for the answer without
+//! Inside the calling app: hand the request to WRFE and wait for the answer without
 //! freezing the app (its messages keep being pumped while the user picks).
 
 use std::ffi::c_void;
@@ -20,17 +20,17 @@ use windows::core::{HSTRING, PCWSTR};
 
 use crate::proto::{Request, Response};
 
-/// How long rustyfiles may take to pick up the request (a cold start is well under a second).
+/// How long WRFE may take to pick up the request (a cold start is well under a second).
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// A client that is gone again this soon after it connected, without an answer, was not the picker (see [`converse`]).
 const LEFT_AT_ONCE: Duration = Duration::from_secs(1);
 
 /// How long the picker may still take after such a client: Windows' own dialog must not be held back for the whole [`CONNECT_TIMEOUT`]
-/// when it was rustyfiles after all, and broke off.
+/// when it was WRFE after all, and broke off.
 const AFTER_ONE_LEFT: Duration = Duration::from_secs(5);
 
-/// The folder this DLL was loaded from (rustyfiles.exe sits next to it).
+/// The folder this DLL was loaded from (WRFE.exe sits next to it).
 fn own_dir() -> Option<PathBuf> {
     unsafe {
         let mut m = HMODULE::default();
@@ -182,22 +182,22 @@ fn client_image(pipe: HANDLE) -> Option<PathBuf> {
 }
 
 /// Whether two paths name one file. Each is resolved first: Windows gives the client's image with every junction resolved, while the
-/// sidecar file keeps the path rustyfiles was started from, and a Scoop install starts it through `scoop\apps\rustyfiles\current`, a
+/// sidecar file keeps the path WRFE was started from, and a Scoop install starts it through `scoop\apps\WRFE\current`, a
 /// junction to the version's folder, so the two spellings never matched and every app got Windows' own dialog (issue 2173).
 fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
     let plain = |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().trim_start_matches(r"\\?\").to_string();
     plain(a).eq_ignore_ascii_case(&plain(b))
 }
 
-/// Whether `img` is the Microsoft Store edition's own program: `rustyfiles.exe` in a package of ours under `Program Files\WindowsApps`,
+/// Whether `img` is the Microsoft Store edition's own program: `WRFE.exe` in a package of ours under `Program Files\WindowsApps`,
 /// a folder only Windows' installer writes. The Store edition starts through its launcher outside the package (crates/rf-launcher,
-/// `rustyfiles-open`), whose path is the one in the sidecar file, while the app that answers runs from the package's folder, which
+/// `wrfe-open`), whose path is the one in the sidecar file, while the app that answers runs from the package's folder, which
 /// changes with every Store update (notes/design/2026-12-16-store-uninstall-safety.md).
 fn store_package_exe(img: &std::path::Path) -> bool {
     let Some(pf) = std::env::var_os("ProgramW6432").or_else(|| std::env::var_os("ProgramFiles")) else { return false };
-    let prefix = format!(r"{}\WindowsApps\GelenMedya.rustyfiles_", std::path::Path::new(&pf).display()).to_lowercase();
+    let prefix = format!(r"{}\WindowsApps\GelenMedya.wrfe_", std::path::Path::new(&pf).display()).to_lowercase();
     let img = img.to_string_lossy().trim_start_matches(r"\\?\").to_lowercase();
-    img.starts_with(&prefix) && img.ends_with(r"\rustyfiles.exe") && !img.contains(r"\..\")
+    img.starts_with(&prefix) && img.ends_with(r"\WRFE.exe") && !img.contains(r"\..\")
 }
 
 #[cfg(test)]
@@ -257,11 +257,11 @@ mod tests {
         f.flush().unwrap();
     }
 
-    /// Issue 8092: something opened the pipe and closed it before rustyfiles came, and every app got Windows' own dialog.
+    /// Issue 8092: something opened the pipe and closed it before WRFE came, and every app got Windows' own dialog.
     #[test]
     fn a_client_that_leaves_at_once_does_not_cost_the_picker() {
         for visitors in [0, 1, 3] {
-            let name = format!(r"\\.\pipe\rustyfiles-pick-test-{}-{visitors}", std::process::id());
+            let name = format!(r"\\.\pipe\wrfe-pick-test-{}-{visitors}", std::process::id());
             let (pipe, event) = pipe(&name);
             let picker = std::thread::spawn({
                 let name = name.clone();
@@ -279,10 +279,10 @@ mod tests {
         }
     }
 
-    /// A program that is not rustyfiles still gets no request, first or later.
+    /// A program that is not WRFE still gets no request, first or later.
     #[test]
     fn another_program_on_the_pipe_ends_the_wait() {
-        let name = format!(r"\\.\pipe\rustyfiles-pick-test-{}-other", std::process::id());
+        let name = format!(r"\\.\pipe\wrfe-pick-test-{}-other", std::process::id());
         let (pipe, event) = pipe(&name);
         let other = std::thread::spawn(move || {
             let f = std::fs::OpenOptions::new().read(true).write(true).open(&name).unwrap();
@@ -296,14 +296,14 @@ mod tests {
     /// The same file through a junction (as Scoop's `current` folder is) is the same file; another file is not.
     /// The Store edition's program answers from its package's folder; a look-alike elsewhere does not.
     #[test]
-    fn only_rustyfiles_in_our_package_folder_is_the_store_edition() {
+    fn only_wrfe_in_our_package_folder_is_the_store_edition() {
         let pf = std::path::PathBuf::from(std::env::var_os("ProgramW6432").or_else(|| std::env::var_os("ProgramFiles")).unwrap());
-        let ours = pf.join(r"WindowsApps\GelenMedya.rustyfiles_1.3.0.0_x64__3p6vatfpyx9c6\rustyfiles.exe");
+        let ours = pf.join(r"WindowsApps\GelenMedya.wrfe_1.3.0.0_x64__3p6vatfpyx9c6\WRFE.exe");
         assert!(super::store_package_exe(&ours));
         assert!(super::store_package_exe(std::path::Path::new(&format!(r"\\?\{}", ours.display()))));
-        assert!(!super::store_package_exe(&pf.join(r"WindowsApps\Other.app_1.0.0.0_x64__x\rustyfiles.exe")));
-        assert!(!super::store_package_exe(&pf.join(r"WindowsApps\GelenMedya.rustyfiles_1.3.0.0_x64__3p6vatfpyx9c6\other.exe")));
-        assert!(!super::store_package_exe(std::path::Path::new(r"C:\Users\x\AppData\Local\WindowsApps\GelenMedya.rustyfiles_1\rustyfiles.exe")));
+        assert!(!super::store_package_exe(&pf.join(r"WindowsApps\Other.app_1.0.0.0_x64__x\WRFE.exe")));
+        assert!(!super::store_package_exe(&pf.join(r"WindowsApps\GelenMedya.wrfe_1.3.0.0_x64__3p6vatfpyx9c6\other.exe")));
+        assert!(!super::store_package_exe(std::path::Path::new(r"C:\Users\x\AppData\Local\WindowsApps\GelenMedya.wrfe_1\WRFE.exe")));
     }
 
     #[test]
@@ -311,13 +311,13 @@ mod tests {
         let root = std::env::temp_dir().join(format!("rf-dialog-junction-{}", std::process::id()));
         let real = root.join("1.2.1");
         std::fs::create_dir_all(&real).unwrap();
-        std::fs::write(real.join("rustyfiles.exe"), b"x").unwrap();
+        std::fs::write(real.join("WRFE.exe"), b"x").unwrap();
         std::fs::write(real.join("other.exe"), b"y").unwrap();
         let link = root.join("current");
         let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&real).output().is_ok_and(|o| o.status.success());
         if made {
-            assert!(super::same_file(&real.join("rustyfiles.exe"), &link.join("rustyfiles.exe")));
-            assert!(!super::same_file(&real.join("other.exe"), &link.join("rustyfiles.exe")));
+            assert!(super::same_file(&real.join("WRFE.exe"), &link.join("WRFE.exe")));
+            assert!(!super::same_file(&real.join("other.exe"), &link.join("WRFE.exe")));
         }
         let _ = std::fs::remove_dir(&link);
         let _ = std::fs::remove_dir_all(&root);
@@ -325,18 +325,18 @@ mod tests {
     }
 }
 
-/// Asks rustyfiles. `None`: it couldn't be reached or broke off (the caller shows Windows'
+/// Asks WRFE. `None`: it couldn't be reached or broke off (the caller shows Windows'
 /// own dialog instead).
 pub fn pick(req: &Request, owner: HWND) -> Option<Response> {
     static N: AtomicU32 = AtomicU32::new(0);
-    let name = format!(r"\\.\pipe\rustyfiles-pick-{}-{}-{}", unsafe { GetCurrentProcessId() }, N.fetch_add(1, Ordering::Relaxed), unguessable());
+    let name = format!(r"\\.\pipe\wrfe-pick-{}-{}-{}", unsafe { GetCurrentProcessId() }, N.fetch_add(1, Ordering::Relaxed), unguessable());
     // next to the DLL (a dev build), or where the sidecar file says (the registered copy)
     let dir = own_dir()?;
-    let exe = Some(dir.join("rustyfiles.exe"))
+    let exe = Some(dir.join("WRFE.exe"))
         .filter(|p| p.exists())
-        .or_else(|| std::fs::read_to_string(dir.join("rustyfiles-exe.txt")).ok().map(|s| PathBuf::from(s.trim())).filter(|p| p.exists()));
+        .or_else(|| std::fs::read_to_string(dir.join("wrfe-exe.txt")).ok().map(|s| PathBuf::from(s.trim())).filter(|p| p.exists()));
     let Some(exe) = exe else {
-        crate::log(&format!("pick: no rustyfiles.exe found from {}", dir.display()));
+        crate::log(&format!("pick: no WRFE.exe found from {}", dir.display()));
         return None;
     };
     unsafe {
@@ -357,7 +357,7 @@ pub fn pick(req: &Request, owner: HWND) -> Option<Response> {
             return None;
         }
         let event = Handle(CreateEventW(None, true, false, None).ok()?);
-        // rustyfiles' window has to come to the front over this app
+        // WRFE's window has to come to the front over this app
         let _ = AllowSetForegroundWindow(ASFW_ANY);
         if let Err(e) = std::process::Command::new(&exe).args(["--pick", &name]).spawn() {
             crate::log(&format!("pick: can't start {}: {e}", exe.display()));
@@ -365,16 +365,16 @@ pub fn pick(req: &Request, owner: HWND) -> Option<Response> {
         }
 
         let _ = owner;
-        // only rustyfiles itself may answer (a private security report: another program that connected first could hand the app a
+        // only WRFE itself may answer (a private security report: another program that connected first could hand the app a
         // forged answer)
         converse(pipe.0, event.0, req, |img| same_file(img, &exe) || store_package_exe(img))
     }
 }
 
-/// Waits for rustyfiles on `pipe`, hands it the request and takes its answer. `ours`: whether a client's program is rustyfiles.
+/// Waits for WRFE on `pipe`, hands it the request and takes its answer. `ours`: whether a client's program is WRFE.
 ///
 /// A client that connects and is gone at once is not the end (issue 8092): on that PC something opened the pipe 50 to 80 ms after
-/// `rustyfiles.exe --pick <pipe>` was started, and closed it again before the running rustyfiles got to it. Merely asking whether a
+/// `WRFE.exe --pick <pipe>` was started, and closed it again before the running WRFE got to it. Merely asking whether a
 /// path exists does that to a pipe, and the path stands on a command line where anything that looks at new processes finds it. The
 /// request was then written to nobody and every app got Windows' own dialog. The pipe is made free again and the picker, which is
 /// still on its way, takes it.
@@ -390,7 +390,7 @@ fn converse(pipe: HANDLE, event: HANDLE, req: &Request, ours: impl Fn(&std::path
         match client_image(pipe) {
             Some(img) if ours(&img) => {}
             other => {
-                crate::log(&format!("pick: the pipe's other end is not rustyfiles ({:?}); Windows' dialog instead", other));
+                crate::log(&format!("pick: the pipe's other end is not WRFE ({:?}); Windows' dialog instead", other));
                 return None;
             }
         }
@@ -426,7 +426,7 @@ fn connect(pipe: HANDLE, event: HANDLE, limit: Duration) -> bool {
         Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
             let came = pump_until(event, Some(limit));
             if !came {
-                crate::log("pick: rustyfiles didn't connect");
+                crate::log("pick: WRFE didn't connect");
                 // (the connect still holds `ov` on this stack, see `abandon`)
                 abandon(pipe, &ov);
             }

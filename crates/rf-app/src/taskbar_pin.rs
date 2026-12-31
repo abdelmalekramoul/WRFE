@@ -1,4 +1,4 @@
-//! Settings > rustyfiles and Windows: rustyfiles' own icon on the taskbar (the work is `rf_win::taskbar_pin`).
+//! Settings > WRFE and Windows: WRFE's own icon on the taskbar (the work is `rf_win::taskbar_pin`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -41,8 +41,8 @@ fn known(cx: &mut App) -> Option<Pin> {
 pub(crate) fn row(p: &Palette, cx: &mut App) -> AnyElement {
     let (pin, asking) = (known(cx), ASKING.load(Ordering::Relaxed));
     let text = match pin {
-        Some(Pin::Pinned) => t!("rustyfiles sabitlendi. Kaldırmak için görev çubuğundaki simgesine sağ tıklayın."),
-        Some(Pin::Unsupported) => t!("Windows'un bu sürümü bunu size bırakıyor: görev çubuğunda açık rustyfiles penceresinin simgesine sağ tıklayıp “Görev çubuğuna sabitle”yi seçin."),
+        Some(Pin::Pinned) => t!("WRFE sabitlendi. Kaldırmak için görev çubuğundaki simgesine sağ tıklayın."),
+        Some(Pin::Unsupported) => t!("Windows'un bu sürümü bunu size bırakıyor: görev çubuğunda açık WRFE penceresinin simgesine sağ tıklayıp “Görev çubuğuna sabitle”yi seçin."),
         _ if asking => t!("Windows'un size sorması bekleniyor…"),
         _ if rf_win::portable::data_dir().is_some() => {
             t!("Windows önce size sorar. Görev çubuğundaki Dosya Gezgini simgesi yine Dosya Gezgini'ni açabilir. Bu taşınabilir kopya Başlat menüsüne de eklenir: Windows yalnızca orada olan programları sabitler.")
@@ -50,7 +50,7 @@ pub(crate) fn row(p: &Palette, cx: &mut App) -> AnyElement {
         _ => t!("Windows önce size sorar. Görev çubuğundaki Dosya Gezgini simgesi yine Dosya Gezgini'ni açabilir."),
     };
     let control = if pin == Some(Pin::NotPinned) && !asking { button("taskbar-pin", p, t!("Sabitle"), ask) } else { div().into_any_element() };
-    card(p, L::Pin, t!("Görev çubuğunda rustyfiles"), Some(text), control)
+    card(p, L::Pin, t!("Görev çubuğunda WRFE"), Some(text), control)
 }
 
 /// The Pin button: Windows is made ready on another thread, then asked on this one, the windows' own (it takes the question from no other).
@@ -78,8 +78,8 @@ fn ask(window: &mut Window, cx: &mut App) {
                 // (the user said no: nothing to add)
                 Ok(Some(false)) => {}
                 Ok(None) | Err(_) => {
-                    let text = t!("Windows şu anda buna izin vermiyor. Görev çubuğunda açık rustyfiles penceresinin simgesine sağ tıklayıp “Görev çubuğuna sabitle”yi seçin.");
-                    let _ = origin.update(cx, |_, window, cx| crate::prompt::notice(t!("Görev çubuğunda rustyfiles"), text.to_string(), window, cx));
+                    let text = t!("Windows şu anda buna izin vermiyor. Görev çubuğunda açık WRFE penceresinin simgesine sağ tıklayıp “Görev çubuğuna sabitle”yi seçin.");
+                    let _ = origin.update(cx, |_, window, cx| crate::prompt::notice(t!("Görev çubuğunda WRFE"), text.to_string(), window, cx));
                 }
             }
             cx.refresh_windows();

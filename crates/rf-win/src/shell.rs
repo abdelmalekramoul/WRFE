@@ -13,7 +13,7 @@ use windows::core::PCWSTR;
 use crate::wide::wide;
 
 /// The monitor under the pointer, as `ShellExecuteExW` wants it (`SEE_MASK_HMONITOR` and the handle): a program started from
-/// rustyfiles opens where the user clicked. Without it a window that takes Windows' default place comes up on the primary monitor,
+/// WRFE opens where the user clicked. Without it a window that takes Windows' default place comes up on the primary monitor,
 /// over a full-screen window there, and the Dock shows itself over it for as long as that window is in front (issue 3216).
 /// `(0, default)` when the pointer cannot be read: the shell then chooses as before.
 pub fn launch_monitor() -> (u32, SHELLEXECUTEINFOW_0) {
@@ -242,7 +242,7 @@ fn is_run_dialog_path(path: &Path) -> bool {
 /// A file whose type no program opens gets Windows' "Pick an app" chooser straight away ([`open_with`]), as File Explorer does,
 /// instead of the shell's "open" on it. That "open" goes through the fallback verb of unknown types (`HKCR\Unknown\shell\openas`),
 /// which other programs rewrite: 360 Total Security points it at its own program and renames its `DelegateExecute`, after which the
-/// chooser never appeared from rustyfiles while it still did from Explorer (issue 1147, found by the reporter).
+/// chooser never appeared from WRFE while it still did from Explorer (issue 1147, found by the reporter).
 pub fn open(path: &Path) -> anyhow::Result<()> {
     // Issue 5076: Win32 path normalisation strips trailing dots and spaces from every component, so a file inside a folder like
     // `Inc.` fails to open under its plain path (and `SHCreateItemFromParsingName` rejects `\\?\` paths too). Resolve to the 8.3
@@ -288,7 +288,7 @@ pub fn open(path: &Path) -> anyhow::Result<()> {
     }
     match exec(path, None, None) {
         // The type has a command, but its program is gone (an uninstalled program left its entry behind): Windows answers "no
-        // application" and File Explorer shows the chooser, so does rustyfiles now (issue 1520: `.inp` still pointed at a removed
+        // application" and File Explorer shows the chooser, so does WRFE now (issue 1520: `.inp` still pointed at a removed
         // MobaRTE.exe, and a double click did nothing at all).
         Err(e) if app_missing(&e) => {
             log::info!("open {}: its program is gone ({e:#}); showing Open with", path.display());
@@ -839,7 +839,7 @@ fn ps_single_quoted(s: &str) -> String {
 }
 
 /// The window Windows is told the question comes from. With none, or with one that is not in front, the consent prompt opens
-/// minimized, as a button on the taskbar, and with rustyfiles as the shell it is easily missed. The dock's own windows never come to
+/// minimized, as a button on the taskbar, and with WRFE as the shell it is easily missed. The dock's own windows never come to
 /// the front, so it is whichever window is there now (Start's own while it is open).
 pub(crate) fn asking_window() -> windows::Win32::Foundation::HWND {
     unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }
@@ -1352,7 +1352,7 @@ mod tests {
             assert!(!super::no_app_opens(&f), "{name}");
         }
         assert!(!super::no_app_opens(&dir), "a folder is not a file");
-        assert!(!super::no_app_opens(Path::new("https://rustyfiles.com")), "an address is not a file");
+        assert!(!super::no_app_opens(Path::new("https://wrfe.com")), "an address is not a file");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -190,7 +190,7 @@ fn terminal(exe: &Path, args: &str) -> Option<Terminal> {
     }
 }
 
-/// On Windows 10, typing wt in the address bar (issue 14) opened a window behind rustyfiles. The shell gave us the PID of wt.exe,
+/// On Windows 10, typing wt in the address bar (issue 14) opened a window behind WRFE. The shell gave us the PID of wt.exe,
 /// but its child WindowsTerminal.exe owned the window. An already running Terminal can also open windows
 /// for other requests, so only accept the process we started or its own new Terminal child.
 fn owns_terminal(kind: Terminal, launched: u32, owner: u32, parent: impl FnOnce() -> Option<u32>) -> bool {
@@ -422,7 +422,7 @@ mod tests {
     /// (a folder of the search path or an App Paths entry). Files are looked for, never started.
     #[test]
     fn probe_well_known_programs() {
-        for name in ["cmd", "powershell", "pwsh", "wt", "notepad", "calc", "code", "no-such-program-rustyfiles-test"] {
+        for name in ["cmd", "powershell", "pwsh", "wt", "notepad", "calc", "code", "no-such-program-wrfe-test"] {
             let r = [cl(name, "")];
             let via_dirs = find_with(&r, Path::new("C:\\"), &search_dirs(), &|_| None, &is_program_file).is_some();
             let via_any = find(&r, Path::new("C:\\")).is_some();
@@ -438,6 +438,6 @@ mod tests {
         let found = find(&[cl("cmd", "/k dir")], Path::new("C:\\")).expect("cmd should be found");
         assert!(found.exe.to_string_lossy().to_lowercase().ends_with(r"\system32\cmd.exe"), "{:?}", found.exe);
         assert_eq!(found.args, "/k dir");
-        assert!(find(&[cl("no-such-program-rustyfiles-test", "")], Path::new("C:\\")).is_none());
+        assert!(find(&[cl("no-such-program-wrfe-test", "")], Path::new("C:\\")).is_none());
     }
 }

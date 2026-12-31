@@ -4,7 +4,7 @@
 //! on Desktop 1, and press CTRL+V (or Paste) on Desktop 2 ... it is automatically being transferred via LAN ... This feature on Input
 //! Director seems to so far only work when using Windows Explorer"). A program whose files are not files on THIS disk (a remote
 //! desktop session, a tool that carries the clipboard between PCs, a mail program's attachments, an archive opened in Explorer)
-//! cannot put paths on the clipboard (`CF_HDROP`), and paths were the only thing rustyfiles pasted. Such a program offers the
+//! cannot put paths on the clipboard (`CF_HDROP`), and paths were the only thing WRFE pasted. Such a program offers the
 //! shell's two formats instead: "FileGroupDescriptorW" (older tools send the same list in ANSI as "FileGroupDescriptor"), a list of
 //! names with sizes and times, and "FileContents", the bytes of the
 //! i-th of them, usually as a stream that is read while the source fetches. Explorer pastes them; this module does the same.
@@ -987,7 +987,7 @@ pub fn paste_clipboard_with(dest: &Path, clash: Clash, progress: &mut dyn FnMut(
 // WHY (issue 128, a browser's image dragged to a folder; and on Discord: "When I attempt to drag from Outlook attachments into the
 // folder, it doesn't work"). Such a drag carries the same two formats as such a paste and no paths, and the window's drop target
 // took paths only. The drop target asks [`drag_paths`] instead (registered by the app with the GPUI fork's
-// `dnd_hint::set_virtual_reader`): the files are written into a folder of their own under %TEMP%\rustyfiles-drop at the drop, and
+// `dnd_hint::set_virtual_reader`): the files are written into a folder of their own under %TEMP%\wrfe-drop at the drop, and
 // the drop goes on as a drop of those files, so every place that takes files (a folder, a tab, the sidebar, the dock) takes these.
 // The source's data object is only valid during the drop, so they are written then, before the drop handlers run.
 
@@ -996,7 +996,7 @@ static DROP_DIR: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None)
 
 /// Where dropped virtual files are written, a folder per drop.
 pub fn drops_root() -> PathBuf {
-    std::env::temp_dir().join("rustyfiles-drop")
+    std::env::temp_dir().join("wrfe-drop")
 }
 
 /// A drop's folder that has been there this long is removed at a later drop (a copy out of it has long finished).
@@ -1212,7 +1212,7 @@ mod tests {
     #[test]
     fn a_dropped_temp_file_is_kept_when_its_source_removes_it() {
         let base = std::env::temp_dir().join(format!("rf-keep-{}", std::process::id()));
-        let (temp, root, elsewhere) = (base.join("temp"), base.join("temp").join("rustyfiles-drop"), base.join("elsewhere"));
+        let (temp, root, elsewhere) = (base.join("temp"), base.join("temp").join("wrfe-drop"), base.join("elsewhere"));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(temp.join("pages")).unwrap();
         std::fs::create_dir_all(&elsewhere).unwrap();
@@ -1254,7 +1254,7 @@ mod tests {
     #[test]
     fn an_empty_stand_in_folder_keeps_its_own_path() {
         let base = std::env::temp_dir().join(format!("rf-keep-empty-{}", std::process::id()));
-        let (temp, root) = (base.join("temp"), base.join("temp").join("rustyfiles-drop"));
+        let (temp, root) = (base.join("temp"), base.join("temp").join("wrfe-drop"));
         let _ = std::fs::remove_dir_all(&base);
         let (stand_in, page) = (temp.join("fz3-17"), temp.join("page.pdf"));
         std::fs::create_dir_all(&stand_in).unwrap();
@@ -1855,7 +1855,7 @@ mod tests {
     fn a_drag_whose_files_are_made_at_the_drop_is_taken_and_asked_for() {
         let started = std::sync::Arc::new(AtomicBool::new(false));
         let data: IDataObject = DelayedSource { path: r"C:\Temp\chrome_drag1\Teklif.pdf".into(), started: started.clone() }.into();
-        let root = PathBuf::from(r"C:\Temp\rustyfiles-drop");
+        let root = PathBuf::from(r"C:\Temp\wrfe-drop");
         assert_eq!(drag_paths_under(&data, false, &root), Some(vec![root.join("attachment")]));
         assert!(!started.load(Ordering::Relaxed), "nothing is asked for while the drag is only over the window");
         assert_eq!(drag_paths_under(&data, true, &root), Some(vec![PathBuf::from(r"C:\Temp\chrome_drag1\Teklif.pdf")]));

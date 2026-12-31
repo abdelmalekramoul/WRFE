@@ -429,7 +429,7 @@ mod tests {
 
     #[test]
     fn only_web_and_mail_links_open_without_asking() {
-        for url in ["https://rustyfiles.com", "HTTP://x.y/a", "mailto:a@b.c", " https://x"] {
+        for url in ["https://wrfe.com", "HTTP://x.y/a", "mailto:a@b.c", " https://x"] {
             assert!(super::is_web_link(url), "{url}");
         }
         for url in ["C:\\Windows\\System32\\notepad.exe", "file:///C:/x.exe", "\\\\host\\share\\a", "ms-settings:", "steam://run/1", "javascript:x", "relative/readme.md", ""] {
@@ -513,9 +513,9 @@ mod tests {
     /// Issue 955: a README's centred header (several HTML blocks) closed the app; it reaches the view as Markdown.
     #[test]
     fn html_blocks_become_markdown_and_the_rest_stays_as_it_is() {
-        let md = "<p align=\"center\">\n  <a href=\"README.md\">English</a> ·\n  <b>Русский</b> ·\n</p>\n\n<h1 align=\"center\">rustyfiles</h1>\n\n<img alt=\"Cover\" src=\"c.png\" width=\"100%\">\n\n# Title\n\nText with <sub>inline</sub> HTML.\n";
+        let md = "<p align=\"center\">\n  <a href=\"README.md\">English</a> ·\n  <b>Русский</b> ·\n</p>\n\n<h1 align=\"center\">WRFE</h1>\n\n<img alt=\"Cover\" src=\"c.png\" width=\"100%\">\n\n# Title\n\nText with <sub>inline</sub> HTML.\n";
         let got = tame(md);
-        assert_eq!(got, "[English](README.md) ·\n**Русский** ·\n\n# rustyfiles\n\nCover\n\n# Title\n\nText with <sub>inline</sub> HTML.\n");
+        assert_eq!(got, "[English](README.md) ·\n**Русский** ·\n\n# WRFE\n\nCover\n\n# Title\n\nText with <sub>inline</sub> HTML.\n");
         assert!(!got.lines().any(|l| l.trim_start().starts_with('<')), "no HTML block is left");
     }
 

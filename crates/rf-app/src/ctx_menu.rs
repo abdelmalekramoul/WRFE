@@ -25,7 +25,7 @@ use crate::t;
 const HIDDEN_VERBS: &[&str] = &[
     "open",
     // (our own entry for Explorer's menu, `rf_win::default_fm::MENU_VERB`)
-    "rustyfiles.open",
+    "wrfe.open",
     "opennewwindow",
     "opennewtab",
     "opennewprocess",
@@ -623,7 +623,7 @@ impl FolderView {
                 .and_then(|path| {
                     let parsing = path.to_string_lossy();
                     self.images.update(cx, |images, cx| {
-                        // (on rustyfiles itself the icon chosen in Settings, as the Dock and the taskbar show it, issue 3416)
+                        // (on WRFE itself the icon chosen in Settings, as the Dock and the taskbar show it, issue 3416)
                         let ours = rf_win::app_icon::points_at_us(&parsing).then(|| images.chosen_app_icon_ui(16, cx)).flatten();
                         ours.or_else(|| images.shell_icon_ui(&parsing, 16, cx))
                     })
@@ -742,7 +742,7 @@ impl FolderView {
         if send_to_fits(items, cx) {
             v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Gönder").into(), icon: icon(L::Send), items: Sub::Pending { key: "sendto", fallback: None }, click: None });
         }
-        // (Home's recent item with rustyfiles' own menu too: the folder a recent file is in)
+        // (Home's recent item with WRFE's own menu too: the folder a recent file is in)
         if (self.is_search() || matches!(self.location(), Location::Home)) && items.len() == 1 {
             let p = items[0].clone();
             v.push(Item::action(t!("Dosya konumunu aç"), icon(L::FolderOpen), act(me, move |v, _, cx| v.show_location(&p, cx))));
@@ -1596,7 +1596,7 @@ impl FolderView {
                         |w, cx| w.dispatch_action(Box::new(crate::actions::GoSettings), cx),
                     )
                     .hint(crate::keymap_editor::menu_keys("Ctrl+,", cx))),
-                    // (closing the window leaves rustyfiles running with background mode or the Dock: issue 410)
+                    // (closing the window leaves WRFE running with background mode or the Dock: issue 410)
                     (MORE_EXIT, Item::action(t!("Çıkış"), icon(L::LogOut), |_, cx| cx.defer(crate::background::quit_all))),
                 ];
                 // (the button switched off, or a page that is no folder: it stands there only for what the bar has no room for)
@@ -1865,7 +1865,7 @@ fn folder_convert_rows(folders: &[PathBuf]) -> Option<Vec<Item>> {
 }
 
 /// The archive formats a selection of archives can be turned into: zip, 7z and tar.zst, less the one every item already is. Empty
-/// when an item is no archive rustyfiles reads (told by the name, as for pictures).
+/// when an item is no archive WRFE reads (told by the name, as for pictures).
 fn archive_convert_targets(items: &[PathBuf]) -> Vec<rf_archive::Format> {
     use rf_archive::Format;
     if items.is_empty() || !items.iter().all(|p| crate::archive_view::is_browsable(p)) {
@@ -2776,7 +2776,7 @@ pub(crate) enum CommandOrigin {
 }
 
 thread_local! {
-    /// The programs' commands seen in menus since rustyfiles started, by plain name: their name as shown and the menu they came from.
+    /// The programs' commands seen in menus since WRFE started, by plain name: their name as shown and the menu they came from.
     static SEEN: std::cell::RefCell<std::collections::BTreeMap<String, (String, CommandOrigin)>> =
         const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
 }
@@ -2942,7 +2942,7 @@ mod native_hidden_filter_tests {
     }
 }
 
-/// The programs' commands seen in menus since rustyfiles started (Settings › Menu lists them to be hidden): (plain name, name as
+/// The programs' commands seen in menus since WRFE started (Settings › Menu lists them to be hidden): (plain name, name as
 /// shown, its menu), in plain name order.
 pub(crate) fn seen_commands() -> Vec<(String, String, CommandOrigin)> {
     SEEN.with(|s| s.borrow().iter().map(|(k, (shown, o))| (k.clone(), shown.clone(), *o)).collect())

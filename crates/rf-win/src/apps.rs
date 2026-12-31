@@ -118,7 +118,7 @@ type TargetArgs = (Option<PathBuf>, Option<String>);
 /// not. Anything else is kept: no target (packaged apps, advertised installer shortcuts, whose target is under
 /// `Windows\Installer`), a path with variables, a network share, a drive that is unplugged, a folder that may not be looked into.
 ///
-/// WHY (issue 7546): with rustyfiles as the shell the AppsFolder kept an uninstalled program for minutes, as a blank white entry
+/// WHY (issue 7546): with WRFE as the shell the AppsFolder kept an uninstalled program for minutes, as a blank white entry
 /// in Start that did nothing when clicked.
 fn program_is_gone(target: Option<&Path>) -> bool {
     let Some(t) = target else { return false };
@@ -136,7 +136,7 @@ fn program_is_gone(target: Option<&Path>) -> bool {
 /// Start menu shortcuts that "All apps" does not list yet, as entries of their own (their id is the shortcut file).
 /// Also returns each shortcut's already-resolved `(target, args)` so deduplication does not re-open the `.lnk` file.
 ///
-/// WHY: the AppsFolder takes in a new Start menu shortcut only while Explorer runs. With rustyfiles as the shell, inalterm's and
+/// WHY: the AppsFolder takes in a new Start menu shortcut only while Explorer runs. With WRFE as the shell, inalterm's and
 /// HyperTask's entries made at 02:27 were still missing from it minutes later (2026-12-16), so a program installed in shell mode
 /// was never found by Start's search. A shortcut to a document or web page is left out, as in [`list`].
 fn unlisted_shortcuts(apps: &[App], known: &mut HashMap<String, TargetArgs>) -> Vec<App> {

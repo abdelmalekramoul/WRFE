@@ -194,7 +194,7 @@ fn tab_pill(title: SharedString, icon_of: L, windows_home: bool, pinned: bool, w
         .when(!pinned, |d| d.child(div().when(!centered, |d| d.flex_1()).min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(title)))
 }
 
-/// Live tab temporarily snapped into another RustyFiles window's tab bar mid-drag.
+/// Live tab temporarily snapped into another WRFE window's tab bar mid-drag.
 struct SnappedTab {
     hwnd: isize,
     handle: AnyWindowHandle,
@@ -345,7 +345,7 @@ struct TabDragPopupHost {
     last_cursor: Option<(i32, i32)>,
     last_move: Option<std::time::Instant>,
     snapped: Option<SnappedTab>,
-    /// Another RustyFiles window currently hovered by the floating pill (below its tab bar), highlighted as a drop target.
+    /// Another WRFE window currently hovered by the floating pill (below its tab bar), highlighted as a drop target.
     hovered_target: Option<WeakEntity<Workspace>>,
     /// The dragged tab's name, for the half it would take in another window.
     title: SharedString,
@@ -592,7 +592,7 @@ fn show_tab_drag_popup(
                         ws.update(cx, |ws, _| ws.tab_pulled_out(title));
                     }
                 }
-                // 2. Floating pill over another RustyFiles window: snap into its tab bar, or highlight its body as a drop target.
+                // 2. Floating pill over another WRFE window: snap into its tab bar, or highlight its body as a drop target.
                 let mut hovered_ws: Option<WeakEntity<Workspace>> = None;
                 // the pointer's place in that window, for the split its edges make (discussion 3230)
                 let mut hovered_at: Option<Point<Pixels>> = None;
@@ -733,7 +733,7 @@ fn show_tab_drag_popup(
 static TAB_DRAGGED: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(-1);
 
 /// Whether a tab let go of over the rectangle of its own window (`own`) is let go of over another window all the same: the one it shows
-/// snapped into, or another rustyfiles window (one of `others`) lying on top of its own there (`on_top`, the window under the pointer).
+/// snapped into, or another WRFE window (one of `others`) lying on top of its own there (`on_top`, the window under the pointer).
 /// The window a tab is dragged from holds the mouse until the button comes up, so the release comes to it, and its own drop targets under
 /// the pointer took it though that window hid them: a snapped tab stayed in both windows (issue 4266). Another program's window on top is
 /// left out: it can be see-through where nothing is drawn, and this window's drop targets take the release there as before.
@@ -1168,7 +1168,7 @@ pub struct Workspace {
     tabs_vertical: bool,
     /// Last rendered width (logical px) of each tab in `self.tabs`, used for accurate cross-window tab-bar snapping.
     tab_widths: Vec<f32>,
-    /// True while a tab dragged from another RustyFiles window is hovering over this window's body.
+    /// True while a tab dragged from another WRFE window is hovering over this window's body.
     ext_tab_drag_over: bool,
     /// The split a tab dragged over the folder's edge would make (discussion 3230).
     tab_split: Option<tab_split::TabSplit>,
@@ -1368,7 +1368,7 @@ impl MainPlacement {
     }
 }
 
-/// Where the lists of the session's tabs stood when their window closed. rustyfiles goes on in the background then, and the window
+/// Where the lists of the session's tabs stood when their window closed. WRFE goes on in the background then, and the window
 /// that opens with the same tabs again starts where one was (issue 6233: it started at the top). Only for this run: after a start of
 /// the program the lists begin at the top.
 #[derive(Default)]
@@ -1422,7 +1422,7 @@ fn name_pin(path: PathBuf, own: String, window: &mut Window, cx: &mut Context<Wo
 /// pins or the language change; test runs (several instances) leave the user's list alone.
 fn update_jump_list(places: &crate::places::Places, names: &[(PathBuf, String)]) {
     static LAST: std::sync::Mutex<Option<(Vec<(String, PathBuf)>, Vec<(String, PathBuf)>, [&'static str; 4])>> = std::sync::Mutex::new(None);
-    if !places.loaded || !places.extras_loaded || std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_some() || std::env::var_os("RUSTYFILES_INSTANCE").is_some() {
+    if !places.loaded || !places.extras_loaded || std::env::var_os("WRFE_MULTI_INSTANCE").is_some() || std::env::var_os("WRFE_INSTANCE").is_some() {
         return;
     }
     // as the sidebar shows them: a built in title in the UI language and a folder name as it is
@@ -1731,7 +1731,7 @@ pub(crate) fn browser_windows(cx: &App) -> Vec<AnyWindowHandle> {
         .unwrap_or_default()
 }
 
-/// The folder shown in the active tab/pane of the most recently active non-picker rustyfiles window (issue 5544).
+/// The folder shown in the active tab/pane of the most recently active non-picker WRFE window (issue 5544).
 /// Returns `None` when no main window is open or its active tab is not a filesystem folder (e.g. Home, Recycle Bin, cloud).
 #[cfg(windows)]
 pub(crate) fn active_folder(cx: &App) -> Option<PathBuf> {
@@ -1757,7 +1757,7 @@ pub(crate) fn active_folder(cx: &App) -> Option<PathBuf> {
     None
 }
 
-/// The folder view with the keyboard, while a rustyfiles window (not an Open / Save dialog's) is the one in front and shows a folder:
+/// The folder view with the keyboard, while a WRFE window (not an Open / Save dialog's) is the one in front and shows a folder:
 /// what HyperSearch's commands work on.
 pub(crate) fn folder_in_front(cx: &App) -> Option<Entity<FolderView>> {
     let front = cx.active_window()?.window_id();
@@ -1767,7 +1767,7 @@ pub(crate) fn folder_in_front(cx: &App) -> Option<Entity<FolderView>> {
     (ws.picker.is_none() && matches!(view.read(cx).location(), Location::Path(_)) && view.read(cx).location().path().is_some()).then_some(view)
 }
 
-/// The folders open in the tabs of rustyfiles' windows (not an Open / Save dialog's), each once, in the order of the windows and their
+/// The folders open in the tabs of WRFE's windows (not an Open / Save dialog's), each once, in the order of the windows and their
 /// tabs. Issue 226: the dialog offers them as tabs of its own, one click away.
 #[cfg(windows)]
 pub(crate) fn open_folders(cx: &App) -> Vec<PathBuf> {
@@ -1866,14 +1866,14 @@ fn win_e_place_for(launch_to: Option<u32>) -> &'static str {
 }
 
 /// A second launch's message that asks for a file to be shown selected in its folder
-/// (`rustyfiles /select,<file>`, like Explorer).
+/// (`WRFE /select,<file>`, like Explorer).
 pub const SELECT_PREFIX: &str = "\u{1}select:";
 
 /// A file to select in the window that just opened its folder ("Show in folder" from another app,
 /// see rf_win::shell_window): selected in place, or its folder opened when no window shows it.
 pub const SELECT_HERE_PREFIX: &str = "\u{1}select-here:";
 
-/// A file to show selected from inside rustyfiles itself (the Downloads page's "Show in folder"): a new tab of the last window,
+/// A file to show selected from inside WRFE itself (the Downloads page's "Show in folder"): a new tab of the last window,
 /// even with "open folders from other programs in a new window" on, which is about other programs (HyperDownload issue 1).
 pub const SELECT_TAB_PREFIX: &str = "\u{1}select-tab:";
 
@@ -1883,7 +1883,7 @@ pub const PROPERTIES_PREFIX: &str = "\u{1}properties:";
 
 /// A second launch on a shell folder (a phone, Network…) reaches the running window as this
 /// prefix plus the folder's parsing name (and, in a saved session, a tab and its name).
-pub const SHELL_PREFIX: &str = "rustyfiles-shell:";
+pub const SHELL_PREFIX: &str = "wrfe-shell:";
 /// HyperSearch hands its words over: a tab that searches every drive for them.
 pub const SEARCH_PREFIX: &str = "\u{1}search:";
 
@@ -1895,7 +1895,7 @@ fn session_text(loc: &Location) -> String {
         Location::Search { root, .. } if !rf_core::history::is_library_file(root) => root.to_string_lossy().into_owned(),
         Location::RecycleBin => "shell:RecycleBinFolder".into(),
         // (a Settings tab came back as Home after a restart, Discord 2026-12-20)
-        Location::Settings => "rustyfiles:settings".into(),
+        Location::Settings => "wrfe:settings".into(),
         Location::Shell { parsing, name } => format!("{SHELL_PREFIX}{parsing}\t{name}"),
         _ => String::new(),
     }
@@ -2594,7 +2594,7 @@ pub(crate) enum WindowStart {
     WithoutSession,
     At(Location),
     RestoreAndAdd(Location),
-    /// A window that was open when rustyfiles restarted itself, as it was.
+    /// A window that was open when WRFE restarted itself, as it was.
     Saved(crate::restart_windows::SavedWindow),
 }
 
@@ -2633,7 +2633,7 @@ pub(crate) fn can_restore_win_e_session(prefs: &crate::settings::Settings) -> bo
 /// Whether a window may write the saved session (issue 7521). A window that restored the saved tabs owns them and
 /// keeps them current. A window opened at one asked place (the Recycle Bin from the desktop) never restored them,
 /// so its own tabs must not replace the saved ones: they come back on the next plain start instead. When nothing
-/// was saved there is nothing to lose, and the first window may start the session. And when rustyfiles does not start with the saved
+/// was saved there is nothing to lose, and the first window may start the session. And when WRFE does not start with the saved
 /// tabs (`continues` is false) no window restores them, so every window keeps them current, as before: "Use the tabs open now" in
 /// Settings reads them.
 fn may_save_session(restored_saved: bool, had_saved: bool, continues: bool) -> bool {
@@ -2641,7 +2641,7 @@ fn may_save_session(restored_saved: bool, had_saved: bool, continues: bool) -> b
 }
 
 /// The last tab was closed (Ctrl+W, its x), and the window with it: the next start has no tab to bring back. It came back beside the
-/// Home or This PC that was asked for. When rustyfiles does not start with the saved tabs nothing brings them back, and they stay for
+/// Home or This PC that was asked for. When WRFE does not start with the saved tabs nothing brings them back, and they stay for
 /// "Use the tabs open now" in Settings.
 fn forget_closed_session(s: &mut crate::settings::Settings) {
     if s.startup != crate::settings::StartupPref::Continue {
@@ -2711,7 +2711,7 @@ fn startup_folder_candidate(prefs: &crate::settings::Settings) -> Option<PathBuf
     use crate::settings::{NewTabOpens, StartupPref};
     let raw = match prefs.startup {
         StartupPref::NewTab if prefs.new_tab_opens == NewTabOpens::Folder => prefs.new_tab_folder.as_str(),
-        // "Open specific pages" with one folder is the place rustyfiles starts in too: Win+E opened Home with Downloads as the only
+        // "Open specific pages" with one folder is the place WRFE starts in too: Win+E opened Home with Downloads as the only
         // page (Discord, 2026-12-23: "tabs and startup, both are set to downloads folder ... but Win+E still takes me to homepage").
         // With several pages Win+E has no one folder to open, and keeps Explorer's Home/This PC.
         StartupPref::Pages if prefs.startup_pages.len() == 1 => prefs.startup_pages[0].as_str(),
@@ -2923,7 +2923,7 @@ fn route_ipc_step(msg: String, cx: &mut App) -> RouteStep {
         }
         None => {}
     }
-    // `rustyfiles --settings=<page>` while rustyfiles runs (the Dock's "Dock settings", its control centre)
+    // `WRFE --settings=<page>` while WRFE runs (the Dock's "Dock settings", its control centre)
     if let Some(page) = msg.strip_prefix(crate::settings_view::OPEN_PAGE_PREFIX) {
         crate::settings_view::open_link(page.trim(), cx);
         return RouteStep::Done(show_settings(cx));
@@ -3019,7 +3019,7 @@ fn route_ipc_with_startup_folder(msg: String, ours: bool, startup_dir: Option<Pa
             continue;
         }
         // an Open/Save picker is another app's dialog: a launch never becomes one of its tabs
-        // (with only a picker open, rustyfiles started from the Start menu opened in it)
+        // (with only a picker open, WRFE started from the Start menu opened in it)
         if ws.read(cx).picker.is_some() {
             continue;
         }
@@ -3768,7 +3768,7 @@ impl Workspace {
                 this.cancel_recent_walk(cx);
                 crate::sound_tiles::stop(cx);
             }
-            // (a drag picture left on the screen after a drag goes when rustyfiles comes to the front: issue 80)
+            // (a drag picture left on the screen after a drag goes when WRFE comes to the front: issue 80)
             if window.is_window_active() {
                 // (a Ctrl let go in another program must not go on here: issue 6684)
                 rf_win::keys::let_go_of_stale_modifiers();
@@ -4270,7 +4270,7 @@ impl Workspace {
         pk.filter_ix.set(ix);
         let patterns = pk.patterns();
         // Save: the name's extension follows the chosen type, as in Windows' own dialog (issue 424)
-        if pk.req.mode == rustyfiles_dialog::proto::Mode::Save {
+        if pk.req.mode == wrfe_dialog::proto::Mode::Save {
             let typed = pk.name.read(cx).value().to_string();
             if let Some(name) = crate::picker::renamed_for_type(&typed, &before, &patterns) {
                 pk.name.update(cx, |st, cx| st.set_value(name, window, cx));
@@ -5956,7 +5956,7 @@ impl Workspace {
             items.insert(5, Item::action(t!("Terminalde aç"), MenuIcon::Lucide(L::SquareTerminal), open));
             // the tab's folder in Windows' own File Explorer, for what only Explorer's menus carry, such as an encryption
             // program's right-click entries (issue 2845). Explorer's own "open in new window" verb, so it is not handed back to us
-            // when rustyfiles is the default; its window is left alone by the catch of Explorer windows
+            // when WRFE is the default; its window is left alone by the catch of Explorer windows
             #[cfg(windows)]
             items.insert(
                 6,
@@ -6508,7 +6508,7 @@ impl Workspace {
         }
     }
 
-    /// Opens or closes Quick Jump (`Ctrl+G`): switch to open rustyfiles / Explorer folders,
+    /// Opens or closes Quick Jump (`Ctrl+G`): switch to open WRFE / Explorer folders,
     /// bookmarks, recent folders, or fuzzy-search every indexed drive.
     pub(crate) fn toggle_quick_jump(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use crate::quick_jump::{JumpMode, QuickJump, QuickJumpEvent};
@@ -6530,7 +6530,7 @@ impl Workspace {
         }
         let (mode, return_to_name) = match self.picker() {
             Some(s) => {
-                use rustyfiles_dialog::proto::Mode;
+                use wrfe_dialog::proto::Mode;
                 let m = match s.req.mode {
                     Mode::Open => JumpMode::PickerOpen,
                     Mode::Save => JumpMode::PickerSave,
@@ -6566,7 +6566,7 @@ impl Workspace {
             this.quick_jump = None;
             this._quick_jump_sub = None;
             let to_name = std::mem::take(&mut this.quick_jump_return_to_name);
-            let is_save_picker = this.picker().is_some_and(|s| s.req.mode == rustyfiles_dialog::proto::Mode::Save);
+            let is_save_picker = this.picker().is_some_and(|s| s.req.mode == wrfe_dialog::proto::Mode::Save);
             let restore_focus = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>, prefer_name: bool| {
                 if prefer_name && let Some(s) = this.picker() {
                     s.name.update(cx, |st, cx| st.focus(window, cx));
@@ -9727,10 +9727,10 @@ impl Workspace {
     }
 
     /// The button came up while a tab was dragged. Inside the window the drop targets take it as before; outside, the tab moves into the
-    /// rustyfiles window under the pointer (it becomes that window's last tab, or on an edge of its folder a pane beside its tab in
+    /// WRFE window under the pointer (it becomes that window's last tab, or on an edge of its folder a pane beside its tab in
     /// front, discussion 3230; a window left with no tab closes), or, over anything
     /// else, into a new window where it was let go of (issue 305: "dragging a tab into another existing window does not snap"). Over the
-    /// window, a release where another rustyfiles window lies on top of it, or while the tab shows snapped into one, counts as outside.
+    /// window, a release where another WRFE window lies on top of it, or while the tab shows snapped into one, counts as outside.
     fn tab_released_outside(&mut self, ev: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
         // (before the state is taken, which lets go of the window the tab is over)
         let split = tab_split::split_in_other_window(cx);
@@ -9818,7 +9818,7 @@ impl Workspace {
                     return;
                 }
                 let loc = this.tabs[ix].left.read(cx).location().clone();
-                // the rustyfiles window under the pointer, if it is one (an Open / Save dialog's is not)
+                // the WRFE window under the pointer, if it is one (an Open / Save dialog's is not)
                 let me = cx.entity();
                 let list = cx.try_global::<OpenWorkspaces>().map(|g| g.0.clone()).unwrap_or_default();
                 let target = list.into_iter().find_map(|(handle, ws)| {
@@ -14748,11 +14748,11 @@ fn copy_stand_ins_now(_sources: &[PathBuf], _dest: &Path) -> Option<Vec<PathBuf>
     None
 }
 
-/// The one staging folder under TEMP\rustyfiles-drop that every source sits in. Virtual files are written there at the drop
+/// The one staging folder under TEMP\wrfe-drop that every source sits in. Virtual files are written there at the drop
 /// (issue 2705) and only swept a day later. The transfer is their last use once every item has arrived. Anything mixed or
 /// elsewhere returns None so a folder the user owns is never removed.
 fn staged_drop_dir(sources: &[PathBuf], temp: &Path) -> Option<PathBuf> {
-    let root = temp.join("rustyfiles-drop");
+    let root = temp.join("wrfe-drop");
     let mut dir: Option<PathBuf> = None;
     for source in sources {
         let rest = source.strip_prefix(&root).ok()?;
@@ -14774,7 +14774,7 @@ fn staged_drop_dir(sources: &[PathBuf], temp: &Path) -> Option<PathBuf> {
 
 /// The folder under TEMP where drops from archivers are kept (see [`hold_archiver_drop`]).
 fn drops_dir(temp: &Path) -> PathBuf {
-    temp.join("rustyfiles-drops")
+    temp.join("wrfe-drops")
 }
 
 /// Removes the drops kept more than a day ago: what a transfer that never finished left there (at every start and before a new
@@ -14790,7 +14790,7 @@ pub(crate) fn sweep_old_drops(temp: &Path) {
 
 /// Archivers hand a drop the files they extracted into a folder of their own under TEMP (7-Zip `7zE…`, WinRAR `Rar$DRa…`) and delete
 /// that folder as soon as the drop returns. Our transfer starts after it (and after a "replace?" question) and found nothing: "The
-/// system cannot find the file specified" (issue 139, 131). So while the drop is still going on such files are kept in rustyfiles'
+/// system cannot find the file specified" (issue 139, 131). So while the drop is still going on such files are kept in WRFE's
 /// own folder under TEMP, hard-linked (instant on the same volume, and the file lives on when the archiver deletes its name) or else
 /// copied, and the transfer takes them from there. Anything else is returned as it was: a user's own files are never touched.
 /// Returns the items to transfer and the folder they were kept in (to remove once they have arrived), if any.
@@ -14944,7 +14944,7 @@ mod archiver_drop_tests {
         std::fs::write(seven.join("doc.txt"), b"inside the archive").unwrap();
         std::fs::write(seven.join("folder").join("deep.txt"), b"deeper").unwrap();
         let (held, here) = hold_archiver_drop(vec![seven.join("doc.txt"), seven.join("folder")], &temp);
-        assert!(held.iter().all(|p| p.starts_with(temp.join("rustyfiles-drops"))), "{held:?}");
+        assert!(held.iter().all(|p| p.starts_with(temp.join("wrfe-drops"))), "{held:?}");
         let here = here.expect("kept in a folder of its own");
         assert!(held.iter().all(|p| p.starts_with(&here)), "the folder to clean up holds them all");
         // the archiver deletes its folder when the drop returns: what the transfer will read is still there
@@ -14965,12 +14965,12 @@ mod archiver_drop_tests {
     #[test]
     fn one_staging_folder_is_recognised_and_mixed_sources_are_left_alone() {
         let temp = std::env::temp_dir().join(format!("rfstaged{}", std::process::id()));
-        let here = temp.join("rustyfiles-drop").join("123-456-0");
+        let here = temp.join("wrfe-drop").join("123-456-0");
         let sources = vec![here.join("a.txt"), here.join("folder").join("b.txt")];
         assert_eq!(super::staged_drop_dir(&sources, &temp), Some(here.clone()));
         assert_eq!(super::staged_drop_dir(&[here.join("a.txt"), temp.join("mine.txt")], &temp), None);
         assert_eq!(super::staged_drop_dir(&[here.clone()], &temp), None);
-        assert_eq!(super::staged_drop_dir(&[temp.join("rustyfiles-drop").join("..").join("mine.txt")], &temp), None);
+        assert_eq!(super::staged_drop_dir(&[temp.join("wrfe-drop").join("..").join("mine.txt")], &temp), None);
     }
 
     /// A drop kept more than a day ago goes at the next sweep (every start); today's stays.
@@ -15496,7 +15496,7 @@ impl Render for Workspace {
         let other_has_list = cx.global::<crate::settings::Settings>().dual_pane_status && self.other_pane(self.active_tab()).is_some_and(|v| !bare(&v));
         let show_statusbar = show_statusbar && (strip_due || other_has_list || !bare(&self.bars_pane(cx)));
         use crate::settings::BackdropPref;
-        // RUSTYFILES_GLASS=1 forces Glass for this run (nothing is saved); a window whose glass failed is on Mica until the setting changes
+        // WRFE_GLASS=1 forces Glass for this run (nothing is saved); a window whose glass failed is on Mica until the setting changes
         if self.backdrop_pref_seen != Some(backdrop) {
             if self.backdrop_pref_seen.is_some() {
                 // the user chose again: whatever was said about an earlier failure is old
@@ -15851,7 +15851,7 @@ impl Render for Workspace {
         let footer_w = f32::from(window.viewport_size().width) - content_side_used - 10.0;
         let picker_footer = self.picker.clone().map(|pk| crate::picker::footer(self, &pk, &p, footer_w, window, cx));
         // one suggestion at a time, when something on screen showed it would help (suggest.rs); never while a copy runs
-        // (something rustyfiles turned on by itself is said first, once, in place of a tip: notices.rs)
+        // (something WRFE turned on by itself is said first, once, in place of a tip: notices.rs)
         let tip_strip = if self.picker.is_none() {
             // (a folder that does not refresh by itself comes first: what the list shows may be old, issue 6346)
             let tab = &self.tabs[self.active];
@@ -16400,7 +16400,7 @@ impl Render for Workspace {
             // a tab let go of outside the window goes into the window under the pointer, or into a new one (issue 305; the capture
             // phase's listeners run only for a pointer over the element, this one for a pointer outside it)
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, ev: &MouseUpEvent, window, cx| this.tab_released_outside(ev, window, cx)))
-            // and so does one let go of over the window where another rustyfiles window lies on top of it, or while it shows snapped into
+            // and so does one let go of over the window where another WRFE window lies on top of it, or while it shows snapped into
             // one: this runs before the drop targets under the pointer, which leaves the release to them otherwise (issue 4266)
             .capture_any_mouse_up(cx.listener(|this, ev: &MouseUpEvent, window, cx| {
                 if ev.button == MouseButton::Left && TAB_DRAGGED.load(std::sync::atomic::Ordering::Relaxed) >= 0 {
@@ -16745,7 +16745,7 @@ impl Render for Workspace {
                             .children(tip_strip)
                             .when(show_statusbar, |d| d.child(status))
                             .children(picker_footer)
-                            // Windows' own Open / Save keys in rustyfiles' dialog (issue 389): Alt+S saves, Alt+O opens (a folder dialog
+                            // Windows' own Open / Save keys in WRFE's dialog (issue 389): Alt+S saves, Alt+O opens (a folder dialog
                             // takes either), Alt+N goes to the name box; from the list or from the box
                             .when(self.picker.is_some(), |d| {
                                 // the list's arrow keys pick as a click does (PickSession::touched); Escape, when nothing in the
@@ -16773,7 +16773,7 @@ impl Render for Workspace {
                                         return;
                                     }
                                     let Some(s) = this.picker() else { return };
-                                    use rustyfiles_dialog::proto::Mode;
+                                    use wrfe_dialog::proto::Mode;
                                     match (k.key.as_str(), s.req.mode) {
                                         ("s", Mode::Save | Mode::Folder) | ("o", Mode::Open | Mode::Folder) => {
                                             cx.stop_propagation();
@@ -17415,7 +17415,7 @@ mod launch_tests {
         // nothing saved yet: the first window may start the session instead of never saving at all
         assert!(may_save_session(false, false, true));
         assert!(may_save_session(true, false, true));
-        // rustyfiles starts with Home or chosen pages: nothing restores the saved tabs, and any window keeps them current
+        // WRFE starts with Home or chosen pages: nothing restores the saved tabs, and any window keeps them current
         assert!(may_save_session(false, true, false));
     }
 
@@ -17435,7 +17435,7 @@ mod launch_tests {
         for msg in [WIN_E_ARG, "shell:MyComputerFolder"] {
             assert_eq!(launch_window_start(msg, false, Location::this_pc(), &prefs), WindowStart::At(Location::this_pc()));
         }
-        // rustyfiles starts with chosen pages: "Use the tabs open now" still has the tabs
+        // WRFE starts with chosen pages: "Use the tabs open now" still has the tabs
         prefs.startup = crate::settings::StartupPref::Pages;
         prefs.session_tabs = vec![r"C:\Docs".into()];
         forget_closed_session(&mut prefs);
@@ -18569,7 +18569,7 @@ fn window_title_for(custom_name: Option<&str>, active_folder_title: &str, hide_a
     let label = custom_name.map(str::trim).filter(|n| !n.is_empty()).unwrap_or(active_folder_title);
     // The ending takes taskbar and Alt+Tab space and the icon already says which program it is, so it
     // can be left off entirely (issue 5661).
-    if hide_app_name { label.to_string() } else { format!("{label} - rustyfiles") }
+    if hide_app_name { label.to_string() } else { format!("{label} - WRFE") }
 }
 
 #[cfg(test)]
@@ -18591,11 +18591,11 @@ mod named_session_tests {
 
     #[test]
     fn window_title_keeps_custom_tab_name_across_dual_pane_switches() {
-        assert_eq!(window_title_for(Some("test1"), "Downloads", false), "test1 - rustyfiles");
-        assert_eq!(window_title_for(Some("test1"), "Documents", false), "test1 - rustyfiles");
-        assert_eq!(window_title_for(Some("  test1  "), "Documents", false), "test1 - rustyfiles");
-        assert_eq!(window_title_for(None, "Downloads", false), "Downloads - rustyfiles");
-        assert_eq!(window_title_for(Some("   "), "Downloads", false), "Downloads - rustyfiles");
+        assert_eq!(window_title_for(Some("test1"), "Downloads", false), "test1 - WRFE");
+        assert_eq!(window_title_for(Some("test1"), "Documents", false), "test1 - WRFE");
+        assert_eq!(window_title_for(Some("  test1  "), "Documents", false), "test1 - WRFE");
+        assert_eq!(window_title_for(None, "Downloads", false), "Downloads - WRFE");
+        assert_eq!(window_title_for(Some("   "), "Downloads", false), "Downloads - WRFE");
         // With the ending hidden (issue 5661) only the label is left, custom name or folder alike.
         assert_eq!(window_title_for(Some("test1"), "Downloads", true), "test1");
         assert_eq!(window_title_for(None, "Downloads", true), "Downloads");
@@ -18871,12 +18871,12 @@ mod picker_single_pane_tests {
     }
 
     #[test]
-    fn a_tab_let_go_of_over_a_rustyfiles_window_on_top_of_its_own_goes_there() {
+    fn a_tab_let_go_of_over_a_wrfe_window_on_top_of_its_own_goes_there() {
         use super::tab_release_goes_elsewhere;
         let (own, other, foreign) = (10, 20, 30);
         // its own window is on top there: its drop targets take the tab
         assert!(!tab_release_goes_elsewhere(false, own, own, &[other]));
-        // another rustyfiles window lies on top there: that window takes it
+        // another WRFE window lies on top there: that window takes it
         assert!(tab_release_goes_elsewhere(false, other, own, &[other]));
         // it shows snapped into another window: it stays there, whichever window is under the pointer
         assert!(tab_release_goes_elsewhere(true, own, own, &[other]));

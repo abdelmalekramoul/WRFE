@@ -133,7 +133,7 @@ fn shortcut_rows(s: &Settings) -> Vec<Changed> {
     let mut seen: HashSet<String> = HashSet::new();
     let mut out: Vec<Changed> = Vec::new();
     for (keys, action) in s.keybindings.pairs() {
-        let short = action.strip_prefix("rustyfiles::").unwrap_or(action);
+        let short = action.strip_prefix("wrfe::").unwrap_or(action);
         if !seen.insert(short.to_string()) {
             continue;
         }

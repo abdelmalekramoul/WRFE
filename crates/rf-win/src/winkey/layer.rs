@@ -16,9 +16,9 @@
 //!    A physical Windows key release is swallowed ONLY on a clean tap (`WinOutcome::Tap`) when `send_tap_mask` succeeds (atomically
 //!    replaced by `[0xE8 down, 0xE8 up, Win up]`); if `send_tap_mask` fails or in log-only mode, the physical release passes too.
 //!    Win+anything passes (for the Windows key itself).
-//! 4. Injected events pass except for Win+E and Win+Space when rustyfiles owns the shortcut. The dock's Start tap and the mask key still pass.
+//! 4. Injected events pass except for Win+E and Win+Space when WRFE owns the shortcut. The dock's Start tap and the mask key still pass.
 //! 5. When the switcher could not be opened the chord is given up at once: Alt+Tab goes to Windows until Alt is released.
-//! 6. LOG ONLY (`RUSTYFILES_KEYS_LOG_ONLY=1`): the layer decides and posts, so that the interface can log, but swallows nothing and
+//! 6. LOG ONLY (`WRFE_KEYS_LOG_ONLY=1`): the layer decides and posts, so that the interface can log, but swallows nothing and
 //!    sends no mask key.
 //! 7. Stood down (or switched off) in the middle of a chord: the chord is closed and the interface is told (`Lost`) so that it closes
 //!    the switcher; the releases of what was swallowed are still swallowed.
@@ -819,7 +819,7 @@ impl KeyLayer {
         // A Tab that went to Windows because the switcher stood down (a full-screen program in front) gives the whole chord to
         // Windows, until Alt is released. Without this the next Tab of the same hold was ours: by then Windows' own switcher is the
         // window in front, the stand-down is over, and our switcher opened behind Windows' and took the keys from it (reported on
-        // Windows 10, 2026-12-18: "on the second press rustyfiles' Alt+Tab appears behind Windows'").
+        // Windows 10, 2026-12-18: "on the second press WRFE's Alt+Tab appears behind Windows'").
         // A stale heartbeat also passes the first Tab to Windows. Keep that choice until Alt is released.
         if stand_down && input.key == Key::Tab && k.flags & LLKHF_ALTDOWN != 0 && !input.injected {
             self.given_up = true;
@@ -2050,7 +2050,7 @@ mod tests {
         assert_eq!(r.mask.sent(), 2);
     }
 
-    /// rustyfiles is the default file manager and no other key setting is on (issue 44): Win+E alone is taken, the Windows key's tap and
+    /// WRFE is the default file manager and no other key setting is on (issue 44): Win+E alone is taken, the Windows key's tap and
     /// the other chords stay Windows'.
     #[test]
     fn with_win_e_alone_only_win_e_is_taken_and_the_tap_and_win_d_stay_windows() {

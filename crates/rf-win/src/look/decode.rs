@@ -389,7 +389,7 @@ fn svg(bytes: &[u8], max_side: u32) -> anyhow::Result<Decoded> {
 }
 
 /// What usvg may reach for while it reads an SVG file that comes from anywhere: an `<image href>` may only carry its picture inside the file
-/// (`data:`). usvg's default opens whatever path the href names, so showing a folder with an SVG in it made rustyfiles read
+/// (`data:`). usvg's default opens whatever path the href names, so showing a folder with an SVG in it made WRFE read
 /// any local file, or connect to another computer's share and offer the user's sign-in there (reported privately). Icon packs
 /// were already drawn this way (`icon_theme.rs`). The system's fonts are one list for the whole program, read by the first
 /// drawing that has text in it: reading them is slow, and most drawings have none.

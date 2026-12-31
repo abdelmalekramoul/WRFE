@@ -1,4 +1,4 @@
-//! rustyfiles ↔ DirectLook iletileri (tek örnek borusu üzerinden, satır başına bir ileti).
+//! WRFE ↔ DirectLook iletileri (tek örnek borusu üzerinden, satır başına bir ileti).
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -10,15 +10,15 @@ use super::ShowOpts;
 /// DirectLook'un tek örnek adı (boru ve kilit).
 pub const APP: &str = "directlook";
 
-/// The single-instance name. `RUSTYFILES_LOOK_INSTANCE=<x>` gives a test copy its own
+/// The single-instance name. `WRFE_LOOK_INSTANCE=<x>` gives a test copy its own
 /// ("directlook-<x>"), so it never talks to the user's running DirectLook.
 pub fn app_name() -> String {
-    match std::env::var("RUSTYFILES_LOOK_INSTANCE") {
+    match std::env::var("WRFE_LOOK_INSTANCE") {
         Ok(x) if !x.is_empty() => format!("{APP}-{x}"),
         _ => APP.to_string(),
     }
 }
-/// `--parent <pid>`: the rustyfiles process that started DirectLook.
+/// `--parent <pid>`: the WRFE process that started DirectLook.
 pub const PARENT_ARG: &str = "--parent";
 const PREFIX: &str = "\u{1}dl:";
 const TO_APP_PREFIX: &str = "\u{1}directlook:";
@@ -30,7 +30,7 @@ const PAIR: char = '\u{1F}';
 pub enum Msg {
     /// Göster (komut satırı `--look`).
     Show(PathBuf, ShowOpts),
-    /// Açıksa kapat, değilse göster (rustyfiles'ta Boşluk).
+    /// Açıksa kapat, değilse göster (WRFE'de Boşluk).
     Toggle(PathBuf),
     /// Seçim değişti: açıksa bu dosyaya geç, değilse bir şey yapma.
     Follow(PathBuf),
@@ -42,9 +42,9 @@ pub enum Msg {
     Quit,
     /// Yalnız çalışsın (arka planda başlatma).
     Wake,
-    /// The icon in the notification area is to be looked at again (rustyfiles' own came or went; see `app::sync_tray`).
+    /// The icon in the notification area is to be looked at again (WRFE's own came or went; see `app::sync_tray`).
     TrayAgain,
-    /// The rustyfiles that started DirectLook has ended (see `app::watch_parent`).
+    /// The WRFE that started DirectLook has ended (see `app::watch_parent`).
     ParentGone,
     /// The shown file was deleted with Delete in DirectLook (`ToApp::Delete`): show this one, the next file of the list, with the
     /// keyboard (the list's window may have taken it for its question); `None`, no file is left, closes the preview.
@@ -121,10 +121,10 @@ impl Msg {
     }
 }
 
-/// DirectLook'tan rustyfiles'a giden ileti.
+/// DirectLook'tan WRFE'ye giden ileti.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToApp {
-    /// Önizleme penceresi kapandı (rustyfiles "açık" bilgisini bırakır).
+    /// Önizleme penceresi kapandı (WRFE "açık" bilgisini bırakır).
     LookClosed,
     /// Ayarlar → DirectLook sayfasını aç.
     OpenSettings,
@@ -178,16 +178,16 @@ impl ToApp {
     }
 }
 
-/// The program DirectLook runs in: rustyfiles itself, with `--directlook` first (`app::DISPATCH_ARG`). Started directly, not through
-/// rf-launcher's directlook.exe stub, so a preview waits for no extra process. (On Linux the program is plain "rustyfiles", issue 2.)
+/// The program DirectLook runs in: WRFE itself, with `--directlook` first (`app::DISPATCH_ARG`). Started directly, not through
+/// rf-launcher's directlook.exe stub, so a preview waits for no extra process. (On Linux the program is plain "WRFE", issue 2.)
 pub fn exe() -> Option<PathBuf> {
     let me = std::env::current_exe().ok()?;
-    let p = me.with_file_name(format!("rustyfiles{}", std::env::consts::EXE_SUFFIX));
+    let p = me.with_file_name(format!("WRFE{}", std::env::consts::EXE_SUFFIX));
     Some(if p.exists() { p } else { me })
 }
 
 /// What the "Start with Windows" entry of DirectLook starts: rf-launcher's directlook.exe stub next to the program when it is
-/// there (Task Manager's startup list then says "DirectLook", not a second "rustyfiles", and older entries already point at it),
+/// there (Task Manager's startup list then says "DirectLook", not a second "WRFE", and older entries already point at it),
 /// else the program itself with `--directlook` (Linux, a build without the stub).
 pub fn start_with_windows_command() -> Option<(PathBuf, Vec<&'static str>)> {
     let me = std::env::current_exe().ok()?;
@@ -222,7 +222,7 @@ fn send_once_it_listens(turn: u64, newest: &AtomicU64, starting: impl Fn() -> bo
 /// Hiç beklemez: arka planda yapılır.
 pub fn send(msg: Msg, start: bool) {
     if msg.grants_foreground() {
-        // Grant foreground permission synchronously while rustyfiles still holds the foreground
+        // Grant foreground permission synchronously while WRFE still holds the foreground
         // lock so DirectLook can activate its window after a previous auto-close (issue 4445).
         rf_win::look::win::allow_any_foreground();
     }
@@ -257,7 +257,7 @@ pub fn send(msg: Msg, start: bool) {
         cmd.args([PARENT_ARG, &std::process::id().to_string()]);
         match cmd.spawn() {
             // On Linux a child that ends stays a zombie until its parent waits for it, so a DirectLook that left (Quit from
-            // Settings, a crash) stayed in the process list for as long as rustyfiles ran. This thread exists only for the start,
+            // Settings, a crash) stayed in the process list for as long as WRFE ran. This thread exists only for the start,
             // so it is the one that waits. (Windows keeps no such entry: dropping the handle is enough there.)
             #[cfg(unix)]
             Ok(mut child) => {
@@ -339,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn messages_to_rustyfiles() {
+    fn messages_to_wrfe() {
         let p = PathBuf::from(r"C:\a b\ş|x.jpg");
         for m in [ToApp::LookClosed, ToApp::OpenSettings, ToApp::Step(true), ToApp::Step(false), ToApp::Used, ToApp::Delete(p.clone(), false), ToApp::Delete(p, true)] {
             assert_eq!(ToApp::decode(&m.encode()), Some(m.clone()));

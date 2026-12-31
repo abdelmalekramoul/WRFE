@@ -211,7 +211,7 @@ pub fn process_age_ms() -> u64 {
 }
 
 /// Loads one of Windows' own DLLs from System32 and nowhere else. By a bare name Windows looks beside our program first, and a DLL
-/// put there under that name would run inside rustyfiles.
+/// put there under that name would run inside WRFE.
 ///
 /// # Safety
 /// As `LoadLibraryW`: the DLL's start code runs.

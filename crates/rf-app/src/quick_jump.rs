@@ -1,9 +1,9 @@
-//! Quick jump overlay (Ctrl+G): switch directly to open rustyfiles / File Explorer folders,
+//! Quick jump overlay (Ctrl+G): switch directly to open WRFE / File Explorer folders,
 //! bookmarks, recent folders, or fuzzy-search folders and files across every indexed drive
-//! (with Everything as a fallback when running and rustyfiles' index has no ready drive).
+//! (with Everything as a fallback when running and WRFE's index has no ready drive).
 //!
 //! Designed especially for the Open/Save file dialog (Listary-style Ctrl+G quick switch and
-//! whole-disk folder/file locator), and equally usable in main rustyfiles windows.
+//! whole-disk folder/file locator), and equally usable in main WRFE windows.
 //! All index queries and IShellWindows reads run off the UI thread.
 
 use std::collections::HashSet;
@@ -37,7 +37,7 @@ impl JumpMode {
 /// Where a candidate came from (higher origins take precedence on duplicates and carry a short tag).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Origin {
-    OpenRustyFiles = 0,
+    OpenWRFE = 0,
     OpenExplorer = 1,
     Bookmark = 2,
     Recent = 3,
@@ -47,7 +47,7 @@ pub enum Origin {
 impl Origin {
     fn tag(self) -> Option<&'static str> {
         match self {
-            Origin::OpenRustyFiles => Some(crate::t!("Open")),
+            Origin::OpenWRFE => Some(crate::t!("Open")),
             Origin::OpenExplorer => Some(crate::t!("Explorer")),
             Origin::Bookmark => Some(crate::t!("Bookmark")),
             Origin::Recent => Some(crate::t!("Recent")),
@@ -204,7 +204,7 @@ pub(crate) fn match_entry(name: &str, path_str: &str, words: &[String]) -> Optio
 
 fn origin_bonus(origin: Origin, is_dir: bool, mode: JumpMode) -> i32 {
     let base = match origin {
-        Origin::OpenRustyFiles => 160,
+        Origin::OpenWRFE => 160,
         Origin::OpenExplorer => 130,
         Origin::Bookmark => 95,
         Origin::Recent => 50,
@@ -277,7 +277,7 @@ pub(crate) fn merge_rows(
     (typed, scored.into_iter().map(|(_, _, _, e)| e).collect())
 }
 
-/// Queries rustyfiles' whole-disk name index (falling back to Everything when running and no built-in root is ready).
+/// Queries WRFE's whole-disk name index (falling back to Everything when running and no built-in root is ready).
 /// Blocking: must run off the UI thread.
 fn search_disk(query: &str, mode: JumpMode, index_on: bool, include_hidden: bool) -> (Vec<Entry>, IndexHint) {
     let trimmed = query.trim();
@@ -331,7 +331,7 @@ fn search_disk(query: &str, mode: JumpMode, index_on: bool, include_hidden: bool
         return (entries, IndexHint::Ready);
     }
 
-    // Fallback: if rustyfiles' index is off or still building, Everything answers in milliseconds when running.
+    // Fallback: if WRFE's index is off or still building, Everything answers in milliseconds when running.
     if rf_win::everything::available() {
         let ev_hits = rf_win::everything::search(trimmed, dirs_only, 150);
         let out = ev_hits.into_iter().map(|(p, is_dir)| Entry::from_disk(p, is_dir)).collect();
@@ -348,7 +348,7 @@ pub struct QuickJump {
     current_dir: Option<PathBuf>,
     index_on: bool,
     include_hidden: bool,
-    /// Open rustyfiles windows, open Explorer windows (loaded async), bookmarks, recent folders.
+    /// Open WRFE windows, open Explorer windows (loaded async), bookmarks, recent folders.
     locals: Vec<Entry>,
     /// Whole-disk index / Everything hits for the current query.
     indexed: Vec<Entry>,
@@ -390,7 +390,7 @@ impl QuickJump {
 
         let mut locals = Vec::new();
         for p in open_rusty {
-            locals.push(Entry::folder(p, Origin::OpenRustyFiles));
+            locals.push(Entry::folder(p, Origin::OpenWRFE));
         }
         locals.extend(local_bookmarks(&bookmarks));
         for v in recent {
@@ -404,8 +404,8 @@ impl QuickJump {
                 return;
             }
             let _ = this.update(cx, |this, cx| {
-                // Insert Explorer open folders right after rustyfiles' own open folders.
-                let insert_at = this.locals.iter().take_while(|e| e.origin == Origin::OpenRustyFiles).count();
+                // Insert Explorer open folders right after WRFE's own open folders.
+                let insert_at = this.locals.iter().take_while(|e| e.origin == Origin::OpenWRFE).count();
                 let explorer_entries = folders.into_iter().map(|p| Entry::folder(p, Origin::OpenExplorer));
                 this.locals.splice(insert_at..insert_at, explorer_entries);
                 this.rebuild_rows(false, cx);
@@ -575,7 +575,7 @@ impl Render for QuickJump {
         let rows = self.rows.clone();
         for e in rows {
             let icon = match (e.origin, e.is_dir) {
-                (Origin::OpenRustyFiles, _) => L::FolderOpen,
+                (Origin::OpenWRFE, _) => L::FolderOpen,
                 (Origin::OpenExplorer, _) => L::AppWindow,
                 (Origin::Bookmark, _) => L::Bookmark,
                 (Origin::Recent, _) => L::Clock,
@@ -699,8 +699,8 @@ mod tests {
     #[test]
     fn empty_query_prioritizes_open_folders_skips_current_and_deduplicates() {
         let locals = vec![
-            dir(r"C:\Work\Current", Origin::OpenRustyFiles),
-            dir(r"D:\Projects\App", Origin::OpenRustyFiles),
+            dir(r"C:\Work\Current", Origin::OpenWRFE),
+            dir(r"D:\Projects\App", Origin::OpenWRFE),
             dir(r"d:\projects\app\", Origin::OpenExplorer),
             dir(r"E:\Docs", Origin::OpenExplorer),
             dir(r"C:\Work\Current\", Origin::Recent),
@@ -712,7 +712,7 @@ mod tests {
         assert_eq!(
             paths,
             vec![
-                (r"D:\Projects\App".to_string(), Origin::OpenRustyFiles),
+                (r"D:\Projects\App".to_string(), Origin::OpenWRFE),
                 (r"E:\Docs".to_string(), Origin::OpenExplorer),
                 (r"C:\Users\me\Downloads".to_string(), Origin::Recent),
             ]
@@ -722,13 +722,13 @@ mod tests {
     #[test]
     fn multi_word_query_matches_across_parent_path_and_name() {
         let indexed = vec![
-            file(r"C:\AI\rustyfiles\crates\rf-app\src\picker.rs"),
+            file(r"C:\AI\WRFE\crates\rf-app\src\picker.rs"),
             file(r"C:\Other\picker.rs"),
-            dir(r"C:\AI\rustyfiles\outputs", Origin::Indexed),
+            dir(r"C:\AI\WRFE\outputs", Origin::Indexed),
         ];
         let (_, rows) = merge_rows(JumpMode::PickerOpen, None, "rusty picker", &[], &indexed);
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].path, PathBuf::from(r"C:\AI\rustyfiles\crates\rf-app\src\picker.rs"));
+        assert_eq!(rows[0].path, PathBuf::from(r"C:\AI\WRFE\crates\rf-app\src\picker.rs"));
     }
 
     #[test]
@@ -750,7 +750,7 @@ mod tests {
     fn index_token_picks_longest_word_and_prefers_leaf_on_tie() {
         assert_eq!(index_search_token("ai picker").as_deref(), Some("picker"));
         assert_eq!(index_search_token("work docs").as_deref(), Some("docs"));
-        assert_eq!(index_search_token("  rustyfiles  ").as_deref(), Some("rustyfiles"));
+        assert_eq!(index_search_token("  WRFE  ").as_deref(), Some("WRFE"));
         assert_eq!(index_search_token("   "), None);
     }
 
@@ -773,11 +773,11 @@ mod tests {
     #[test]
     fn exact_name_and_shallower_path_rank_first() {
         let indexed = vec![
-            file(r"C:\AI\rustyfiles\target\debug\rustyfiles_dialog.dll"),
-            dir(r"C:\AI\rustyfiles", Origin::Indexed),
+            file(r"C:\AI\WRFE\target\debug\wrfe_dialog.dll"),
+            dir(r"C:\AI\WRFE", Origin::Indexed),
         ];
-        let (_, rows) = merge_rows(JumpMode::PickerOpen, None, "rustyfiles", &[], &indexed);
-        assert_eq!(rows[0].path, PathBuf::from(r"C:\AI\rustyfiles"));
+        let (_, rows) = merge_rows(JumpMode::PickerOpen, None, "WRFE", &[], &indexed);
+        assert_eq!(rows[0].path, PathBuf::from(r"C:\AI\WRFE"));
     }
 
     #[cfg(not(windows))]

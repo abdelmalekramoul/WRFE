@@ -277,7 +277,7 @@ fn desc_short(text: &str, at: usize) -> String {
 /// The settings whose description is a warning that must stay whole (what the switch does to Windows' sign-in or asks the
 /// administrator for).
 fn never_cut(title: &str) -> bool {
-    [t!("Yönetici izni gereken özellikler"), t!("Windows kabuğu olarak rustyfiles (deneysel)")].contains(&title)
+    [t!("Yönetici izni gereken özellikler"), t!("Windows kabuğu olarak WRFE (deneysel)")].contains(&title)
 }
 
 /// The inline link is part of the same selectable string as the path or
@@ -838,7 +838,7 @@ fn build_page(page: Page, p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyEle
 }
 
 /// The message a second launch with `--settings=<page>` sends to the running copy: this, then the page's name.
-pub const OPEN_PAGE_PREFIX: &str = "rustyfiles-settings-page:";
+pub const OPEN_PAGE_PREFIX: &str = "wrfe-settings-page:";
 
 /// The page `--settings=<name>` asks for (an unknown name: DirectLook's, what the argument was first made for).
 #[cfg(test)]
@@ -1224,7 +1224,7 @@ pub(crate) fn dropdown_with_disabled<T: Copy + PartialEq + 'static>(
     })
 }
 
-/// Picks a freedesktop pack from `%APPDATA%\rustyfiles\icon-themes`. Picking one switches the icon theme to it; "None" goes back
+/// Picks a freedesktop pack from `%APPDATA%\WRFE\icon-themes`. Picking one switches the icon theme to it; "None" goes back
 /// to the system pictures. The pack list is read when the menu opens, so a newly installed pack shows without a restart.
 fn icon_pack_dropdown(p: &Palette) -> AnyElement {
     let current = settings::icon_theme_pack();
@@ -1481,7 +1481,7 @@ fn key_card(p: &Palette, s: &Settings, icon: L, title: &str, desc: Option<&str>,
         .into_any_element()
 }
 
-/// The keys a command has now, as a link: a click opens Shortcuts in rustyfiles with the command's row marked (it does not record).
+/// The keys a command has now, as a link: a click opens Shortcuts in WRFE with the command's row marked (it does not record).
 fn key_link(p: &Palette, title: &str, link: crate::settings_keys::Link) -> AnyElement {
     let label = link.label;
     let shown: SharedString = link.keys.map_or_else(|| t!("Kısayol yok").into(), Into::into);
@@ -2156,7 +2156,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                             d.child(
                                 rf_ui::a11y::toggle_button(div().id(("set-nav-fold", i)), crate::i18n::t(label), unfolded)
                                     .flex_shrink_0()
-                                    // (nearer to the name and to the edge than the row's own spacing: "rustyfiles and Windows" was cut)
+                                    // (nearer to the name and to the edge than the row's own spacing: "WRFE and Windows" was cut)
                                     .ml(px(-8.))
                                     .mr(px(-6.))
                                     .size(px(22.))
@@ -2508,7 +2508,7 @@ fn confirm_reset(sub: Sub, window: &mut Window, cx: &mut App) {
             "{}\n{}\n\n{}",
             t!("Şunlar varsayılanlarına dönecek:"),
             lines.join("\n"),
-            t!("Diğer sayfaların ayarları, diliniz, etiketleriniz, sık kullanılanlarınız ve sekmeleriniz aynen kalır. Birkaç ayar ancak yeniden başlatılınca etkili olur; rustyfiles bunu sorar.")
+            t!("Diğer sayfaların ayarları, diliniz, etiketleriniz, sık kullanılanlarınız ve sekmeleriniz aynen kalır. Birkaç ayar ancak yeniden başlatılınca etkili olur; WRFE bunu sorar.")
         )
     };
     crate::prompt::show(
@@ -2569,7 +2569,7 @@ fn confirm_reset_all(window: &mut Window, cx: &mut App) {
         format!(
             "{}\n\n{}",
             format!("{} {}.", t!("Bütün ayarlar varsayılanlarına dönecek:"), count),
-            t!("Diliniz, etiketleriniz, sık kullanılanlarınız ve sekmeleriniz kalır. Birkaç ayar ancak yeniden başlatılınca etkili olur; rustyfiles bunu sorar.")
+            t!("Diliniz, etiketleriniz, sık kullanılanlarınız ve sekmeleriniz kalır. Birkaç ayar ancak yeniden başlatılınca etkili olur; WRFE bunu sorar.")
         )
     };
     crate::prompt::show(
@@ -2763,7 +2763,7 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
             p,
             L::Command,
             t!("Windows tuşu HyperSearch'ü açsın"),
-            Some(t!("Windows tuşuna tek başına basmak Başlat yerine HyperSearch'ü açar. Win+E gibi kısayollar aynı kalır. rustyfiles çalışırken geçerlidir; tam ekran bir oyun ya da video öndeyken tuş Başlat'ı açar.")),
+            Some(t!("Windows tuşuna tek başına basmak Başlat yerine HyperSearch'ü açar. Win+E gibi kısayollar aynı kalır. WRFE çalışırken geçerlidir; tam ekran bir oyun ya da video öndeyken tuş Başlat'ı açar.")),
             sw("qs-win-key", p, s.quick_search_win_key, |s, v| s.quick_search_win_key = v),
         ));
     }
@@ -2827,7 +2827,7 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
             p,
             L::SquareTerminal,
             t!("Açık klasör için komutlar"),
-            Some(t!("HyperSearch açıldığında önde olan klasör için: bir rustyfiles ya da Explorer penceresindeki klasör veya masaüstü. “mkdir ad” orada yeni klasör açar, “?” hepsini listeler. Aynı harflerle başlayan bir öğe varsa önce o gelir.")),
+            Some(t!("HyperSearch açıldığında önde olan klasör için: bir WRFE ya da Explorer penceresindeki klasör veya masaüstü. “mkdir ad” orada yeni klasör açar, “?” hepsini listeler. Aynı harflerle başlayan bir öğe varsa önce o gelir.")),
             Some(sw("qs-commands-on", p, s.quick_search_commands, |s, v| s.quick_search_commands = v)),
             move || crate::quick_search::command_list().into_iter().map(|(word, follows, says)| sub(&pp, format!("{word} {follows}").trim(), Some(says), div().into_any_element())).collect(),
             cx,
@@ -2885,14 +2885,14 @@ pub(crate) fn launch_window_choices() -> Vec<(bool, String)> {
     vec![(false, t!("Yeni sekmede").to_string()), (true, t!("Yeni pencerede").to_string())]
 }
 
-/// Starting rustyfiles again with no folder (`reuse_window_on_launch`): the open window comes to the front instead of getting a Home tab.
+/// Starting WRFE again with no folder (`reuse_window_on_launch`): the open window comes to the front instead of getting a Home tab.
 fn reuse_window_card(p: &Palette, s: &Settings) -> AnyElement {
     key_card(
         p,
         s,
         L::AppWindow,
-        t!("rustyfiles'ı yeniden başlatmak açık pencereyi öne getirsin"),
-        Some(t!("Başlat menüsünden, bir kısayoldan ya da rustyfiles.exe ile klasör vermeden yeniden açınca, açık pencere (küçültülmüşse geri yüklenerek) öne gelir ve yeni sekme eklenmez. Yeni pencere Ctrl+N ile ya da menüden açılır.")),
+        t!("WRFE'yi yeniden başlatmak açık pencereyi öne getirsin"),
+        Some(t!("Başlat menüsünden, bir kısayoldan ya da WRFE.exe ile klasör vermeden yeniden açınca, açık pencere (küçültülmüşse geri yüklenerek) öne gelir ve yeni sekme eklenmez. Yeni pencere Ctrl+N ile ya da menüden açılır.")),
         sw("reuse-window", p, s.reuse_window_on_launch, |s, v| s.reuse_window_on_launch = v),
     )
 }
@@ -3035,7 +3035,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         "startup",
         p,
         L::Power,
-        t!("rustyfiles açılınca"),
+        t!("WRFE açılınca"),
         None,
         Some(startup_dd),
         move || {
@@ -3367,14 +3367,14 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         p,
         L::Menu,
         t!("Her zaman klasik Windows menüsü"),
-        Some(t!("Sağ tık, rustyfiles'ın menüsü yerine Windows'un klasik menüsünü açar")),
+        Some(t!("Sağ tık, WRFE'nin menüsü yerine Windows'un klasik menüsünü açar")),
         sw("always-classic", p, s.menu.always_classic, |s, v| s.menu.always_classic = v),
     ));
     v.push(card(
         p,
         L::Rows3,
-        t!("Her zaman klasik tarzda menü (rustyfiles)"),
-        Some(t!("Windows'un klasik menüsünü açmak yerine rustyfiles'ın kendi menüsünü (tema, HyperGlass ve animasyonlarla) çizer. Açıkken şu seçenekleri geçersiz kılar: \"Simge düğmeleri yerine satırlar\" (açık), \"Kabuk uzantılarını alt menüye taşı\" (kapalı), \"Diğer programların komutları şuradan gelsin\" (Yalnızca klasik menü) ve \"Aynı komut iki menüde de varsa klasik olanı göster\" (açık).")),
+        t!("Her zaman klasik tarzda menü (WRFE)"),
+        Some(t!("Windows'un klasik menüsünü açmak yerine WRFE'nin kendi menüsünü (tema, HyperGlass ve animasyonlarla) çizer. Açıkken şu seçenekleri geçersiz kılar: \"Simge düğmeleri yerine satırlar\" (açık), \"Kabuk uzantılarını alt menüye taşı\" (kapalı), \"Diğer programların komutları şuradan gelsin\" (Yalnızca klasik menü) ve \"Aynı komut iki menüde de varsa klasik olanı göster\" (açık).")),
         sw("classic-style-menu", p, s.menu.classic_style, |s, v| s.menu.classic_style = v),
     ));
     // (Shift+right-click opened the classic menu until issue 833; kept as a choice, off)
@@ -3382,17 +3382,17 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         p,
         L::Menu,
         t!("Shift+sağ tık Windows'un klasik menüsünü açsın"),
-        Some(t!("Kapalıyken Shift+sağ tık rustyfiles'ın menüsünü bütün komutlarıyla açar.")),
+        Some(t!("Kapalıyken Shift+sağ tık WRFE'nin menüsünü bütün komutlarıyla açar.")),
         sw("shift-classic", p, s.menu.shift_classic, |s, v| s.menu.shift_classic = v),
     ));
     v.push(card(
         p,
         L::Clock,
-        t!("Son kullanılanlarda rustyfiles menüsü"),
-        Some(t!("Giriş sayfasındaki son kullanılan öğelere sağ tıklayınca Windows'un menüsü yerine rustyfiles'ın menüsü açılır")),
+        t!("Son kullanılanlarda WRFE menüsü"),
+        Some(t!("Giriş sayfasındaki son kullanılan öğelere sağ tıklayınca Windows'un menüsü yerine WRFE'nin menüsü açılır")),
         sw("home-recent-menu", p, s.menu.home_recent_own_menu, |s, v| s.menu.home_recent_own_menu = v),
     ));
-    v.push(section(p, t!("rustyfiles'ın komutları")));
+    v.push(section(p, t!("WRFE'nin komutları")));
     v.push(card(
         p,
         L::ListPlus,
@@ -3517,7 +3517,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         p,
         L::SquareArrowOutUpRight,
         t!("Aç satırında sade simge"),
-        Some(t!("Dosya Gezgini görünümünde \"Aç\" satırı, dosyanın ya da klasörün kendi simgesi yerine diğer satırlardaki gibi sade bir simge gösterir. rustyfiles'ın kendi görünümünde zaten böyledir.")),
+        Some(t!("Dosya Gezgini görünümünde \"Aç\" satırı, dosyanın ya da klasörün kendi simgesi yerine diğer satırlardaki gibi sade bir simge gösterir. WRFE'nin kendi görünümünde zaten böyledir.")),
         sw("menu-open-plain-icon", p, s.menu.open_plain_icon, |s, v| s.menu.open_plain_icon = v),
     ));
     v.push(card(
@@ -3671,7 +3671,7 @@ fn hidden_drives_card(p: &Palette, s: &Settings) -> AnyElement {
     )
 }
 
-/// Programs' commands left out of the right-click menu one by one: a button per command seen in a menu since rustyfiles started (and
+/// Programs' commands left out of the right-click menu one by one: a button per command seen in a menu since WRFE started (and
 /// per command hidden, seen or not), pressed in while it is hidden; a click hides or shows it.
 /// The More menu's commands, each a button that leaves it out of the menu or brings it back (issue 406: a command switched off on the
 /// bar falls into More, as it always did; this is for the ones not wanted anywhere). Exit has its own switch above.
@@ -3776,7 +3776,7 @@ fn hidden_commands_card(p: &Palette, s: &Settings) -> AnyElement {
         p,
         L::EyeOff,
         t!("Gizlediğiniz program komutları"),
-        Some(t!("Bir komuta tıklayınca sağ tık menüsünde gösterilmez; yeniden tıklayınca yine gösterilir. Burada rustyfiles açıldığından beri menülerde görülen komutlar ve gizlenenler var.")),
+        Some(t!("Bir komuta tıklayınca sağ tık menüsünde gösterilmez; yeniden tıklayınca yine gösterilir. Burada WRFE açıldığından beri menülerde görülen komutlar ve gizlenenler var.")),
         row.into_any_element(),
     )
 }
@@ -3954,11 +3954,11 @@ fn backdrop_card(p: &Palette, s: &Settings) -> AnyElement {
         // permission) they are not, and the line would be untrue. Before the engine has chosen (no window has glass yet) the mode is
         // Off and the line is left out; the page is drawn again once the glass is on the window.
         if rf_win::glass::capture_mode() == rf_win::glass::CaptureMode::Affinity {
-            notes.push(t!("Bu Windows sürümünde ya da ekran görüntüsü kenarlığı izni kapalıyken rustyfiles pencereleri ekran görüntülerinde, kayıtlarda ve ekran paylaşımında görünmez.").to_string());
+            notes.push(t!("Bu Windows sürümünde ya da ekran görüntüsü kenarlığı izni kapalıyken WRFE pencereleri ekran görüntülerinde, kayıtlarda ve ekran paylaşımında görünmez.").to_string());
         }
         if let Some(why) = crate::glass::failure() {
             notes.push(if screen_is_on_the_other_card(&why) {
-                t!("HyperGlass ekranın canlı görüntüsünü alamadı, yerine Akrilik kullanılıyor. İki ekran kartlı dizüstülerde rustyfiles diğer kartta çalışınca böyle olur. Windows Ayarlar › Sistem › Ekran › Grafik bölümünde rustyfiles.exe dosyasını ekleyip “Güç tasarrufu” seçeneğini seçin, sonra oturumu kapatıp açın.").to_string()
+                t!("HyperGlass ekranın canlı görüntüsünü alamadı, yerine Akrilik kullanılıyor. İki ekran kartlı dizüstülerde WRFE diğer kartta çalışınca böyle olur. Windows Ayarlar › Sistem › Ekran › Grafik bölümünde WRFE.exe dosyasını ekleyip “Güç tasarrufu” seçeneğini seçin, sonra oturumu kapatıp açın.").to_string()
             } else {
                 t!("Cam başlatılamadı: {reason}. Akrilik kullanılıyor.").replace("{reason}", &why)
             });
@@ -5004,8 +5004,8 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         (ag(AppearanceGroup::Window), card(
             p,
             L::Image,
-            t!("rustyfiles'ın kendi simgesi"),
-            Some(t!("Başlat menüsündeki, masaüstündeki ve görev çubuğuna sabitlenmiş rustyfiles kısayollarının simgesi. Güncellemelerden sonra da kalır.")),
+            t!("WRFE'nin kendi simgesi"),
+            Some(t!("Başlat menüsündeki, masaüstündeki ve görev çubuğuna sabitlenmiş WRFE kısayollarının simgesi. Güncellemelerden sonra da kalır.")),
             h_flex()
                 .gap_2()
                 .child(button("app-icon-pick", p, t!("Seç…"), |window, cx| crate::app_icon::pick(window, cx)))
@@ -5291,7 +5291,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     v.push((ag(AppearanceGroup::Window), card(
         p,
         L::PanelTop,
-        t!("Pencere başlığında \" - rustyfiles\" gizle"),
+        t!("Pencere başlığında \" - WRFE\" gizle"),
         Some(t!("Görev çubuğu ve Alt+Tab'da yalnızca klasör adı görünür")),
         sw("hide-app-name-in-title", p, s.hide_app_name_in_title, |s, v| s.hide_app_name_in_title = v),
     )));
@@ -5379,15 +5379,15 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     v.push((ag(AppearanceGroup::Preview), card(
         p,
         L::FileText,
-        t!("PDF dosyalarını rustyfiles gösterir"),
+        t!("PDF dosyalarını WRFE gösterir"),
         Some(t!("Önizleme PDF'leri DirectLook gibi kendisi çizer; kurulu PDF programının önizlemesi (araç çubuğu, araması) kullanılmaz")),
         sw("preview-pdf-own", p, s.preview_pdf_own, |s, v| s.preview_pdf_own = v),
     )));
     v.push((ag(AppearanceGroup::Preview), card(
         p,
         L::FileText,
-        t!("Office dosyalarını rustyfiles okusun"),
-        Some(t!("Bu dosyalar Office önizlemesi yerine rustyfiles'ın okuduğu metinle hemen gösterilir; internetten indirilen dosyalar her zaman")),
+        t!("Office dosyalarını WRFE okusun"),
+        Some(t!("Bu dosyalar Office önizlemesi yerine WRFE'nin okuduğu metinle hemen gösterilir; internetten indirilen dosyalar her zaman")),
         dropdown(
             "preview-office-reader",
             p,
@@ -6317,7 +6317,7 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::ChevronsDownUp,
             t!("Daraltılan grupları hatırla"),
-            Some(t!("Bir klasörde daraltılan gruplar, klasör yeniden açıldığında da daraltılmış gelir; rustyfiles yeniden başlatıldıktan sonra da")),
+            Some(t!("Bir klasörde daraltılan gruplar, klasör yeniden açıldığında da daraltılmış gelir; WRFE yeniden başlatıldıktan sonra da")),
             sw("keep-folds", p, s.remember_folded_groups, |s, v| s.remember_folded_groups = v),
         ),
         section(p, t!("Ayrıntılar görünümü")),
@@ -6480,7 +6480,7 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     let hide_folders = s.hide_folder_thumbnails;
     let tile_flip = s.tile_flip;
     // The thumbnails' rows under their switch (design 1.4.1): the List layout's and the two marks were left out or stood elsewhere
-    // while it was off. Windows' icons while pictures load work with thumbnails off too (they stand in for rustyfiles' own icons),
+    // while it was off. Windows' icons while pictures load work with thumbnails off too (they stand in for WRFE's own icons),
     // so those two rows stay live; they were an expander of their own, one level too deep inside this one.
     v.push(toggle_expander(
         "thumbnails",
@@ -6576,7 +6576,7 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 Kid::free(sub(
                     &pp,
                     t!("Yüklenirken Windows simgeleri"),
-                    Some(t!("Bir öğenin kendi resmi gelene kadar ve önizleme bölmesinde, rustyfiles'ın simgeleri yerine Windows'un o türün simgesi gösterilir (klasörün, dosya türünün, kişiselleştirilmiş simgenin)")),
+                    Some(t!("Bir öğenin kendi resmi gelene kadar ve önizleme bölmesinde, WRFE'nin simgeleri yerine Windows'un o türün simgesi gösterilir (klasörün, dosya türünün, kişiselleştirilmiş simgenin)")),
                     dropdown("win-icons", &pp, placeholder, placeholder_choices(), |s, v| s.windows_placeholder_icons = v),
                 )),
                 Kid::free(sub(
@@ -7065,7 +7065,7 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         "name-index",
         p,
         L::Zap,
-        t!("rustyfiles'ın ad dizini (hızlı)"),
+        t!("WRFE'nin ad dizini (hızlı)"),
         Some(&name_index_status()),
         s.name_index,
         |s, v| s.name_index = v,
@@ -7081,8 +7081,8 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     ));
     let index_on = |_: &mut Window, cx: &mut App| settings::update(cx, |s| s.name_index = true);
     let drives = index_drives_card(p, s, cx);
-    v.push(needs_on(p, "index-drives-on", s.name_index, t!("rustyfiles'ın ad dizini (hızlı)"), drives, index_on));
-    v.push(needs_on(p, "index-excluded-on", s.name_index, t!("rustyfiles'ın ad dizini (hızlı)"), index_exclusions(p, s), index_on));
+    v.push(needs_on(p, "index-drives-on", s.name_index, t!("WRFE'nin ad dizini (hızlı)"), drives, index_on));
+    v.push(needs_on(p, "index-excluded-on", s.name_index, t!("WRFE'nin ad dizini (hızlı)"), index_exclusions(p, s), index_on));
     part_at(v.len(), Sub::GeneralLanguage);
     v.push(card(
         p,
@@ -7517,8 +7517,8 @@ mod input_tests {
 
 
 
-/// Keyboard and mouse › Shortcuts in rustyfiles, and Shortcuts everywhere (design 1.9.1 and 1.9.2, M20). WHY two pages: the keys that
-/// work only in a rustyfiles window were one grid with the system-wide ones (Win+V, Win+., the USB key) beside it, and the
+/// Keyboard and mouse › Shortcuts in WRFE, and Shortcuts everywhere (design 1.9.1 and 1.9.2, M20). WHY two pages: the keys that
+/// work only in a WRFE window were one grid with the system-wide ones (Win+V, Win+., the USB key) beside it, and the
 /// system-wide ones were on three pages (General, HyperSearch, the add-ons); people could not see all their shortcuts in one place.
 fn actions(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     let capturing = crate::keymap_editor::capturing(cx);
@@ -8397,7 +8397,7 @@ fn look(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         p,
         L::Eye,
         t!("DirectLook: Boşlukla önizleme"),
-        Some(t!("Boşluk ile önizleme. Ayrı bir program olarak çalışır: rustyfiles'ı yavaşlatmaz, biri kapanınca öteki etkilenmez.")),
+        Some(t!("Boşluk ile önizleme. Ayrı bir program olarak çalışır: WRFE'yi yavaşlatmaz, biri kapanınca öteki etkilenmez.")),
         switch("dl-enabled", p, enabled, move |window, cx| if enabled {
             settings::update(cx, |s| s.directlook_enabled = false);
             crate::look::ipc::send(crate::look::ipc::Msg::Quit, false);
@@ -8517,7 +8517,7 @@ fn look(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::AppWindow,
             t!("Bildirim alanında DirectLook simgesi"),
-            Some(t!("rustyfiles arka planda çalışırken gösterilmez: tek simge rustyfiles'ınkidir")),
+            Some(t!("WRFE arka planda çalışırken gösterilmez: tek simge WRFE'ninkidir")),
             lsw("look-tray", p, l.look_tray_icon, |s, v| s.look_tray_icon = v),
         )),
         dl(card(p, L::MousePointerClick, t!("Açılınca pencereyi odakla"), Some(t!("Kapalıyken klavye Explorer'da kalır: oklarla dosyalar arasında gezinilir")), lsw("look-focus", p, l.look_focus_on_open, |s, v| s.look_focus_on_open = v))),
@@ -8555,7 +8555,7 @@ fn look(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         p,
         L::Package,
         t!("3B modelleri F3D ile göster"),
-        Some(t!("rustyfiles'ın kendisinin çizmediği türler için (STEP, USD gibi). Ücretsiz F3D programı (f3d.app) kurulu olmalıdır; açık olduğu sürece bir işlemci çekirdeğini meşgul eder.")),
+        Some(t!("WRFE'nin kendisinin çizmediği türler için (STEP, USD gibi). Ücretsiz F3D programı (f3d.app) kurulu olmalıdır; açık olduğu sürece bir işlemci çekirdeğini meşgul eder.")),
         lsw("look-f3d", p, l.look_f3d, |s, v| s.look_f3d = v),
     )));
     // text font and size
@@ -8807,12 +8807,12 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         }),
     ]);
     out.push(reset_all_card(p));
-    // rustyfiles and Windows › Startup and background (design 1.1.2, M14): the two switches people looked for under General
+    // WRFE and Windows › Startup and background (design 1.1.2, M14): the two switches people looked for under General
     part_at(out.len(), Sub::WindowsStartup);
     let hide_tray = s.hide_tray_icon;
     let pp = *p;
     out.extend(vec![
-        // (the tray icon's switch is its child: it does something only while rustyfiles stays in the background, design 1.1.2;
+        // (the tray icon's switch is its child: it does something only while WRFE stays in the background, design 1.1.2;
         // it stood beside it as a card of its own)
         toggle_expander(
             "run-in-background",
@@ -8977,7 +8977,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::Bell,
             t!("Uzun işlemler bitince bildirim göster"),
-            Some(t!("Kopyalama, taşıma, sıkıştırma 10 saniyeden uzun sürdüyse ve rustyfiles önde değilse")),
+            Some(t!("Kopyalama, taşıma, sıkıştırma 10 saniyeden uzun sürdüyse ve WRFE önde değilse")),
             sw("notify-ops", p, s.notify_long_ops, |s, v| s.notify_long_ops = v),
         ),
         card(
@@ -8995,7 +8995,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 p,
                 L::Activity,
                 t!("Çizim").into(),
-                Some(t!("Otomatik ekran kartıyla çizer, bir oyun onu meşgul ederken işlemciye geçer. rustyfiles çok CPU kullanıyorsa Ekran kartı'nı deneyin.").into()),
+                Some(t!("Otomatik ekran kartıyla çizer, bir oyun onu meşgul ederken işlemciye geçer. WRFE çok CPU kullanıyorsa Ekran kartı'nı deneyin.").into()),
                 Some(dropdown(
                     "renderer",
                     p,
@@ -9007,21 +9007,21 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             .child(div().pl(px(56.)).pr_4().pb_3().text_xs().text_color(p.text_tertiary).child(live))
             .into_any_element(),
     ]);
-    // rustyfiles and Windows › Replace File Explorer (design 1.1.1, M14): the run mode on top, the switches it sets under it
+    // WRFE and Windows › Replace File Explorer (design 1.1.1, M14): the run mode on top, the switches it sets under it
     part_at(out.len(), Sub::WindowsExplorer);
     // Explorer's windows are caught by the file manager's own process, so with background mode off only while a window is open: the
-    // row still works then, so it stays live and says so (design 1.0, "works only while rustyfiles runs")
+    // row still works then, so it stays live and says so (design 1.0, "works only while WRFE runs")
     let catch_explorer = card(
         p,
         L::ExternalLink,
-        t!("Explorer pencereleri rustyfiles'a taşınsın"),
+        t!("Explorer pencereleri WRFE'ye taşınsın"),
         Some(t!("Bir program bir klasörü Explorer'da açınca pencere kapanır ve klasör burada açılır. Bu Bilgisayar ve Denetim Masası Explorer'da kalır.")),
         sw("catch-explorer", p, s.catch_explorer_windows, |s, v| s.catch_explorer_windows = v),
     );
     let catch_explorer = if s.run_in_background {
         catch_explorer
     } else {
-        let line = t!("Yalnızca rustyfiles çalışırken işe yarar. Pencere kapalıyken de işe yaraması için “{x}” ayarını açın.").replace("{x}", t!("Pencere kapatılınca arka planda çalışmaya devam et"));
+        let line = t!("Yalnızca WRFE çalışırken işe yarar. Pencere kapalıyken de işe yaraması için “{x}” ayarını açın.").replace("{x}", t!("Pencere kapatılınca arka planda çalışmaya devam et"));
         v_flex()
             .child(catch_explorer)
             .child(turn_on_line(p, "catch-explorer-background", 50., line, t!("Şimdi aç"), |_, cx| settings::update(cx, |s| s.run_in_background = true)))
@@ -9031,18 +9031,18 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     out.push(catch_explorer);
     #[cfg(windows)]
     out.push(crate::taskbar_pin::row(p, cx));
-    // rustyfiles and Windows › Open and Save windows (design 1.1.3, M14): the switch heads an expander with what belongs to it, so
+    // WRFE and Windows › Open and Save windows (design 1.1.3, M14): the switch heads an expander with what belongs to it, so
     // its rows show whatever the switch says (dimmed while it is off) and the page no longer reads as six unrelated cards
     part_at(out.len(), Sub::WindowsDialogs);
-    // other apps' Open / Save / folder dialogs show rustyfiles (needs rustyfiles_dialog.dll)
+    // other apps' Open / Save / folder dialogs show WRFE (needs wrfe_dialog.dll)
     // (issue 4165: Smart App Control blocks the unsigned dialog DLL inside browsers, so the card says so while it is on)
     let dialogs_desc: String = {
         let base = if has_dll {
-            t!("Uygulamaların dosya açma, kaydetme ve klasör seçme pencereleri rustyfiles ile açılır. Pencereye kendi seçeneklerini ekleyen uygulamalarda Windows'un penceresi açılır. Açık uygulamalarda, yeniden başlatınca geçerli olur.")
+            t!("Uygulamaların dosya açma, kaydetme ve klasör seçme pencereleri WRFE ile açılır. Pencereye kendi seçeneklerini ekleyen uygulamalarda Windows'un penceresi açılır. Açık uygulamalarda, yeniden başlatınca geçerli olur.")
         } else {
-            t!("rustyfiles_dialog.dll bulunamadı: rustyfiles'ı kurulum betiğiyle kurun.")
+            t!("wrfe_dialog.dll bulunamadı: WRFE'yi kurulum betiğiyle kurun.")
         };
-        if rf_win::smart_app_control::is_on() { format!("{base} {}", t!("Akıllı Uygulama Denetimi açık: rustyfiles imzalanana kadar tarayıcılarda indirmeler engellenebilir.")) } else { base.to_string() }
+        if rf_win::smart_app_control::is_on() { format!("{base} {}", t!("Akıllı Uygulama Denetimi açık: WRFE imzalanana kadar tarayıcılarda indirmeler engellenebilir.")) } else { base.to_string() }
     };
     // (the registration belongs to the setup program, which keeps what was there before: this button opens it)
     let dialogs_title = t!("Aç / Kaydet pencerelerinde WRFE");
@@ -9054,7 +9054,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     let folders: Vec<(String, String)> = s.dialog_folders.iter().map(|(a, d)| (a.clone(), d.clone())).collect();
     // Without the DLL no "Turn on" can do anything (`set_dialogs` returns): the rows say why, with no button, instead of a line whose
     // button does nothing (review of M14).
-    let no_dll = t!("rustyfiles_dialog.dll bulunamadı: rustyfiles'ı kurulum betiğiyle kurun.");
+    let no_dll = t!("wrfe_dialog.dll bulunamadı: WRFE'yi kurulum betiğiyle kurun.");
     out.push(need_expander(
         "dialogs",
         p,
@@ -9104,17 +9104,17 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                         |s, v| s.dialog_placement = v,
                     ),
                 )),
-                // issue 5544: open directly in the active rustyfiles folder (below per-app pins)
+                // issue 5544: open directly in the active WRFE folder (below per-app pins)
                 Kid::of(sub(
                     &pp,
-                    t!("Aç / Kaydet penceresi açık rustyfiles klasöründe başlasın"),
-                    Some(t!("Açıkken pencere, son etkin rustyfiles sekmesinin klasöründe açılır; program için sabitlenmiş bir klasör varsa o öne geçer. Kaydet pencerelerindeki dosya adı korunur.")),
+                    t!("Aç / Kaydet penceresi açık WRFE klasöründe başlasın"),
+                    Some(t!("Açıkken pencere, son etkin WRFE sekmesinin klasöründe açılır; program için sabitlenmiş bir klasör varsa o öne geçer. Kaydet pencerelerindeki dosya adı korunur.")),
                     switch("dialog-auto-jump", &pp, auto_jump, move |_, cx| settings::update(cx, |s| s.dialog_auto_jump = !auto_jump)),
                 )),
                 // issue 7446: some want the dialog with the one tab it starts in
                 Kid::of(sub(
                     &pp,
-                    t!("Açık rustyfiles klasörleri Aç / Kaydet penceresine sekme olarak gelsin"),
+                    t!("Açık WRFE klasörleri Aç / Kaydet penceresine sekme olarak gelsin"),
                     Some(t!("Kapalıyken pencerede yalnızca başladığı sekme olur.")),
                     switch("dialog-open-tabs", &pp, open_tabs, move |_, cx| settings::update(cx, |s| s.dialog_open_tabs = !open_tabs)),
                 )),
@@ -9143,7 +9143,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         },
         cx,
     ));
-    // The windows that stay Windows' own. Not under the switch above: it needs nothing of rustyfiles' dialog
+    // The windows that stay Windows' own. Not under the switch above: it needs nothing of WRFE's dialog
     #[cfg(windows)]
     {
         let (keys, at_start, follow) = (crate::keymap_editor::pretty(&crate::dialog_jump::keys(s)), s.dialog_windows_jump_at_start, s.dialog_windows_follow);
@@ -9154,7 +9154,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             L::FolderInput,
             t!("Windows'un Aç / Kaydet pencerelerinde de açık klasöre git"),
             Some(
-                t!("rustyfiles penceresini kullanmayan programlarda da: Windows'un Aç ya da Kaydet penceresindeyken {keys} pencereyi rustyfiles'ta açık olan klasöre götürür. Dosya adı kalır. Klasörleri gizlenmiş Kaydet pencerelerinde, adres çubuğu olmayan eski pencerelerde ve yönetici olarak çalışan programlarda işe yaramaz.")
+                t!("WRFE penceresini kullanmayan programlarda da: Windows'un Aç ya da Kaydet penceresindeyken {keys} pencereyi WRFE'de açık olan klasöre götürür. Dosya adı kalır. Klasörleri gizlenmiş Kaydet pencerelerinde, adres çubuğu olmayan eski pencerelerde ve yönetici olarak çalışan programlarda işe yaramaz.")
                     .replace("{keys}", &keys)
                     .as_str(),
             ),
@@ -9170,8 +9170,8 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     )),
                     Kid::of(sub(
                         &pp,
-                        t!("rustyfiles'ta gittiğim klasörü izlesin"),
-                        Some(t!("Aç ya da Kaydet penceresi açıkken rustyfiles'ta öbür bölmeye tıklarsanız, sekme değiştirirseniz ya da başka bir klasöre giderseniz, son kullandığınız pencere de oraya geçer; arkada dursa bile. Yazdığınız dosya adı kalır.")),
+                        t!("WRFE'de gittiğim klasörü izlesin"),
+                        Some(t!("Aç ya da Kaydet penceresi açıkken WRFE'de öbür bölmeye tıklarsanız, sekme değiştirirseniz ya da başka bir klasöre giderseniz, son kullandığınız pencere de oraya geçer; arkada dursa bile. Yazdığınız dosya adı kalır.")),
                         switch("dialog-windows-follow", &pp, follow, move |_, cx| settings::update(cx, |s| s.dialog_windows_follow = !follow)),
                     )),
                     Kid::free(how_it_works(
@@ -9179,10 +9179,10 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                         "dialog-windows-how",
                         how_open,
                         vec![
-                            t!("rustyfiles'ta, ihtiyacınız olan klasörü açın.").into(),
+                            t!("WRFE'de, ihtiyacınız olan klasörü açın.").into(),
                             t!("Başka bir programda, örneğin Not Defteri'nde, Dosya › Aç ya da Farklı kaydet'i seçin.").into(),
                             if at_start { t!("Pencere bir saniye içinde kendiliğinden o klasöre geçer: dosyayı seçin ya da kaydedin.").into() } else { t!("Pencerede {keys} tuşlarına basın: o klasöre gider.").replace("{keys}", &keys).into() },
-                            if follow { t!("rustyfiles'ta öbür bölmeye tıklayın ya da başka bir klasöre gidin: pencere de oraya geçer.").into() } else { t!("rustyfiles'ta başka bir klasör açtıysanız {keys} pencereyi oraya götürür.").replace("{keys}", &keys).into() },
+                            if follow { t!("WRFE'de öbür bölmeye tıklayın ya da başka bir klasöre gidin: pencere de oraya geçer.").into() } else { t!("WRFE'de başka bir klasör açtıysanız {keys} pencereyi oraya götürür.").replace("{keys}", &keys).into() },
                         ],
                     )),
                 ]
@@ -9220,10 +9220,10 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             .detach();
         });
         // The built-ins (issue 3325): programs whose picker read Windows' dialog by default because the wrapper failed inside
-        // them. Each carries a switch: off, the program gets the rustyfiles picker again (the mirror in picker.rs drops it from
+        // them. Each carries a switch: off, the program gets the WRFE picker again (the mirror in picker.rs drops it from
         // the file the DLL reads). The list starts empty, so every built-in starts on.
         let off = s.dialog_windows_off.clone();
-        let built_ins: Vec<String> = rustyfiles_dialog::proto::BUILT_IN_WINDOWS_APPS.iter().map(|a| a.to_lowercase()).collect();
+        let built_ins: Vec<String> = wrfe_dialog::proto::BUILT_IN_WINDOWS_APPS.iter().map(|a| a.to_lowercase()).collect();
         let built_in_rows: Vec<AnyElement> = built_ins
             .iter()
             .enumerate()
@@ -9289,7 +9289,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::SquareTerminal,
             t!("Betikler açık klasörleri okuyabilsin"),
-            Some(t!("\"rustyfiles --state\" açık pencereleri, sekmelerin klasörlerini ve seçimi JSON olarak yazar. Yalnızca bu Windows kullanıcısının programları okuyabilir; hiçbir şey değiştirilemez.")),
+            Some(t!("\"WRFE --state\" açık pencereleri, sekmelerin klasörlerini ve seçimi JSON olarak yazar. Yalnızca bu Windows kullanıcısının programları okuyabilir; hiçbir şey değiştirilemez.")),
             sw("state-api", p, s.state_api, |s, v| s.state_api = v),
         ),
     ]);
@@ -9299,7 +9299,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::ScrollText,
             t!("Günlük dosyası"),
-            Some(t!("Uyarılar ve hatalar rustyfiles.log dosyasına yazılır (en çok 1 MB; dolunca eskisi .old olur). Bir sorunu bildirirken eklenebilir.")),
+            Some(t!("Uyarılar ve hatalar wrfe.log dosyasına yazılır (en çok 1 MB; dolunca eskisi .old olur). Bir sorunu bildirirken eklenebilir.")),
             button("log-open", p, t!("Klasörde göster"), |_, cx| {
                 if let Some(path) = crate::logfile::path() {
                     // (after this window's own update: a window cannot be given a tab while it handles the click, and a second
@@ -9318,7 +9318,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
 }
 
 /// System › Privacy at a glance (design 1.11, M21): everything that reads or sends data, each a row that opens its own page with
-/// the setting marked, and its state. WHY: these were on six pages, and nothing said in one place that rustyfiles sends no
+/// the setting marked, and its state. WHY: these were on six pages, and nothing said in one place that WRFE sends no
 /// telemetry. Links only: each setting's one home stays where it is.
 fn privacy(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     let on = |b: bool| if b { t!("Açık") } else { t!("Kapalı") };
@@ -9338,7 +9338,7 @@ fn privacy(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             .pb_2()
             .whitespace_normal()
             .text_color(p.text_secondary)
-            .child(t!("rustyfiles telemetri ve çökme raporu göndermez. Bilgisayarın dışına bir şey gönderen ya da bir şey okuyan her ayar burada; birine tıklayınca kendi sayfası açılır."))
+            .child(t!("WRFE telemetri ve çökme raporu göndermez. Bilgisayarın dışına bir şey gönderen ya da bir şey okuyan her ayar burada; birine tıklayınca kendi sayfası açılır."))
             .into_any_element(),
     ];
     // (a page this system leaves out would open empty: the Dock's on Linux)
@@ -9484,8 +9484,8 @@ fn pick_into(window: &mut Window, cx: &mut App, title: &str, target: PickTarget)
             1 | 4 | 5 | 6 => pick(owner, &title, Pick::File { filters: &f(&exe) }),
             7 => pick(owner, &title, Pick::File { filters: &[("QuickLook", "QuickLook.exe")] }),
             8 => pick(owner, &title, Pick::File { filters: &f(&docx) }),
-            2 if crate::themes::list().is_empty() => pick(owner, &title, Pick::Save { filters: &f(&toml), default_name: "rustyfiles-ayarlar.toml" }),
-            2 => pick(owner, &title, Pick::Save { filters: &f(&with_themes), default_name: "rustyfiles-ayarlar.zip" }),
+            2 if crate::themes::list().is_empty() => pick(owner, &title, Pick::Save { filters: &f(&toml), default_name: "wrfe-ayarlar.toml" }),
+            2 => pick(owner, &title, Pick::Save { filters: &f(&with_themes), default_name: "wrfe-ayarlar.zip" }),
             _ => pick(owner, &title, Pick::File { filters: &f(&import) }),
         };
         let _ = tx.send(r);
@@ -9572,7 +9572,7 @@ fn pick_into(window: &mut Window, cx: &mut App, title: &str, target: PickTarget)
                         return;
                     }
                 };
-                // Programs the file would have rustyfiles start are asked about first: a settings file may come from someone else.
+                // Programs the file would have WRFE start are asked about first: a settings file may come from someone else.
                 let current = toml::Table::try_from(cx.global::<Settings>()).unwrap_or_default();
                 let imported: toml::Table = toml::from_str(&text).unwrap_or_default();
                 let programs = crate::settings_transfer::changed_programs(&imported, &current);
@@ -9593,7 +9593,7 @@ fn pick_into(window: &mut Window, cx: &mut App, title: &str, target: PickTarget)
                 let lead = if !themes.is_empty() && what.len() == 1 {
                     t!("Bu dosyada temalar da var. Yalnızca dosyaya güveniyorsan al:")
                 } else {
-                    t!("Bu dosya rustyfiles'ın çalıştıracağı programları da değiştiriyor. Yalnızca dosyaya güveniyorsan al:")
+                    t!("Bu dosya WRFE'nin çalıştıracağı programları da değiştiriyor. Yalnızca dosyaya güveniyorsan al:")
                 };
                 let message = format!("{lead}\n\n• {}", what.join("\n• "));
                 // The question goes to the window the click came from first (issue 2635): after the file dialog closes there
@@ -9686,7 +9686,7 @@ fn program_key_name(key: &str) -> &'static str {
         "docx_template" => t!("DOCX şablonu"),
         "open_rules" => t!("Dosya türlerinin açıldığı programlar"),
         "toolbar_commands" => t!("Özel komutlar"),
-        "app_icon" => t!("rustyfiles'ın kendi simgesi"),
+        "app_icon" => t!("WRFE'nin kendi simgesi"),
         "background_image" => t!("Arka plan resmi"),
         "state_api" => t!("Betikler açık klasörleri okuyabilsin"),
         k if crate::settings_transfer::FOLDER_KEYS.contains(&k) => t!("Başka bir bilgisayardaki klasörler"),

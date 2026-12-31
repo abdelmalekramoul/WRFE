@@ -154,8 +154,8 @@ pub fn load(folder: &Path, name: &str) -> Theme {
             }
         }
     }
-    // what was found, in the log, so that a theme that "does nothing" says why (issue 997: "Nothing is written to rustyfiles.log")
-    log::info!(target: "rustyfiles::start", "theme {name}: {} dark and {} light colours, {} icons, {} file name colours", t.dark.len(), t.light.len(), t.icons.len(), t.file_colors.len());
+    // what was found, in the log, so that a theme that "does nothing" says why (issue 997: "Nothing is written to wrfe.log")
+    log::info!(target: "wrfe::start", "theme {name}: {} dark and {} light colours, {} icons, {} file name colours", t.dark.len(), t.light.len(), t.icons.len(), t.file_colors.len());
     t
 }
 

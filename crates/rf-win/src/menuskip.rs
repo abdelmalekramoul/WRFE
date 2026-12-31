@@ -7,10 +7,10 @@
 //!
 //! So a menu that is still being built after [`SLOW`] has its extensions asked one by one, each in a process of its own ([`ARG`]).
 //! WHY not on a thread here, as in 1.3.5 (Discord, 2026-12-28): the menu is still being built meanwhile, so an extension was in use
-//! twice at once, and its DLL may be made for one thread only. Two checks in a user's log, and both times rustyfiles was gone within
+//! twice at once, and its DLL may be made for one thread only. Two checks in a user's log, and both times WRFE was gone within
 //! three seconds, with an access violation in ntdll. What an extension does to a process of its own touches nothing here. The one that
 //! does not answer within [`ANSWER`] is named in the log and left out of the menus from then on, until it answers after all or
-//! rustyfiles is started again (nothing is kept on disk: a slow disk once must not hide a program's commands for good). Leaving one
+//! WRFE is started again (nothing is kept on disk: a slow disk once must not hide a program's commands for good). Leaving one
 //! out takes no setting of Windows and touches no other program: a thread of ours that builds menus registers a class object of its
 //! own for that extension (`CoRegisterClassObject`), COM gives the shell that one, it makes nothing, and the shell goes on with the
 //! next extension.
@@ -188,7 +188,7 @@ fn watcher() -> Sender<Say> {
                         }
                         Err(RecvTimeoutError::Timeout) => match open.remove(0) {
                             (id, _, What::Command(clsid, package)) => {
-                                log::warn!("menus: the packaged command {{{clsid:?}}} of {package} does not answer and is left out of the menus until rustyfiles is started again");
+                                log::warn!("menus: the packaged command {{{clsid:?}}} of {package} does not answer and is left out of the menus until WRFE is started again");
                                 let mut out = LEFT_OUT.lock();
                                 if !out.contains(&clsid) {
                                     out.push(clsid);
@@ -229,7 +229,7 @@ fn look_for_the_one(target: &ShellTarget) {
     }
 }
 
-/// The argument of the process that asks one extension: `rustyfiles.exe --menu-ask <class id> <items|one|background|desktop> <path>…`.
+/// The argument of the process that asks one extension: `WRFE.exe --menu-ask <class id> <items|one|background|desktop> <path>…`.
 pub const ARG: &str = "--menu-ask";
 
 /// The most items named to that process (a command line has an end; an extension that hangs does so for a few as well).
@@ -241,7 +241,7 @@ fn ask_apart(clsid: &GUID, target: &ShellTarget) -> bool {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     // (only the file manager's exe knows the argument; without a process to ask in, nothing is found out and nothing left out)
-    let Some(exe) = std::env::current_exe().ok().filter(|e| e.file_name().is_some_and(|n| n.eq_ignore_ascii_case("rustyfiles.exe"))) else { return true };
+    let Some(exe) = std::env::current_exe().ok().filter(|e| e.file_name().is_some_and(|n| n.eq_ignore_ascii_case("WRFE.exe"))) else { return true };
     let (kind, paths) = named_target(target);
     let child = std::process::Command::new(exe)
         .arg(ARG)
@@ -361,7 +361,7 @@ fn silent(asked: &[Extension], limit: Duration, ask: impl Fn(&GUID) -> bool + Se
         if answers(x.clsid, late.clone(), x.name.clone()) {
             continue;
         }
-        log::warn!("menus: {} ({}, {{{:?}}}) does not answer and is left out of the menus until rustyfiles is started again", x.name, x.dll, x.clsid);
+        log::warn!("menus: {} ({}, {{{:?}}}) does not answer and is left out of the menus until WRFE is started again", x.name, x.dll, x.clsid);
         LEFT_OUT.lock().push(x.clsid);
         late.store(true, Ordering::SeqCst);
         hung.push(x.clone());

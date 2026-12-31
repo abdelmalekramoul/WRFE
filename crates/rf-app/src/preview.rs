@@ -137,7 +137,7 @@ pub struct Preview {
     /// A Word, Excel or PowerPoint target and whether Windows marked it as downloaded from the internet (`None` while that is read
     /// off the UI thread). Office's preview handlers refuse such a file, so it is not handed to them and its text, read by
     /// `rf_win::docs`, is shown in their place (see `rf_win::preview_host::from_the_internet`).
-    /// With the "Office files read by rustyfiles" setting (`preview_office_reader`) a chosen kind is read here, marked or not: then
+    /// With the "Office files read by WRFE" setting (`preview_office_reader`) a chosen kind is read here, marked or not: then
     /// `Some(true)` means "read here" and `downloaded` tells the two apart, for the line over the text.
     internet: Option<(PathBuf, Option<bool>)>,
     /// The Office file of `internet` that Windows marked as downloaded from the internet (the line over its text says why Office's
@@ -225,7 +225,7 @@ pub struct Preview {
     /// The pane sits at the bottom of the window: the size of its box (width, height), set by the window every frame.
     /// None = at the right (the tall and narrow layout, which is all that was there before).
     wide: Option<(f32, f32)>,
-    /// Time marks (a test copy with RUSTYFILES_PREVIEW_TRACE only).
+    /// Time marks (a test copy with WRFE_PREVIEW_TRACE only).
     trace: crate::preview_trace::PaneTrace,
     /// Sniffed `.ts` classification for the current target (`true` = MPEG transport stream, `false` = text/TypeScript).
     ts_video: Option<(PathBuf, bool)>,
@@ -236,7 +236,7 @@ pub struct Preview {
     diff: Option<((PathBuf, PathBuf), Entity<crate::look::viewers::compare::CompareView>)>,
 }
 
-/// A PDF drawn by rustyfiles itself, with the pages of DirectLook (`look::viewers::pdf`).
+/// A PDF drawn by WRFE itself, with the pages of DirectLook (`look::viewers::pdf`).
 enum OwnPdf {
     Opening { _task: Task<()> },
     Shown(Entity<crate::look::viewers::pdf::PdfView>),
@@ -518,17 +518,17 @@ fn is_playable_entry(path: &Path, e: &Entry, ts_video: Option<&(PathBuf, bool)>)
         && rf_win::preview_host::is_playable(path)
 }
 
-/// The line over an Office file's text read by rustyfiles: why it is text and not the page Office draws.
+/// The line over an Office file's text read by WRFE: why it is text and not the page Office draws.
 fn downloaded_note(p: &Palette) -> AnyElement {
     div()
         .w_full()
         .text_xs()
         .text_color(p.text_secondary)
-        .child(t!("İnternetten indirildiği için Office önizleme göstermiyor; metnini rustyfiles okudu."))
+        .child(t!("İnternetten indirildiği için Office önizleme göstermiyor; metnini WRFE okudu."))
         .into_any_element()
 }
 
-/// An Office file's text read by rustyfiles (`rf_win::docs`), drawn for the pane: its prose as Markdown, and each table as a grid
+/// An Office file's text read by WRFE (`rf_win::docs`), drawn for the pane: its prose as Markdown, and each table as a grid
 /// of its own that scrolls sideways under a scrollbar once it is wider than the pane. The Markdown view's table showed neither: a
 /// wide sheet was cut off with no bar ("you can't scroll sideways, and there is no bar for it", where Excel's own preview could),
 /// and it drew grey on grey. `sheet`: a spreadsheet's cells stay on one line, as in Excel; a Word table's cells wrap.
@@ -580,7 +580,7 @@ fn office_text(id: &'static str, text: &str, sheet: bool, p: &Palette, window: &
     col.into_any_element()
 }
 
-/// One sheet of a workbook read by rustyfiles: its name (from the `## name` heading `rf_win::docs` writes over it), its rows, and
+/// One sheet of a workbook read by WRFE: its name (from the `## name` heading `rf_win::docs` writes over it), its rows, and
 /// whether the reader stopped before its end (the `*…*` line after it).
 #[derive(Debug, PartialEq)]
 struct OfficeSheet {
@@ -617,7 +617,7 @@ fn office_sheets(md: &str) -> Vec<OfficeSheet> {
     sheets
 }
 
-/// A workbook read by rustyfiles, shown as Excel shows it: its sheets as tabs over one sheet at a time (the user asked for "the
+/// A workbook read by WRFE, shown as Excel shows it: its sheets as tabs over one sheet at a time (the user asked for "the
 /// sheets as choices at the top"), the sheet in a box that scrolls both ways, with its two bars always on the box's edges: a bar
 /// under a long table was out of sight until one had scrolled down to its end. The caller gives the height (the box fills it).
 fn sheet_view(id: &'static str, text: &str, p: &Palette, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -801,7 +801,7 @@ fn is_office_doc(e: &Entry) -> bool {
     matches!(&*e.ext, "docx" | "docm" | "dotx" | "xlsx" | "xlsm" | "xltx" | "pptx" | "pptm" | "ppsx" | "potx")
 }
 
-/// A spreadsheet among them: its cells stay on one line in rustyfiles' reading (`office_text`).
+/// A spreadsheet among them: its cells stay on one line in WRFE's reading (`office_text`).
 fn is_sheet(e: &Entry) -> bool {
     matches!(&*e.ext, "xlsx" | "xlsm" | "xltx")
 }
@@ -1439,7 +1439,7 @@ impl Preview {
 
     /// The file on disk for the target `path`: itself, or for an item inside an archive its extracted copy (None until it is there).
     ///
-    /// WHY (rustyfiles Discord, 2026-11-24: "MP3 & MP4 files inside archives" showed in DirectLook and not in the pane): a Windows
+    /// WHY (WRFE Discord, 2026-11-24: "MP3 & MP4 files inside archives" showed in DirectLook and not in the pane): a Windows
     /// preview handler and our player were both handed the path inside the archive, which no program can open.
     fn real_of(&self, path: &Path) -> Option<PathBuf> {
         if !self.in_archive {
@@ -1938,7 +1938,7 @@ impl Preview {
             .into_any_element()
     }
 
-    /// The box a PDF is drawn in by rustyfiles itself: its pages, or nothing yet while it is opened (off the interface thread).
+    /// The box a PDF is drawn in by WRFE itself: its pages, or nothing yet while it is opened (off the interface thread).
     /// None when it is not ours to draw. `real`: the file on disk.
     fn own_pdf(&mut self, real: Option<&PathBuf>, e: &Entry, bg: Hsla, cx: &mut Context<Self>) -> Option<AnyElement> {
         let real = real.filter(|_| own_pdf_for(cx.global::<crate::settings::Settings>().preview_pdf_own, e))?;
@@ -1965,7 +1965,7 @@ impl Preview {
         Some(div().size_full().overflow_hidden().rounded(theme::RADIUS).bg(bg).children(pages).into_any_element())
     }
 
-    /// Whether the text shown for `path` is an Office file read by rustyfiles itself (one downloaded from the internet).
+    /// Whether the text shown for `path` is an Office file read by WRFE itself (one downloaded from the internet).
     fn read_by_us(&self, path: &Path) -> bool {
         self.internet.as_ref().is_some_and(|(ip, marked)| ip == path && *marked == Some(true))
     }
@@ -2104,7 +2104,7 @@ impl Preview {
     pub(crate) fn set_browsing_target(&mut self, target: Option<(PathBuf, Entry)>, folder: &Entity<crate::folder_view::FolderView>, cx: &mut Context<Self>) {
         self.folder = Some(folder.downgrade());
         #[cfg(windows)]
-        let enabled = cx.global::<crate::settings::Settings>().preview_prefetch_jpeg && std::env::var_os("RUSTYFILES_NO_PREFETCH").is_none();
+        let enabled = cx.global::<crate::settings::Settings>().preview_prefetch_jpeg && std::env::var_os("WRFE_NO_PREFETCH").is_none();
         #[cfg(windows)]
         if !enabled {
             self.warm = None;
@@ -2994,7 +2994,7 @@ impl Preview {
         // (an HTML file's text is read whatever is shown of it: it must not take the place of the page, issue 6544)
         let has_text = !(handler && html_page_for(true, &e)) && self.text.as_ref().is_some_and(|(tp, _)| *tp == path);
         // Without the file details under it the picture takes the pane's whole height, as Explorer's preview pane does (asked on the
-        // rustyfiles Discord: "full half of the screen view would make it work like Windows"); a text or an archive's list below
+        // WRFE Discord: "full half of the screen view would make it work like Windows"); a text or an archive's list below
         // keeps the fixed sizes.
         let fill = !cx.global::<crate::settings::Settings>().preview_details
             && !has_text
@@ -3159,7 +3159,7 @@ impl Preview {
                 .into_any_element()
         };
         // a text file whose text is shown: no big type icon above it, the text takes the room (issue 800)
-        // (as is an Office file's text read by rustyfiles: in the place of the page its handler would have drawn)
+        // (as is an Office file's text read by WRFE: in the place of the page its handler would have drawn)
         let read_by_us = self.read_by_us(&path);
         let text_only = !playable && (!icons::has_thumbnail(&e) || read_by_us) && has_text;
         // A horizontal line under the picture starts a drag that makes the picture taller or shorter (issue 1133). Where the picture

@@ -1,5 +1,5 @@
 //! 3D models in F3D's own window over the preview: drag turns the model, the wheel zooms, the right button moves it. Only with the
-//! setting on (`look_f3d`, asked in `viewer::pick_for`), F3D installed, and for the types rustyfiles does not draw itself (`crate::f3d`);
+//! setting on (`look_f3d`, asked in `viewer::pick_for`), F3D installed, and for the types WRFE does not draw itself (`crate::f3d`);
 //! otherwise these files are previewed as before.
 
 use std::time::Duration;

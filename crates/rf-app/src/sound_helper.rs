@@ -1,4 +1,4 @@
-//! The process that reads and plays the sounds of the grid's tiles (`sound_tiles`): `rustyfiles.exe --sound-helper`.
+//! The process that reads and plays the sounds of the grid's tiles (`sound_tiles`): `WRFE.exe --sound-helper`.
 //!
 //! WHY A PROCESS. The release profile aborts on a panic, and tiles open files while a folder is merely browsed: a damaged sound may
 //! end this process, never the file manager (as with the video thumbnails, `video_thumb`). The playing is in it too: it decodes the
@@ -167,7 +167,7 @@ fn open_player(path: &Path, volume: f32) -> Option<Player> {
 }
 
 fn output() -> Option<Box<dyn AudioSink>> {
-    if std::env::var_os("RUSTYFILES_MUTE").is_some() {
+    if std::env::var_os("WRFE_MUTE").is_some() {
         return Some(Box::new(rf_player::NullSink::new(48000, 2)));
     }
     rf_player::wasapi_sink().ok()

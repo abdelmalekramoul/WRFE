@@ -1,6 +1,6 @@
-//! Notices: something rustyfiles turned on by itself, said once in a strip at the window's foot, with a button that turns it off again.
+//! Notices: something WRFE turned on by itself, said once in a strip at the window's foot, with a button that turns it off again.
 //!
-//! WHY A STRIP AND NOT A WINDOWS NOTIFICATION. The first notices were Windows notifications (toasts). With rustyfiles as the shell
+//! WHY A STRIP AND NOT A WINDOWS NOTIFICATION. The first notices were Windows notifications (toasts). With WRFE as the shell
 //! there is no Explorer, and Windows did not put the notification on screen: Windows took it, the notice was marked as shown, and
 //! nobody saw it (tried here, and a user asked in Discord what the "speckles" in the address bar were). A strip in the window is seen
 //! by whoever opens a window, in shell mode or beside Explorer, with "Do not disturb" on or not.
@@ -42,7 +42,7 @@ impl Notice {
         match self {
             Notice::Background => (
                 L::Zap,
-                t!("rustyfiles artık pencere kapanınca arka planda hazır bekliyor, böylece klasörler birkaç kat hızlı açılıyor. Bildirim alanında simgesi durur."),
+                t!("WRFE artık pencere kapanınca arka planda hazır bekliyor, böylece klasörler birkaç kat hızlı açılıyor. Bildirim alanında simgesi durur."),
                 t!("Arka planı kapat"),
             ),
         }

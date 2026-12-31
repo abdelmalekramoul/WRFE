@@ -130,7 +130,7 @@ pub fn explorer_place(hwnd: isize) -> Option<crate::explorer_catch::Caught> {
 pub enum ExplorerPlace {
     /// Its view is not there yet (or the shell could not be asked): ask again a little later.
     NotReady,
-    /// A place that is no file-system folder (This PC, Control Panel, a library's root): not for rustyfiles.
+    /// A place that is no file-system folder (This PC, Control Panel, a library's root): not for WRFE.
     Elsewhere,
     /// Windows Explorer's Home / Quick Access page.
     Home,

@@ -169,7 +169,7 @@ fn viewers_for(settings: &super::config::LookSettings, html_page: bool) -> Vec<B
     if settings.look_f3d {
         all.push(Box::new(super::viewers::f3d::F3dViewer::default()));
     }
-    // (one switch with the preview pane, in rustyfiles' own settings: issue 6544)
+    // (one switch with the preview pane, in WRFE's own settings: issue 6544)
     #[cfg(windows)]
     if html_page {
         all.push(Box::new(super::viewers::html::HtmlViewer::default()));

@@ -116,7 +116,7 @@ pub fn plays_a_selection(aumid: &str) -> bool {
 /// query ends: Movies & TV. Photos lists the folder itself once that process is gone (see [`launch`]), so it stays out of this list;
 /// Media Player is left as it was until it is seen to need the same. Pure.
 ///
-/// WHY (Films et TV, 2026-12-19, rustyfiles 1.3.1, Windows 10): opened from rustyfiles, a video had no "Vidéo précédente" /
+/// WHY (Films et TV, 2026-12-19, WRFE 1.3.1, Windows 10): opened from WRFE, a video had no "Vidéo précédente" /
 /// "Vidéo suivante"; the same launch from a process that stayed alive had both, and they walked every video of the folder.
 pub fn keeps_its_query(aumid: &str) -> bool {
     let family = aumid.split('!').next().unwrap_or("").to_ascii_lowercase();
@@ -132,7 +132,7 @@ const KEEP_AT_MOST: std::time::Duration = std::time::Duration::from_secs(12 * 36
 /// `AppX43hnxtbyyps62jhe9sqpdzxn1790zetc` is a packaged app's file type; `jpegfile` or `IrfanView.jpg` are not. Pure.
 ///
 /// Compared as bytes: a ProgID is any text a program registered, and one that begins with letters longer than a byte (issue 1019:
-/// a Chinese program's, "…立…") cut at the fourth byte fell inside a letter, and opening such a file ended rustyfiles.
+/// a Chinese program's, "…立…") cut at the fourth byte fell inside a letter, and opening such a file ended WRFE.
 pub fn is_packaged_progid(progid: &str) -> bool {
     let b = progid.as_bytes();
     b.len() > 4 && b[..4].eq_ignore_ascii_case(b"appx")
@@ -151,14 +151,14 @@ pub fn sort_property(key: rf_core::sort::SortKey) -> &'static str {
     }
 }
 
-/// The helper process's argument: `rustyfiles.exe --open-with-folder <file> <sort property> <1|0>`.
+/// The helper process's argument: `WRFE.exe --open-with-folder <file> <sort property> <1|0>`.
 pub const ARG: &str = "--open-with-folder";
 
 /// Opens `path` with its default app, telling the app about the other files of its folder in this order. `Err` leaves the opening
 /// to the caller.
 ///
 /// IN A HELPER PROCESS THAT ENDS AT ONCE, found by trying (Photos' film strip read through UI Automation): the query handed to the
-/// app is an object of the process that made it, and Photos, which runs apart, could not read it from rustyfiles while rustyfiles
+/// app is an object of the process that made it, and Photos, which runs apart, could not read it from WRFE while WRFE
 /// was running (one picture in its strip, from the app and from a probe kept alive 25 s after the launch). When the process that
 /// made it is gone, Photos lists the folder itself, and all the pictures are there (three of three, from a probe that ended 0.1 s
 /// after the launch). Explorer's own process lets Photos in; ours does not, and opening COM's door for every packaged app in the
@@ -175,7 +175,7 @@ pub fn launch(path: &Path, property: &str, ascending: bool) -> anyhow::Result<()
     let path = path.as_path();
     let exe = std::env::current_exe()?;
     // (only the file manager's exe answers the argument: DirectLook's would show a window)
-    if !exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case("rustyfiles.exe")) {
+    if !exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case("WRFE.exe")) {
         anyhow::bail!("not the file manager's process");
     }
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;

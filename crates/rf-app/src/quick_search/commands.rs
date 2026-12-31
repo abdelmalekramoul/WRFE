@@ -46,14 +46,14 @@ impl Does {
     }
 }
 
-/// The folder HyperSearch was opened from, as it was listed then: a rustyfiles window's, or the desktop's or an Explorer window's.
+/// The folder HyperSearch was opened from, as it was listed then: a WRFE window's, or the desktop's or an Explorer window's.
 #[derive(Clone)]
 pub(super) struct Here {
     pub view: WeakEntity<FolderView>,
     pub folder: PathBuf,
     pub entries: Arc<Vec<rf_core::Entry>>,
     pub visible: Arc<Vec<u32>>,
-    /// No rustyfiles window shows it: there is no `view`.
+    /// No WRFE window shows it: there is no `view`.
     pub outside: bool,
 }
 
@@ -171,7 +171,7 @@ fn command(word: &str, text: &str, here: Option<&Here>) -> Option<Item> {
     if !crate::ctx_menu::can_open_terminal(&folder) {
         return None;
     }
-    // (these two are for a folder rustyfiles shows)
+    // (these two are for a folder WRFE shows)
     if here.outside && matches!(word, "sel" | "tab") {
         return None;
     }
@@ -312,7 +312,7 @@ mod tests {
     }
 
     #[test]
-    fn on_the_desktop_only_what_needs_no_rustyfiles_window_is_offered() {
+    fn on_the_desktop_only_what_needs_no_wrfe_window_is_offered() {
         let temp = std::env::temp_dir();
         let desktop = Here { outside: true, ..here(&temp, &["a.jpg"]) };
         let does = |q: &str| done(&found(q, Some(&desktop)).rows);

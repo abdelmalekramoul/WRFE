@@ -1,4 +1,4 @@
-//! `rustyfiles copy <items...> --to <folder> [--exists keep|skip|replace]`: files and folders copied from a terminal or a script by the
+//! `WRFE copy <items...> --to <folder> [--exists keep|skip|replace]`: files and folders copied from a terminal or a script by the
 //! app's own copy engine (`rf_win::fastcopy`), as a paste does it. No window of ours and no settings: it prints one line where the
 //! caller reads (`state_api::write_out`), and exits 0 when everything was copied (or skipped as asked), 1 when something was not (a path
 //! that is not there, or a copy cut short: the line names what is missing), 2 for a command it cannot read (with the usage).
@@ -21,7 +21,7 @@ pub struct Job {
     pub exists: Resolve,
 }
 
-const USAGE: &str = "usage: rustyfiles copy <files or folders...> --to <folder> [--exists keep|skip|replace]
+const USAGE: &str = "usage: WRFE copy <files or folders...> --to <folder> [--exists keep|skip|replace]
    each item arrives in <folder> under its own name; <folder> is made when it is not there, and folders of one name merge
    --exists: a file whose name is taken is kept beside the one there under a new name (keep, the default), left out (skip), or replaces it (replace)";
 
@@ -58,7 +58,7 @@ pub fn parse(args: &[String]) -> Result<Job, String> {
     Ok(Job { items, to, exists })
 }
 
-/// Runs `rustyfiles copy …` (the words after `copy`). The exit code.
+/// Runs `WRFE copy …` (the words after `copy`). The exit code.
 pub fn run(args: &[String]) -> i32 {
     let job = match parse(args) {
         Ok(job) => job,

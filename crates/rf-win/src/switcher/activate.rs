@@ -464,7 +464,7 @@ mod tests {
         let (made, window) = std::sync::mpsc::channel();
         let (wake, woken) = std::sync::mpsc::channel::<()>();
         let program = std::thread::spawn(move || unsafe {
-            let w = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, windows::core::w!("STATIC"), windows::core::w!("rustyfiles test"), WS_POPUP, 0, 0, 1, 1, None, None, None, None).unwrap();
+            let w = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, windows::core::w!("STATIC"), windows::core::w!("WRFE test"), WS_POPUP, 0, 0, 1, 1, None, None, None, None).unwrap();
             made.send(w.0 as isize).unwrap();
             let _ = woken.recv_timeout(Duration::from_secs(10));
             let _ = DestroyWindow(w);

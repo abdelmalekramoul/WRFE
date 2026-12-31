@@ -39,7 +39,7 @@ pub fn unshifted_char(vk: u16) -> Option<String> {
 
 /// Lets go of the modifier keys that this thread's key state takes for held while nobody holds them. `true` when there was one.
 ///
-/// WHY (issue 6684: back from Paint, every click in rustyfiles selected one more file, as with Ctrl held, and only in rustyfiles). A
+/// WHY (issue 6684: back from Paint, every click in WRFE selected one more file, as with Ctrl held, and only in WRFE). A
 /// click reads Ctrl, Shift and Alt from the key state of the window's thread, and that state only hears of a key that is let go
 /// while the thread gets the keyboard. The keys themselves (`GetAsyncKeyState`) are asked when the window comes to the front. What
 /// leaves the state wrong is not known yet, so it is written to the log.

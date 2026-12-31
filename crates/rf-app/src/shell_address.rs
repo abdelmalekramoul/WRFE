@@ -49,7 +49,7 @@ pub(crate) type Open = (String, Location);
 /// the look early.
 pub(crate) fn find(text: &str, open: Option<&Open>, stop: &AtomicBool) -> Option<Location> {
     let names_of = |root: &str| {
-        // (as Windows names it, and as rustyfiles does in its own language)
+        // (as Windows names it, and as WRFE does in its own language)
         let own = match root {
             sf::THIS_PC => Some(crate::t!("Bu bilgisayar").to_string()),
             sf::NETWORK => Some(crate::t!("Ağ").to_string()),

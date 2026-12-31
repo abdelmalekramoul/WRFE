@@ -557,7 +557,7 @@ fn parse_url_shortcut(text: &str) -> Option<(String, LinkFacts)> {
     let url = url?;
     let facts = LinkFacts {
         target: PathBuf::new(),
-        aumid: Some(format!("rustyfiles:url:{}", url.to_lowercase())),
+        aumid: Some(format!("wrfe:url:{}", url.to_lowercase())),
         args: String::new(),
         icon_file,
         icon_index,
@@ -678,10 +678,10 @@ mod tests {
 
     #[test]
     fn records_are_split_and_their_text_is_found() {
-        let b = blob(&[&["rustyfiles.lnk"], &["Microsoft.WindowsStore_8wekyb3d8bbwe!App"], &["Google Chrome.lnk"]]);
+        let b = blob(&[&["wrfe.lnk"], &["Microsoft.WindowsStore_8wekyb3d8bbwe!App"], &["Google Chrome.lnk"]]);
         let recs = parse_taskband(&b);
         assert_eq!(recs.len(), 3);
-        assert!(recs[0].texts.iter().any(|t| t.ends_with("rustyfiles.lnk")));
+        assert!(recs[0].texts.iter().any(|t| t.ends_with("wrfe.lnk")));
         assert!(recs[1].texts.iter().any(|t| t.contains("WindowsStore_8wekyb3d8bbwe!App")));
         assert!(recs[2].texts.iter().any(|t| t.ends_with("Google Chrome.lnk")));
     }
@@ -717,8 +717,8 @@ mod tests {
 
     #[test]
     fn order_follows_the_records() {
-        let links = names(&["Firefox.lnk", "Google Chrome.lnk", "rustyfiles.lnk", "Task Manager.lnk"]);
-        let b = blob(&[&["rustyfiles.lnk"], &["Microsoft.WindowsStore_8wekyb3d8bbwe!App"], &["Google Chrome.lnk"], &["Task Manager.lnk"], &["Firefox.lnk"]]);
+        let links = names(&["Firefox.lnk", "Google Chrome.lnk", "wrfe.lnk", "Task Manager.lnk"]);
+        let b = blob(&[&["wrfe.lnk"], &["Microsoft.WindowsStore_8wekyb3d8bbwe!App"], &["Google Chrome.lnk"], &["Task Manager.lnk"], &["Firefox.lnk"]]);
         let slots = order_pins(&links, &parse_taskband(&b));
         assert_eq!(slots, vec![Slot::Link(2), Slot::Packaged("Microsoft.WindowsStore_8wekyb3d8bbwe!App".into()), Slot::Link(1), Slot::Link(3), Slot::Link(0)]);
     }
@@ -947,7 +947,7 @@ mod tests {
         let raw = "\u{feff}[Other]\r\nURL=https://ignored.example\r\n[InternetShortcut]\r\nURL=steam://rungameid/2694490\r\nIconFile=C:\\Steam\\poe2.ico\r\nIconIndex=2\r\n";
         let (url, facts) = parse_url_shortcut(raw).unwrap();
         assert_eq!(url, "steam://rungameid/2694490");
-        assert_eq!(facts.aumid.as_deref(), Some("rustyfiles:url:steam://rungameid/2694490"));
+        assert_eq!(facts.aumid.as_deref(), Some("wrfe:url:steam://rungameid/2694490"));
         assert_eq!(facts.icon_file, r"C:\Steam\poe2.ico");
         assert_eq!(facts.icon_index, 2);
         assert!(parse_url_shortcut("[InternetShortcut]\r\nIconIndex=0\r\n").is_none());

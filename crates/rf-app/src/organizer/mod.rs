@@ -101,8 +101,8 @@ pub fn problem_text(p: &Problem) -> String {
             reason,
             t!("Kurallar boş bir listeyle başlıyor.")
         ),
-        Problem::Corrupt { moved_to: None, reason } => format!("{} ({reason})", t!("Kural dosyası okunamadı ve yan yana alınamadı; kurallar kaydedilmeyecek. rustyfiles'ı yeniden başlatın.")),
-        Problem::Unreadable(reason) => format!("{} ({reason})", t!("Kural dosyası şu an okunamıyor; yazmak onu ezebileceğinden kurallar kaydedilmeyecek. rustyfiles'ı yeniden başlatın.")),
+        Problem::Corrupt { moved_to: None, reason } => format!("{} ({reason})", t!("Kural dosyası okunamadı ve yan yana alınamadı; kurallar kaydedilmeyecek. WRFE'yi yeniden başlatın.")),
+        Problem::Unreadable(reason) => format!("{} ({reason})", t!("Kural dosyası şu an okunamıyor; yazmak onu ezebileceğinden kurallar kaydedilmeyecek. WRFE'yi yeniden başlatın.")),
     }
 }
 
@@ -120,7 +120,7 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut RulesFile)) {
     cx.refresh_windows();
 }
 
-/// The rules follow a folder renamed or moved in rustyfiles, as the pins do (`places::pins_follow`): the (old, new) paths of one batch.
+/// The rules follow a folder renamed or moved in WRFE, as the pins do (`places::pins_follow`): the (old, new) paths of one batch.
 pub fn follow(cx: &mut App, pairs: &[(PathBuf, PathBuf)]) {
     let mut rules = state(cx).file.rules.clone();
     if followed(&mut rules, pairs) {

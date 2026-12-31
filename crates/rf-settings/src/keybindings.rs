@@ -17,9 +17,9 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Keybindings(BTreeMap<String, Vec<String>>);
 
-/// "rustyfiles::NewFolder" and "NewFolder" are the same command (settings.toml may hold either).
+/// "wrfe::NewFolder" and "NewFolder" are the same command (settings.toml may hold either).
 fn short(action: &str) -> &str {
-    action.strip_prefix("rustyfiles::").unwrap_or(action)
+    action.strip_prefix("wrfe::").unwrap_or(action)
 }
 
 impl Keybindings {
@@ -133,21 +133,21 @@ mod tests {
 
     #[test]
     fn recording_replaces_a_hand_written_prefixed_entry() {
-        let mut s = read("[keybindings]\nf7 = \"rustyfiles::CloseAllTabs\"\nf8 = \"CloseOtherTabs\"\n");
+        let mut s = read("[keybindings]\nf7 = \"wrfe::CloseAllTabs\"\nf8 = \"CloseOtherTabs\"\n");
         s.keybindings.record("f8", "CloseAllTabs");
         assert_eq!(pairs(&s), [("f8", "CloseOtherTabs"), ("f8", "CloseAllTabs")]);
     }
 
     #[test]
     fn a_single_holder_stays_a_plain_string_and_shared_keys_survive_a_round_trip() {
-        let single = "[keybindings]\nctrl-k = \"rustyfiles::NewFolder\"\nf8 = \"CloseOtherTabs\"\n";
+        let single = "[keybindings]\nctrl-k = \"wrfe::NewFolder\"\nf8 = \"CloseOtherTabs\"\n";
         let text = toml::to_string_pretty(&read(single)).unwrap();
         assert!(text.contains(single), "{text}");
 
         let mut s = read(single);
         s.keybindings.record("f8", "CloseAllTabs");
         let back = read(&toml::to_string_pretty(&s).unwrap());
-        assert_eq!(pairs(&back), [("ctrl-k", "rustyfiles::NewFolder"), ("f8", "CloseOtherTabs"), ("f8", "CloseAllTabs")]);
+        assert_eq!(pairs(&back), [("ctrl-k", "wrfe::NewFolder"), ("f8", "CloseOtherTabs"), ("f8", "CloseAllTabs")]);
         assert_eq!(back.keybindings, s.keybindings);
     }
 

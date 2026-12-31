@@ -1,6 +1,6 @@
 //! "Set as default file manager" (Files' Advanced setting), per-user (HKCU only, no admin):
-//! folders and Win+E and the Recycle Bin and This PC open in rustyfiles. Same keys as Files' SetFilesAsDefault.reg. Archives
-//! are offered as an app registration (see `register_app`): the user picks rustyfiles for them
+//! folders and Win+E and the Recycle Bin and This PC open in WRFE. Same keys as Files' SetFilesAsDefault.reg. Archives
+//! are offered as an app registration (see `register_app`): the user picks WRFE for them
 //! in Windows' Default apps.
 //!
 //! The app must hand non-folder arguments (e.g. `::{CLSID}` shell namespaces like Control Panel)
@@ -106,7 +106,7 @@ pub fn enable(exe: &str, classes_root: &str) -> anyhow::Result<()> {
     for (clsid, shell_name) in SHELL_CLASS_VERBS {
         set_shell_class_verb(&base, exe, clsid, shell_name)?;
     }
-    // (a verb another copy of rustyfiles took over from a program follows too: it beats `Folder`, so folders still opened in that copy)
+    // (a verb another copy of WRFE took over from a program follows too: it beats `Folder`, so folders still opened in that copy)
     for (class, ..) in HANDLER_CLASSES {
         let verb = format!(r"{class}\shell\open");
         if ours(classes_root, &verb) {
@@ -119,7 +119,7 @@ pub fn enable(exe: &str, classes_root: &str) -> anyhow::Result<()> {
 
 
 
-/// Puts "Open in rustyfiles" (`label`, in the interface's language) into Explorer's menu: see [`MENU_VERB`]. Windows 11 lists such an
+/// Puts "Open in WRFE" (`label`, in the interface's language) into Explorer's menu: see [`MENU_VERB`]. Windows 11 lists such an
 /// entry under "Show more options".
 pub fn add_menu_entry(exe: &str, label: &str, classes_root: &str) -> anyhow::Result<()> {
     let base = CURRENT_USER.create(classes_root)?;
@@ -151,7 +151,7 @@ pub fn heal_menu_entry(exe: &str, label: &str, classes_root: &str) -> bool {
 /// Where Explorer notes, for each session, which of its windows starts a program for the taskbar without asking the registry.
 const SESSION_INFO: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo";
 
-/// Makes the File Explorer icon on Windows' taskbar open rustyfiles too. True when something had to be taken away.
+/// Makes the File Explorer icon on Windows' taskbar open WRFE too. True when something had to be taken away.
 ///
 /// WHY: Windows 11 26H2 hands a left click on that icon straight to a window of Explorer's, whose handle it writes here when it
 /// starts, so our registration for folders was passed by; a middle click and Win+E were not (issue 7365). Without the value the click
@@ -174,7 +174,7 @@ fn take_direct_launch(handlers: &str) -> bool {
     CURRENT_USER.options().write().open(handlers).and_then(|k| k.remove_value(EXPLORER)).is_ok()
 }
 
-/// Registers rustyfiles as an app that opens archives (Default Programs capabilities): it
+/// Registers WRFE as an app that opens archives (Default Programs capabilities): it
 /// can then be picked in Settings → Default apps or "Open with → Always". Changes no default.
 pub fn register_app(exe: &str, classes_root: &str) -> anyhow::Result<()> {
     let base = CURRENT_USER.create(classes_root)?;
@@ -192,18 +192,18 @@ pub fn register_app(exe: &str, classes_root: &str) -> anyhow::Result<()> {
     base.create(format!(r"{PROGID}\shell\open\command"))?.set_string("", format!("\"{exe}\" \"%1\""))?;
     // the name and icon "Open with" / Default apps show for this handler
     let app = base.create(format!(r"{PROGID}\Application"))?;
-    app.set_string("ApplicationName", "rustyfiles")?;
+    app.set_string("ApplicationName", "WRFE")?;
     // (an update registers again: the icon chosen in Settings stays, as long as its file is there)
     let chosen = app.get_string("ApplicationIcon").ok().filter(|v| is_chosen_icon(v));
     app.set_string("ApplicationIcon", chosen.unwrap_or_else(|| app_icon_value(exe)))?;
-    app.set_string("ApplicationCompany", "rustyfiles")?;
+    app.set_string("ApplicationCompany", "WRFE")?;
     for e in ARCHIVE_EXTS {
         base.create(format!(r"{e}\OpenWithProgids"))?.set_string(PROGID, "")?;
     }
     let root = software_root(classes_root);
-    let caps_path = format!(r"{root}\rustyfiles\Capabilities");
+    let caps_path = format!(r"{root}\WRFE\Capabilities");
     let caps = CURRENT_USER.create(&caps_path)?;
-    caps.set_string("ApplicationName", "rustyfiles")?;
+    caps.set_string("ApplicationName", "WRFE")?;
     caps.set_string("ApplicationDescription", crate::tr::tr("Hızlı dosya yöneticisi"))?;
     let fa = caps.create("FileAssociations")?;
     for e in ARCHIVE_EXTS {
@@ -219,7 +219,7 @@ fn app_icon_value(file: &str) -> String {
     format!("\"{file}\",0")
 }
 
-/// Whether an `ApplicationIcon` is one that was chosen in Settings (not a rustyfiles.exe, here or where it was before an update)
+/// Whether an `ApplicationIcon` is one that was chosen in Settings (not a WRFE.exe, here or where it was before an update)
 /// and can still be drawn.
 fn is_chosen_icon(value: &str) -> bool {
     crate::tasklist::icon_resource(value).is_some_and(|(file, _)| !crate::app_icon::points_at_us(&file.to_string_lossy()) && file.exists())
@@ -242,7 +242,7 @@ pub fn set_app_icon(icon: Option<&str>, classes_root: &str) -> bool {
     app.set_string("ApplicationIcon", wanted).is_ok()
 }
 
-/// The same for "Open in rustyfiles" in Explorer's menu, which kept the program's own icon too (issue 3416). True when it changed.
+/// The same for "Open in WRFE" in Explorer's menu, which kept the program's own icon too (issue 3416). True when it changed.
 /// Nothing is written where the entry is off.
 pub fn set_menu_icon(icon: Option<&str>, classes_root: &str) -> bool {
     let mut changed = false;
@@ -287,7 +287,7 @@ fn app_registered(exe: &str, classes_root: &str) -> bool {
         && CURRENT_USER.open(format!(r"{classes_root}\{PROGID}")).and_then(|k| k.get_string("")).is_ok_and(|d| d == type_name())
         // written before a type was added to `ARCHIVE_EXTS`: written again
         && CURRENT_USER
-            .open(format!(r"{}\rustyfiles\Capabilities\FileAssociations", software_root(classes_root)))
+            .open(format!(r"{}\WRFE\Capabilities\FileAssociations", software_root(classes_root)))
             .is_ok_and(|k| ARCHIVE_EXTS.iter().all(|e| k.get_string(e).is_ok_and(|p| p == PROGID)))
 }
 
@@ -339,7 +339,7 @@ fn other_handler_of(classes_root: &str, class: &str) -> Option<OtherHandler> {
         .filter(|v| !v.trim().is_empty())
         .unwrap_or_else(|| "open".into());
     let command = verb_command(classes_root, &format!(r"{class}\shell\{verb}"))?;
-    if command.to_lowercase().contains("rustyfiles") {
+    if command.to_lowercase().contains("WRFE") {
         return None;
     }
     let program = program_of(&command);
@@ -352,7 +352,7 @@ pub fn other_folder_handler(classes_root: &str) -> Option<OtherHandler> {
     HANDLER_CLASSES.iter().find_map(|(class, ..)| other_handler_of(classes_root, class))
 }
 
-/// Another copy of rustyfiles than `exe` that opens the folders (a portable copy, a build folder). Its command is ours by name, so
+/// Another copy of WRFE than `exe` that opens the folders (a portable copy, a build folder). Its command is ours by name, so
 /// `is_enabled` says yes in every copy: the switch looked on here while folders opened in the other one.
 pub fn other_copy(exe: &str, classes_root: &str) -> Option<OtherHandler> {
     ["Folder", "Directory", "Drive"].iter().find_map(|class| {
@@ -365,7 +365,7 @@ pub fn other_copy(exe: &str, classes_root: &str) -> Option<OtherHandler> {
 
 
 /// Puts our command in the place of another program's folder handler (`Directory\shell`), keeping its values to be put back by
-/// [`disable`]. This is what the "use rustyfiles anyway" choice does.
+/// [`disable`]. This is what the "use WRFE anyway" choice does.
 pub fn take_over_folders(exe: &str, classes_root: &str) -> anyhow::Result<()> {
     let base = CURRENT_USER.create(classes_root)?;
     let backup = CURRENT_USER.create(backup_key(classes_root))?;
@@ -405,7 +405,7 @@ pub fn registered_exe(classes_root: &str) -> Option<std::path::PathBuf> {
         Some(rest) => rest.split('"').next()?,
         None => v.split(' ').next()?,
     };
-    exe.to_lowercase().contains("rustyfiles").then(|| exe.into())
+    exe.to_lowercase().contains("WRFE").then(|| exe.into())
 }
 
 /// While we are the default, a registered exe that no longer exists (moved, rebuilt elsewhere,
@@ -422,7 +422,7 @@ pub fn heal(current: &str, classes_root: &str) -> bool {
     match registered_exe(classes_root) {
         Some(old) if !old.exists() => enable(current, classes_root).is_ok(),
         Some(_) => false,
-        None if verb_command(classes_root, r"Folder\shell\explore").is_some_and(|c| c.to_lowercase().contains("rustyfiles")) => {
+        None if verb_command(classes_root, r"Folder\shell\explore").is_some_and(|c| c.to_lowercase().contains("WRFE")) => {
             enable(current, classes_root).is_ok()
         }
         None => false,
@@ -438,10 +438,10 @@ pub fn should_forward_to_explorer(arg: &str) -> bool {
 /// Opens a place of the shell (`::{CLSID}`, `shell:...`: Control Panel, Fonts, Credential Manager) in File Explorer through
 /// Explorer's own "open in new window" verb, whose handler is Explorer's and never ours. True when Windows took it.
 ///
-/// WHY (issue 2273: with rustyfiles as the default file manager, Control Panel and its pages opened only every other time). They
+/// WHY (issue 2273: with WRFE as the default file manager, Control Panel and its pages opened only every other time). They
 /// were handed back as `explorer.exe ::{CLSID}`; with Explorer as the shell that comes back through `Folder\shell\open`, which
 /// is ours, and the loop guard then dropped it. Measured here: three opens of Control Panel through this verb, three windows, and
-/// rustyfiles never called.
+/// WRFE never called.
 pub fn open_place_in_explorer(arg: &str) -> bool {
     use windows::Win32::UI::Shell::{SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW};
     use windows::core::{PCWSTR, w};
@@ -472,7 +472,7 @@ pub fn is_shell_place(arg: &str) -> bool {
 /// argument we hand to it can come straight back (a server root like `\\nas`, a folder that
 /// looked like a file). Forwards are remembered for a few seconds to break such a loop.
 fn forward_log() -> std::path::PathBuf {
-    std::env::temp_dir().join("rustyfiles-forward.txt")
+    std::env::temp_dir().join("wrfe-forward.txt")
 }
 
 fn now_ms() -> u128 {
@@ -506,56 +506,56 @@ fn note_in(log: &std::path::Path, arg: &str, now: u128) {
 
 #[cfg(test)]
 mod tests {
-    /// "Open in rustyfiles" in Explorer's menu (Discord, 2026-12-28) stands beside what is there, follows the program and goes whole.
+    /// "Open in WRFE" in Explorer's menu (Discord, 2026-12-28) stands beside what is there, follows the program and goes whole.
     #[test]
     fn the_menu_entry_changes_no_other_command_and_goes_whole() {
-        let root = format!(r"Software\rustyfiles-test-menu-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-test-menu-{}\Classes", std::process::id());
         let base = CURRENT_USER.create(&root).unwrap();
         base.create(r"Directory\shell\theirs\command").unwrap().set_string("", "x.exe").unwrap();
-        assert!(!menu_entry_on(&root) && !heal_menu_entry(r"C:\a\rustyfiles.exe", "Open in rustyfiles", &root), "off: nothing is written");
-        add_menu_entry(r"C:\a\rustyfiles.exe", "Open in rustyfiles", &root).unwrap();
+        assert!(!menu_entry_on(&root) && !heal_menu_entry(r"C:\a\WRFE.exe", "Open in WRFE", &root), "off: nothing is written");
+        add_menu_entry(r"C:\a\WRFE.exe", "Open in WRFE", &root).unwrap();
         assert!(menu_entry_on(&root));
         for class in MENU_CLASSES {
-            assert_eq!(verb_command(&root, &format!(r"{class}\shell\{MENU_VERB}")).as_deref(), Some(r#""C:\a\rustyfiles.exe" "%V""#), "{class}");
+            assert_eq!(verb_command(&root, &format!(r"{class}\shell\{MENU_VERB}")).as_deref(), Some(r#""C:\a\WRFE.exe" "%V""#), "{class}");
         }
         assert!(base.open(r"Directory\shell").unwrap().get_string("").is_err(), "what a double click does is as it was");
         assert!(!is_enabled(&root));
-        assert!(!heal_menu_entry(r"C:\a\rustyfiles.exe", "Open in rustyfiles", &root));
-        assert!(heal_menu_entry(r"C:\b\rustyfiles.exe", "rustyfiles'ta aç", &root), "moved, and in another language");
-        assert_eq!(base.open(format!(r"Drive\shell\{MENU_VERB}")).unwrap().get_string("").unwrap(), "rustyfiles'ta aç");
+        assert!(!heal_menu_entry(r"C:\a\WRFE.exe", "Open in WRFE", &root));
+        assert!(heal_menu_entry(r"C:\b\WRFE.exe", "WRFE'de aç", &root), "moved, and in another language");
+        assert_eq!(base.open(format!(r"Drive\shell\{MENU_VERB}")).unwrap().get_string("").unwrap(), "WRFE'de aç");
         remove_menu_entry(&root);
         assert!(!menu_entry_on(&root) && base.open(format!(r"Directory\Background\shell\{MENU_VERB}")).is_err());
         assert_eq!(verb_command(&root, r"Directory\shell\theirs").as_deref(), Some("x.exe"));
         let _ = CURRENT_USER.remove_tree(root.trim_end_matches(r"\Classes"));
     }
 
-    /// Issue 3416: "Open in rustyfiles" in Explorer's menu shows the icon chosen in Settings, also after the program has moved, and
+    /// Issue 3416: "Open in WRFE" in Explorer's menu shows the icon chosen in Settings, also after the program has moved, and
     /// the program's own again when the choice is taken back.
     #[test]
     fn the_menu_entry_shows_the_chosen_app_icon() {
-        let root = format!(r"Software\rustyfiles-test-menu-icon-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-test-menu-icon-{}\Classes", std::process::id());
         let icon = |class: &str| CURRENT_USER.open(format!(r"{root}\{class}\shell\{MENU_VERB}")).unwrap().get_string("Icon").unwrap();
         // (a program with an icon that is on every PC)
         let folder = format!(r"{}\explorer.exe", std::env::var("WINDIR").unwrap());
         assert!(!set_menu_icon(Some(&folder), &root));
         assert!(CURRENT_USER.open(&root).is_err(), "choosing an icon does not turn the entry on");
-        add_menu_entry(r"C:\a\rustyfiles.exe", "Open in rustyfiles", &root).unwrap();
+        add_menu_entry(r"C:\a\WRFE.exe", "Open in WRFE", &root).unwrap();
         assert!(set_menu_icon(Some(&folder), &root));
         for class in MENU_CLASSES {
             assert_eq!(icon(class), format!("\"{folder}\",0"), "{class}");
         }
         assert!(!set_menu_icon(Some(&folder), &root), "nothing to do the second time");
-        assert!(heal_menu_entry(r"C:\b\rustyfiles.exe", "Open in rustyfiles", &root));
+        assert!(heal_menu_entry(r"C:\b\WRFE.exe", "Open in WRFE", &root));
         assert_eq!(icon("Drive"), format!("\"{folder}\",0"), "the program has moved");
         assert!(set_menu_icon(None, &root));
-        assert_eq!(icon("Drive"), r#""C:\b\rustyfiles.exe",0"#);
+        assert_eq!(icon("Drive"), r#""C:\b\WRFE.exe",0"#);
         let _ = CURRENT_USER.remove_tree(root.trim_end_matches(r"\Classes"));
     }
 
     /// Issue 7365: Explorer's own way for its taskbar icon goes, another program's stays, and a second look finds nothing to do.
     #[test]
     fn explorers_direct_launch_goes_and_nothing_else_with_it() {
-        let key = format!(r"Software\rustyfiles-test-direct-{}", std::process::id());
+        let key = format!(r"Software\wrfe-test-direct-{}", std::process::id());
         assert!(!take_direct_launch(&key), "a Windows without it");
         let k = CURRENT_USER.create(&key).unwrap();
         k.set_u32("microsoft.windows.explorer", 65876).unwrap();
@@ -570,20 +570,20 @@ mod tests {
     /// Issue (Discord, 2026-11-29): another file manager's `Directory\shell\open` is seen, taken over with a backup, and given back.
     #[test]
     fn another_programs_folder_handler_is_seen_taken_over_and_given_back() {
-        let root = format!(r"Software\rustyfiles-test-handler-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-test-handler-{}\Classes", std::process::id());
         let base = CURRENT_USER.create(&root).unwrap();
         assert_eq!(other_folder_handler(&root), None, "nothing there");
         base.create(r"Directory\shell").unwrap().set_string("", "open").unwrap();
         // (a program that is on the disk; one that is gone is not given back, see the test after these)
-        // (not this test's own exe: its path holds "rustyfiles", which counts as ours)
+        // (not this test's own exe: its path holds "WRFE", which counts as ours)
         let exe = std::path::PathBuf::from(std::env::var("WINDIR").unwrap()).join(r"System32\cmd.exe");
         let theirs = format!(r#""{}" "%1""#, exe.display());
         base.create(r"Directory\shell\open\command").unwrap().set_string("", &theirs).unwrap();
         let h = other_folder_handler(&root).unwrap();
         assert_eq!(h.program, Some(exe.clone()));
-        take_over_folders(r"C:\x\rustyfiles.exe", &root).unwrap();
+        take_over_folders(r"C:\x\WRFE.exe", &root).unwrap();
         assert_eq!(other_folder_handler(&root), None, "ours now");
-        take_over_folders(r"C:\x\rustyfiles.exe", &root).unwrap();
+        take_over_folders(r"C:\x\WRFE.exe", &root).unwrap();
         disable(&root).unwrap();
         assert_eq!(other_folder_handler(&root).map(|h| h.command), Some(theirs), "the first program's own command back");
         let _ = CURRENT_USER.remove_tree(root.trim_end_matches(r"\Classes"));
@@ -593,25 +593,25 @@ mod tests {
     /// back too; and with no such key of the user's, none is made.
     #[test]
     fn another_programs_drive_handler_is_seen_taken_over_and_given_back() {
-        let root = format!(r"Software\rustyfiles-test-drive-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-test-drive-{}\Classes", std::process::id());
         let base = CURRENT_USER.create(&root).unwrap();
         // no Drive key of the user's: taking over the folders makes none
-        take_over_folders(r"C:\x\rustyfiles.exe", &root).unwrap();
+        take_over_folders(r"C:\x\WRFE.exe", &root).unwrap();
         assert!(verb_command(&root, r"Drive\shell\open").is_none(), "no Drive key is made where there was none");
         disable(&root).unwrap();
         // the leftover: Directory is ours already, Drive still names the other program
         base.create(r"Drive\shell").unwrap().set_string("", "open").unwrap();
-        // (not this test's own exe: its path holds "rustyfiles", which counts as ours)
+        // (not this test's own exe: its path holds "WRFE", which counts as ours)
         let exe = std::path::PathBuf::from(std::env::var("WINDIR").unwrap()).join(r"System32\cmd.exe");
         let theirs = format!(r#""{}" "%1""#, exe.display());
         base.create(r"Drive\shell\open\command").unwrap().set_string("", &theirs).unwrap();
-        base.create(r"Directory\shell\open\command").unwrap().set_string("", r#""C:\x\rustyfiles.exe" "%1""#).unwrap();
+        base.create(r"Directory\shell\open\command").unwrap().set_string("", r#""C:\x\WRFE.exe" "%1""#).unwrap();
         let h = other_folder_handler(&root).expect("the drive's handler is seen");
         assert_eq!(h.program, Some(exe.clone()));
-        take_over_folders(r"C:\x\rustyfiles.exe", &root).unwrap();
+        take_over_folders(r"C:\x\WRFE.exe", &root).unwrap();
         assert_eq!(other_folder_handler(&root), None, "ours now");
-        assert_eq!(verb_command(&root, r"Drive\shell\open").as_deref(), Some(r#""C:\x\rustyfiles.exe" "%1""#));
-        take_over_folders(r"C:\x\rustyfiles.exe", &root).unwrap();
+        assert_eq!(verb_command(&root, r"Drive\shell\open").as_deref(), Some(r#""C:\x\WRFE.exe" "%1""#));
+        take_over_folders(r"C:\x\WRFE.exe", &root).unwrap();
         disable(&root).unwrap();
         assert_eq!(verb_command(&root, r"Drive\shell\open").as_deref(), Some(theirs.as_str()), "the other program's own command back");
         let _ = CURRENT_USER.remove_tree(root.trim_end_matches(r"\Classes"));
@@ -621,12 +621,12 @@ mod tests {
     /// gone; putting it back made every folder start that program, so nothing is put back and Windows' own handling takes over.
     #[test]
     fn a_folder_handler_whose_program_is_gone_is_not_given_back() {
-        let root = format!(r"Software\rustyfiles-test-gone-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-test-gone-{}\Classes", std::process::id());
         let base = CURRENT_USER.create(&root).unwrap();
         base.create(r"Directory\shell").unwrap().set_string("", "openinfp").unwrap();
         base.create(r"Directory\shell\openinfp\command").unwrap().set_string("", r#""Z:\uninstalled\FPilot.exe" "%1""#).unwrap();
         base.create(r"Directory\shell\open\command").unwrap().set_string("", r#""Z:\uninstalled\FPilot.exe" "%1""#).unwrap();
-        take_over_folders(r"C:\x\rustyfiles.exe", &root).unwrap();
+        take_over_folders(r"C:\x\WRFE.exe", &root).unwrap();
         disable(&root).unwrap();
         assert!(verb_command(&root, r"Directory\shell\open").is_none(), "no command naming the removed program");
         let default = CURRENT_USER.open(format!(r"{root}\Directory\shell")).and_then(|k| k.get_string("")).unwrap_or_default();
@@ -649,12 +649,12 @@ mod tests {
 
     use super::*;
 
-    /// Folders open in another copy of rustyfiles: that copy is named, and turning it on here takes every verb over, the ones the
+    /// Folders open in another copy of WRFE: that copy is named, and turning it on here takes every verb over, the ones the
     /// other copy had taken from a program too. That program still gets its own back.
     #[test]
     fn another_copy_is_seen_and_replaced() {
-        let root = format!(r"Software\rustyfiles-test-copy-{}\Classes", std::process::id());
-        let (old, me) = (r"C:\old\rustyfiles.exe", r"C:\new\rustyfiles.exe");
+        let root = format!(r"Software\wrfe-test-copy-{}\Classes", std::process::id());
+        let (old, me) = (r"C:\old\WRFE.exe", r"C:\new\WRFE.exe");
         assert_eq!(other_copy(me, &root), None, "nothing there");
         // (a program that is on the disk, and not this test's own exe: see the tests above)
         let theirs = format!(r#""{}\System32\cmd.exe" "%1""#, std::env::var("WINDIR").unwrap());
@@ -678,10 +678,10 @@ mod tests {
 
     #[test]
     fn directory_open_for_packaged_apps_is_reversible() {
-        let root = format!(r"Software\rustyfiles-test-directory-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-test-directory-{}\Classes", std::process::id());
         let base = CURRENT_USER.create(&root).unwrap();
         let shell = base.create(r"Directory\shell").unwrap();
-        let exe = r"C:\Program Files\rustyfiles.exe";
+        let exe = r"C:\Program Files\WRFE.exe";
         let command = format!(r#""{exe}" "%1""#);
         enable(exe, &root).unwrap();
         assert_eq!(shell.get_string("").unwrap(), "open");
@@ -707,10 +707,10 @@ mod tests {
     /// click start NordVPN.
     #[test]
     fn no_directory_open_beside_a_command_that_stands_first() {
-        let root = format!(r"Software\rustyfiles-test-top-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-test-top-{}\Classes", std::process::id());
         let base = CURRENT_USER.create(&root).unwrap();
         let shell = base.create(r"Directory\shell").unwrap();
-        let exe = r"C:\x\rustyfiles.exe";
+        let exe = r"C:\x\WRFE.exe";
         // registered by 1.3.5 first, the other program's command after it: ours goes at the next start
         enable(exe, &root).unwrap();
         assert!(shell.open("open").is_ok());
@@ -731,9 +731,9 @@ mod tests {
 
     #[test]
     fn enabling_leaves_existing_directory_verbs_alone() {
-        let root = format!(r"Software\rustyfiles-test-verbs-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-test-verbs-{}\Classes", std::process::id());
         let shell = CURRENT_USER.create(format!(r"{root}\Directory\shell")).unwrap();
-        let exe = r"C:\x\rustyfiles.exe";
+        let exe = r"C:\x\WRFE.exe";
         shell.set_string("", "custom").unwrap();
         enable(exe, &root).unwrap();
         assert_eq!(shell.get_string("").unwrap(), "custom");
@@ -750,33 +750,33 @@ mod tests {
 
     #[test]
     fn enable_disable_in_scratch_key() {
-        let root = format!(r"Software\rustyfiles-test-{}\Classes", std::process::id());
-        enable(r"C:\x\rustyfiles.exe", &root).unwrap();
+        let root = format!(r"Software\wrfe-test-{}\Classes", std::process::id());
+        enable(r"C:\x\WRFE.exe", &root).unwrap();
         assert!(is_enabled(&root));
         let k = CURRENT_USER.open(format!(r"{root}\{WIN_E_CLSID}\shell\opennewwindow\command")).unwrap();
-        assert_eq!(k.get_string("").unwrap(), "\"C:\\x\\rustyfiles.exe\"");
+        assert_eq!(k.get_string("").unwrap(), "\"C:\\x\\WRFE.exe\"");
         // the desktop Recycle Bin runs this verb (issue 2577)
-        assert_eq!(verb_command(&root, &format!(r"{RECYCLE_BIN_CLSID}\shell\open")).as_deref(), Some(r#""C:\x\rustyfiles.exe" "shell:RecycleBinFolder""#));
+        assert_eq!(verb_command(&root, &format!(r"{RECYCLE_BIN_CLSID}\shell\open")).as_deref(), Some(r#""C:\x\WRFE.exe" "shell:RecycleBinFolder""#));
         // the desktop This PC icon runs this verb too (issue 2577)
-        assert_eq!(verb_command(&root, &format!(r"{THIS_PC_CLSID}\shell\open")).as_deref(), Some(r#""C:\x\rustyfiles.exe" "shell:MyComputerFolder""#));
+        assert_eq!(verb_command(&root, &format!(r"{THIS_PC_CLSID}\shell\open")).as_deref(), Some(r#""C:\x\WRFE.exe" "shell:MyComputerFolder""#));
         // Windows' own archive handlers stay Explorer's
         assert!(!ARCHIVE_VERBS.iter().any(|v| ours(&root, v)));
-        assert!(app_registered(r"C:\x\rustyfiles.exe", &root));
-        let fa = CURRENT_USER.open(format!(r"Software\rustyfiles-test-{}\rustyfiles\Capabilities\FileAssociations", std::process::id())).unwrap();
+        assert!(app_registered(r"C:\x\WRFE.exe", &root));
+        let fa = CURRENT_USER.open(format!(r"Software\wrfe-test-{}\WRFE\Capabilities\FileAssociations", std::process::id())).unwrap();
         assert_eq!(fa.get_string(".zip").unwrap(), PROGID);
         // an older registration: its archive verb overrides go
         let base = CURRENT_USER.create(&root).unwrap();
-        set_command(&base, &format!(r"{}\command", ARCHIVE_VERBS[1]), r#""C:\x\rustyfiles.exe" "%1""#).unwrap();
-        assert!(add_archives(r"C:\x\rustyfiles.exe", &root));
+        set_command(&base, &format!(r"{}\command", ARCHIVE_VERBS[1]), r#""C:\x\WRFE.exe" "%1""#).unwrap();
+        assert!(add_archives(r"C:\x\WRFE.exe", &root));
         assert!(!ours(&root, ARCHIVE_VERBS[1]));
-        assert!(!add_archives(r"C:\x\rustyfiles.exe", &root)); // nothing left to do
+        assert!(!add_archives(r"C:\x\WRFE.exe", &root)); // nothing left to do
         // an older registration with no shell class verbs gains them (issue 2577)
         let _ = base.remove_tree(format!(r"{RECYCLE_BIN_CLSID}\shell\open"));
         let _ = base.remove_tree(format!(r"{THIS_PC_CLSID}\shell\open"));
-        assert!(add_archives(r"C:\x\rustyfiles.exe", &root));
+        assert!(add_archives(r"C:\x\WRFE.exe", &root));
         assert!(ours(&root, &format!(r"{RECYCLE_BIN_CLSID}\shell\open")));
         assert!(ours(&root, &format!(r"{THIS_PC_CLSID}\shell\open")));
-        assert!(!add_archives(r"C:\x\rustyfiles.exe", &root)); // nothing left to do
+        assert!(!add_archives(r"C:\x\WRFE.exe", &root)); // nothing left to do
         // the open verb lost while the explore verb is ours: written again whole (issue 97)
         let _ = base.remove_tree(r"Folder\shell\open\command");
         assert!(!is_enabled(&root));
@@ -787,7 +787,7 @@ mod tests {
         assert_eq!(verb_command(&root, &format!(r"{RECYCLE_BIN_CLSID}\shell\open")), None);
         assert_eq!(verb_command(&root, &format!(r"{THIS_PC_CLSID}\shell\open")), None);
         assert!(!ARCHIVE_VERBS.iter().any(|v| ours(&root, v)));
-        assert!(!app_registered(r"C:\x\rustyfiles.exe", &root));
+        assert!(!app_registered(r"C:\x\WRFE.exe", &root));
         assert!(CURRENT_USER.open(format!(r"{root}\{PROGID}")).is_err());
         // another app's archive verb survives
         set_command(&base, &format!(r"{}\command", ARCHIVE_VERBS[0]), r"C:\7z\7zFM.exe %1").unwrap();
@@ -798,7 +798,7 @@ mod tests {
         assert!(CURRENT_USER.open(format!(r"{root}\{}\command", ARCHIVE_VERBS[0])).is_ok());
         assert_eq!(verb_command(&root, &format!(r"{RECYCLE_BIN_CLSID}\shell\open")).as_deref(), Some(r"C:\other\other.exe"));
         assert_eq!(verb_command(&root, &format!(r"{THIS_PC_CLSID}\shell\open")).as_deref(), Some(r"C:\other\other.exe"));
-        let _ = CURRENT_USER.remove_tree(format!(r"Software\rustyfiles-test-{}", std::process::id()));
+        let _ = CURRENT_USER.remove_tree(format!(r"Software\wrfe-test-{}", std::process::id()));
         assert!(should_forward_to_explorer("::{26EE0668-A00A-44D7-9371-BEB064C98683}"));
         assert!(is_shell_place("::{26EE0668-A00A-44D7-9371-BEB064C98683}"));
         assert!(is_shell_place("\"shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}\""));
@@ -812,28 +812,28 @@ mod tests {
     /// when the choice is taken back.
     #[test]
     fn open_with_shows_the_chosen_app_icon() {
-        let root = format!(r"Software\rustyfiles-openwith-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-openwith-{}\Classes", std::process::id());
         let key = format!(r"{root}\{PROGID}\Application");
         let icon = || CURRENT_USER.open(&key).unwrap().get_string("ApplicationIcon").unwrap();
         // (a program with an icon that is on every PC)
         let folder = format!(r"{}\explorer.exe", std::env::var("WINDIR").unwrap());
         assert!(!set_app_icon(Some(&folder), &root));
         assert!(CURRENT_USER.open(&key).is_err(), "choosing an icon registers nothing");
-        enable(r"C:\x\rustyfiles.exe", &root).unwrap();
-        assert_eq!(icon(), r#""C:\x\rustyfiles.exe",0"#);
+        enable(r"C:\x\WRFE.exe", &root).unwrap();
+        assert_eq!(icon(), r#""C:\x\WRFE.exe",0"#);
         assert!(set_app_icon(Some(&folder), &root));
         assert_eq!(icon(), format!("\"{folder}\",0"));
         assert!(!set_app_icon(Some(&folder), &root), "nothing to do the second time");
-        enable(r"C:\y\rustyfiles.exe", &root).unwrap();
+        enable(r"C:\y\WRFE.exe", &root).unwrap();
         assert_eq!(icon(), format!("\"{folder}\",0"), "an update keeps it");
         assert!(set_app_icon(None, &root));
-        assert_eq!(icon(), r#""C:\y\rustyfiles.exe",0"#, "the program that the entry opens now");
-        enable(r"C:\z\rustyfiles.exe", &root).unwrap();
-        assert_eq!(icon(), r#""C:\z\rustyfiles.exe",0"#, "the program's own icon follows the program");
+        assert_eq!(icon(), r#""C:\y\WRFE.exe",0"#, "the program that the entry opens now");
+        enable(r"C:\z\WRFE.exe", &root).unwrap();
+        assert_eq!(icon(), r#""C:\z\WRFE.exe",0"#, "the program's own icon follows the program");
         // the chosen file was deleted: the program's own rather than a blank page
         assert!(set_app_icon(Some(r"Z:\gone\mine.ico"), &root));
-        enable(r"C:\z\rustyfiles.exe", &root).unwrap();
-        assert_eq!(icon(), r#""C:\z\rustyfiles.exe",0"#);
+        enable(r"C:\z\WRFE.exe", &root).unwrap();
+        assert_eq!(icon(), r#""C:\z\WRFE.exe",0"#);
         disable(&root).unwrap();
         let _ = CURRENT_USER.remove_tree(root.trim_end_matches(r"\Classes"));
     }
@@ -841,21 +841,21 @@ mod tests {
     /// Issue 4877: an icon the user gave the archives is still there after an update, which registers again.
     #[test]
     fn an_update_keeps_the_users_own_archive_icon() {
-        let root = format!(r"Software\rustyfiles-icon-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-icon-{}\Classes", std::process::id());
         let key = format!(r"{root}\{PROGID}\DefaultIcon");
         let icon = || CURRENT_USER.open(&key).unwrap().get_string("").unwrap();
         let zip = r"%SystemRoot%\system32\zipfldr.dll";
-        enable(r"C:\x\rustyfiles.exe", &root).unwrap();
+        enable(r"C:\x\WRFE.exe", &root).unwrap();
         assert_eq!(icon(), zip, "a new registration has the zip folder icon");
         // (a program with an icon that is on every PC)
         let own = format!(r#""{}\explorer.exe",0"#, std::env::var("WINDIR").unwrap());
         CURRENT_USER.create(&key).unwrap().set_string("", &own).unwrap();
-        enable(r"C:\y\rustyfiles.exe", &root).unwrap();
+        enable(r"C:\y\WRFE.exe", &root).unwrap();
         assert_eq!(icon(), own);
-        assert_eq!(verb_command(&root, &format!(r"{PROGID}\shell\open")).as_deref(), Some(r#""C:\y\rustyfiles.exe" "%1""#), "the rest is written again");
+        assert_eq!(verb_command(&root, &format!(r"{PROGID}\shell\open")).as_deref(), Some(r#""C:\y\WRFE.exe" "%1""#), "the rest is written again");
         // its program was uninstalled: the zip folder icon rather than a blank page
         CURRENT_USER.create(&key).unwrap().set_string("", r#""Z:\uninstalled\WinRAR.exe",0"#).unwrap();
-        enable(r"C:\y\rustyfiles.exe", &root).unwrap();
+        enable(r"C:\y\WRFE.exe", &root).unwrap();
         assert_eq!(icon(), zip);
         disable(&root).unwrap();
         let _ = CURRENT_USER.remove_tree(root.trim_end_matches(r"\Classes"));
@@ -871,38 +871,38 @@ mod tests {
 
     #[test]
     fn a_registration_from_before_an_archive_type_was_added_gains_it() {
-        let root = format!(r"Software\rustyfiles-types-{}\Classes", std::process::id());
-        let fa = format!(r"Software\rustyfiles-types-{}\rustyfiles\Capabilities\FileAssociations", std::process::id());
+        let root = format!(r"Software\wrfe-types-{}\Classes", std::process::id());
+        let fa = format!(r"Software\wrfe-types-{}\WRFE\Capabilities\FileAssociations", std::process::id());
         let progids = format!(r"{root}\.gz\OpenWithProgids");
-        enable(r"C:\x\rustyfiles.exe", &root).unwrap();
+        enable(r"C:\x\WRFE.exe", &root).unwrap();
         assert_eq!(CURRENT_USER.open(&fa).unwrap().get_string(".gz").unwrap(), PROGID);
         assert!(CURRENT_USER.open(&progids).unwrap().get_string(PROGID).is_ok());
         // as a version that did not offer itself for .gz left it
         CURRENT_USER.options().read().write().open(&fa).unwrap().remove_value(".gz").unwrap();
         CURRENT_USER.options().read().write().open(&progids).unwrap().remove_value(PROGID).unwrap();
-        assert!(!app_registered(r"C:\x\rustyfiles.exe", &root));
-        assert!(add_archives(r"C:\x\rustyfiles.exe", &root));
+        assert!(!app_registered(r"C:\x\WRFE.exe", &root));
+        assert!(add_archives(r"C:\x\WRFE.exe", &root));
         assert_eq!(CURRENT_USER.open(&fa).unwrap().get_string(".gz").unwrap(), PROGID);
         assert!(CURRENT_USER.open(&progids).unwrap().get_string(PROGID).is_ok());
-        assert!(!add_archives(r"C:\x\rustyfiles.exe", &root), "nothing left to do");
+        assert!(!add_archives(r"C:\x\WRFE.exe", &root), "nothing left to do");
         disable(&root).unwrap();
-        let _ = CURRENT_USER.remove_tree(format!(r"Software\rustyfiles-types-{}", std::process::id()));
+        let _ = CURRENT_USER.remove_tree(format!(r"Software\wrfe-types-{}", std::process::id()));
     }
 
     #[test]
     fn heals_a_missing_exe() {
-        let root = format!(r"Software\rustyfiles-heal-{}\Classes", std::process::id());
+        let root = format!(r"Software\wrfe-heal-{}\Classes", std::process::id());
         let me = std::env::current_exe().unwrap().display().to_string();
-        enable(r"C:\yok\rustyfiles.exe", &root).unwrap();
-        assert_eq!(registered_exe(&root), Some(std::path::PathBuf::from(r"C:\yok\rustyfiles.exe")));
+        enable(r"C:\yok\WRFE.exe", &root).unwrap();
+        assert_eq!(registered_exe(&root), Some(std::path::PathBuf::from(r"C:\yok\WRFE.exe")));
         // current_exe is a test binary: name it like the app for the "is it ours" check
-        let fake = std::env::temp_dir().join(format!("rustyfiles-heal-{}.exe", std::process::id()));
+        let fake = std::env::temp_dir().join(format!("wrfe-heal-{}.exe", std::process::id()));
         std::fs::copy(&me, &fake).unwrap();
         assert!(heal(&fake.display().to_string(), &root));
         assert_eq!(registered_exe(&root), Some(fake.clone()));
         assert_eq!(verb_command(&root, r"Directory\shell\open"), verb_command(&root, r"Folder\shell\open"));
         assert!(!heal(&fake.display().to_string(), &root)); // already fine
-        let _ = CURRENT_USER.remove_tree(format!(r"Software\rustyfiles-heal-{}", std::process::id()));
+        let _ = CURRENT_USER.remove_tree(format!(r"Software\wrfe-heal-{}", std::process::id()));
         let _ = std::fs::remove_file(&fake);
     }
 
@@ -927,9 +927,9 @@ mod tests {
     /// entry. (`Key::open` is read-only in windows-registry, so removing through it failed silently.)
     #[test]
     fn disable_removes_the_archive_registration_values() {
-        let root = format!(r"Software\rustyfiles-test-unreg-{}\Classes", std::process::id());
-        let software = format!(r"Software\rustyfiles-test-unreg-{}", std::process::id());
-        enable(r"C:\x\rustyfiles.exe", &root).unwrap();
+        let root = format!(r"Software\wrfe-test-unreg-{}\Classes", std::process::id());
+        let software = format!(r"Software\wrfe-test-unreg-{}", std::process::id());
+        enable(r"C:\x\WRFE.exe", &root).unwrap();
         assert!(CURRENT_USER.open(format!(r"{root}\.zip\OpenWithProgids")).and_then(|k| k.get_string(PROGID)).is_ok());
         assert!(CURRENT_USER.open(format!(r"{software}\RegisteredApplications")).and_then(|k| k.get_string(APP_NAME)).is_ok());
         disable(&root).unwrap();

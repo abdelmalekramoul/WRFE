@@ -83,7 +83,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
 pub fn start(on_change: impl Fn() + Send + 'static) {
     let spawned = std::thread::Builder::new().name("rf-assocwatch".into()).spawn(move || unsafe {
         let hinst = GetModuleHandleW(None).unwrap_or_default();
-        let class = w!("RustyFilesAssocWatch");
+        let class = w!("WRFEAssocWatch");
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(wndproc),

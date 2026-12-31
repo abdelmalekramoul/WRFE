@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn printing_falls_back_to_the_first_program_that_can() {
         // (Windows prints a registry file with Notepad; "txtfile" lost its print command when Notepad became a Store app)
-        let classes = ["", "rustyfiles-no-such-class", "exefile", "regfile"].map(String::from);
+        let classes = ["", "wrfe-no-such-class", "exefile", "regfile"].map(String::from);
         assert_eq!(first_that_prints(classes).as_deref(), Some("regfile"));
         assert_eq!(first_that_prints(["exefile".to_string()]), None);
         assert!(!can_print(Path::new("a.rf-no-such-type")));
@@ -343,7 +343,7 @@ mod tests {
     fn a_verb_is_found_only_when_the_type_has_it() {
         // every Windows gives a program "run as administrator", and nothing gives it a verb of this name
         assert!(has_verb(Path::new("a.exe"), "runas"));
-        assert!(!has_verb(Path::new("a.exe"), "rustyfiles-no-such-verb"));
+        assert!(!has_verb(Path::new("a.exe"), "wrfe-no-such-verb"));
         assert!(!has_verb(Path::new("no-extension"), "open"));
         // (what this PC answers for a disk image depends on which program owns the type)
         println!("mount for .iso: {}, .vhdx: {}", has_verb(Path::new("a.iso"), "mount"), has_verb(Path::new("a.vhdx"), "mount"));

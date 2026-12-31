@@ -926,7 +926,7 @@ mod tests {
     #[test]
     fn an_icon_answer_is_remembered_until_the_file_changes() {
         use std::cell::Cell;
-        let p = std::env::temp_dir().join(format!("rustyfiles-own-icon-{}.exe", std::process::id()));
+        let p = std::env::temp_dir().join(format!("wrfe-own-icon-{}.exe", std::process::id()));
         let _ = std::fs::remove_file(&p);
         let calls = Cell::new(0);
         let probe = |_: &Path| {
@@ -954,7 +954,7 @@ mod tests {
     #[test]
     fn a_program_that_runs_from_a_tmp_file_shows_its_own_icon() {
         // (issue 5207: the shell gives every `.tmp` the same blank document, a program or not)
-        let dir = std::env::temp_dir().join(format!("rustyfiles-tmp-program-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("wrfe-tmp-program-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (setup, plain) = (dir.join("setup.tmp"), dir.join("plain.tmp"));
         std::fs::copy(r"C:\Windows\explorer.exe", &setup).unwrap();

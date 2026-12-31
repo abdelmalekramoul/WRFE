@@ -1,4 +1,4 @@
-//! DirectLook ayarları: kendi dosyası `directlook.toml` (rustyfiles'ın `settings.toml`'u ile iki
+//! DirectLook ayarları: kendi dosyası `directlook.toml` (WRFE'nin `settings.toml`'u ile iki
 //! süreç birbirinin değişikliğini ezmesin diye ayrı). Her değişiklik diskten taze okunur, üzerine
 //! yazılır, kaydedilir.
 
@@ -29,7 +29,7 @@ pub struct LookSettings {
     /// Boşluğu basılı tutup bırakınca kapan.
     pub look_hold_to_close: bool,
     pub look_close_on_lost_focus: bool,
-    /// The keys of the shown viewer (a video's K, J, L) work while the keyboard is still in rustyfiles' list. Off: there they are letters
+    /// The keys of the shown viewer (a video's K, J, L) work while the keyboard is still in WRFE's list. Off: there they are letters
     /// that look for a name.
     pub look_keys_from_list: bool,
     pub look_show_reload: bool,
@@ -47,7 +47,7 @@ pub struct LookSettings {
     /// Hide the dark border padding around PDF pages in DirectLook (issue 1838).
     pub look_pdf_borderless: bool,
     pub look_svg_web: bool,
-    /// 3D models of the types rustyfiles does not draw itself are shown by F3D, where it is installed (`crate::f3d`). Off by default:
+    /// 3D models of the types WRFE does not draw itself are shown by F3D, where it is installed (`crate::f3d`). Off by default:
     /// it is another program, and keeps a processor core busy while it is open.
     pub look_f3d: bool,
     pub look_loop: bool,
@@ -107,8 +107,8 @@ pub fn path() -> Option<PathBuf> {
 }
 
 impl LookSettings {
-    /// DirectLook has work of its own without rustyfiles: the Space key in Explorer and on the desktop. Without it, it leaves when
-    /// rustyfiles does (issue 440: it stayed, idle, holding 200 MB). Its tray icon is no reason to stay: it is on by default, and
+    /// DirectLook has work of its own without WRFE: the Space key in Explorer and on the desktop. Without it, it leaves when
+    /// WRFE does (issue 440: it stayed, idle, holding 200 MB). Its tray icon is no reason to stay: it is on by default, and
     /// only shows while DirectLook runs anyway.
     pub fn stays_alone(&self) -> bool {
         self.look_system_wide

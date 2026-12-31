@@ -1332,7 +1332,7 @@ impl FolderView {
                 self.expect_new_item_listed(name, open_rename);
             } else {
                 let name = crate::archive_view::unique_name(t!("Yeni metin belgesi"), ".txt", &taken);
-                let tmp = std::env::temp_dir().join(format!("rustyfiles-new-{}", std::process::id()));
+                let tmp = std::env::temp_dir().join(format!("wrfe-new-{}", std::process::id()));
                 let file = tmp.join(&name);
                 if std::fs::create_dir_all(&tmp).and_then(|_| std::fs::write(&file, b"")).is_ok() {
                     crate::archive_view::add_into(cx, archive, std::path::PathBuf::from(inner), vec![file]);
@@ -1445,7 +1445,7 @@ impl FolderView {
     }
 }
 
-/// [`FolderView::make_named`] in a folder no rustyfiles window shows (the desktop, an Explorer window's): whoever shows it lists the new
+/// [`FolderView::make_named`] in a folder no WRFE window shows (the desktop, an Explorer window's): whoever shows it lists the new
 /// item by itself.
 pub(crate) fn make_outside(dir: PathBuf, name: String, folder: bool, cx: &mut App) {
     let task = cx.background_spawn(async move { make_path(&dir, Path::new(&name), folder) });
@@ -2468,7 +2468,7 @@ pub(crate) fn delete_asks(tc_question: bool, device: bool, permanent: bool, pref
         || match pref {
             DeletePref::Always => true,
             // Explorer's way: a permanent delete is asked, and one to the Recycle Bin too when the bin's "Display delete confirmation
-            // dialog" is on (issue 4356: ticked in the bin's settings, and rustyfiles deleted without a question)
+            // dialog" is on (issue 4356: ticked in the bin's settings, and WRFE deleted without a question)
             DeletePref::PermanentOnly => permanent || bin_asks(),
             DeletePref::Never => false,
         }
