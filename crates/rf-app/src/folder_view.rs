@@ -2550,6 +2550,8 @@ pub struct FolderView {
     pending_rename: bool,
     /// Shown by the Open/Save dialog: opening a file picks it instead.
     picking: bool,
+    /// Hidden files are listed because the app that asked wants them (FOS_FORCESHOWHIDDEN).
+    pick_hidden: bool,
     picker_links: picker_links::Targets,
     /// `filter.query` was typed into the filter strip, not the search box: the two share it, and a tab brought back to the front
     /// gives it back to the one that wrote it (it went to the search box, whose closing then emptied the filter).
@@ -2985,7 +2987,7 @@ impl FolderView {
             }
             this.follow_settings_columns(cx);
             let s = cx.global::<crate::settings::Settings>();
-            let (hidden, system, dot, names) = (s.show_hidden, s.show_system_files, !s.show_dot_files, crate::settings::hide_names(s));
+            let (hidden, system, dot, names) = (s.show_hidden || this.pick_hidden, s.show_system_files, !s.show_dot_files, crate::settings::hide_names(s));
             if (this.filter.show_hidden, this.filter.show_system, this.filter.dot_hidden) != (hidden, system, dot) || this.filter.hide_names != names {
                 this.filter.show_hidden = hidden;
                 this.filter.show_system = system;
@@ -3157,6 +3159,7 @@ impl FolderView {
             reselect_many: None,
             pending_rename: false,
             picking: false,
+            pick_hidden: false,
             picker_links: Default::default(),
             query_by_filter: false,
             filter_row: false,
@@ -11070,6 +11073,15 @@ impl FolderView {
     /// Whether this view is the list of an Open/Save window.
     pub(crate) fn is_picking(&self) -> bool {
         self.picking
+    }
+
+    /// The app that asked wants hidden files listed too, whatever the user's own setting (FOS_FORCESHOWHIDDEN).
+    pub(crate) fn set_pick_hidden(&mut self, on: bool) {
+        self.pick_hidden = on;
+        if on && !self.filter.show_hidden {
+            self.filter.show_hidden = true;
+            self.rebuild_visible();
+        }
     }
 
     /// Open/Save dialog mode: which files show (patterns like "*.txt;*.md", empty = all; none

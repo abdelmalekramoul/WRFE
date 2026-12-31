@@ -756,10 +756,12 @@ impl Dialog_Impl {
             let st = self.st.borrow();
             (st.root.clone(), st.model.look.folder.rev)
         };
-        if root.is_some_and(|r| !crate::model::within(&r, &path)) {
+        // (an empty path: a place that is no folder, such as WRFE's Home. The app hears that the window moved, but not to where.)
+        let real_place = !path.is_empty();
+        if real_place && root.is_some_and(|r| !crate::model::within(&r, &path)) {
             return Answer::No(Why::App);
         }
-        if let Ok(item) = item_for(&path) {
+        if real_place && let Ok(item) = item_for(&path) {
             let answers = self.tell(|s, me| unsafe { (Interface::vtable(s).OnFolderChanging)(Interface::as_raw(s), me, Interface::as_raw(&item)) });
             if self.st.borrow().model.look.folder.rev != set_before {
                 return Answer::Go;
@@ -770,7 +772,7 @@ impl Dialog_Impl {
             }
         }
         if let Some(l) = &mut self.st.borrow_mut().model.live {
-            l.folder = Some(path);
+            l.folder = Some(path).filter(|p| !p.is_empty());
             l.selection.clear();
         }
         // (an app that takes a folder too is not told: after a folder change the JetBrains runtime takes a cancelled dialog for use

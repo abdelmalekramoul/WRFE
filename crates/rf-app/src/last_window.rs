@@ -108,6 +108,10 @@ pub(crate) fn settle(cx: &mut App, switcher_preview: bool) {
             })
             .detach();
         }
+        // (started for another app's file window: ready for the next one a while longer, see `quiet`)
+        _ if !crate::background::quitting() && !switcher_preview && !crate::background::one_shot() && crate::quiet::stays_ready() => {
+            crate::quiet::watch(cx);
+        }
         _ => crate::quit_when_idle(cx),
     }
 }

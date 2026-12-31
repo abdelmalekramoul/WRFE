@@ -92,6 +92,8 @@ mod multi_rename;
 mod organizer;
 #[cfg(windows)]
 mod picker;
+mod picker_controls;
+mod picker_link;
 mod nav_touch;
 mod ui_stall;
 mod network_menu;
@@ -1715,8 +1717,9 @@ pub fn main() {
             let on = cx.global::<settings::Settings>().state_api;
             state_api::apply(on, cx);
         }
-        // DirectLook ayrı süreç: önceden başlatılır ki ilk Boşluk beklemesin (testlerde değil)
-        if cx.global::<settings::Settings>().directlook_enabled && std::env::var_os("WRFE_MULTI_INSTANCE").is_none() && !one_shot {
+        // DirectLook is a process of its own: started ahead, so that the first Space does not wait (not in tests, and not when WRFE was
+        // started for another app's file window alone)
+        if cx.global::<settings::Settings>().directlook_enabled && std::env::var_os("WRFE_MULTI_INSTANCE").is_none() && !one_shot && pick.is_none() {
             look::ipc::send(look::ipc::Msg::Wake, true);
         }
         // "Safely remove" / eject: let go of a drive when Windows asks (see rf_win::removal)

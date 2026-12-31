@@ -1,7 +1,7 @@
-//! WRFE as the Open / Save dialog of other apps (see crates/rf-dialog). The DLL in the
-//! app starts `WRFE --pick <pipe>`; we read its request from the pipe, open a normal
-//! WRFE window with a strip at the bottom (name, file type, OK / Cancel) and write the
-//! answer back. Opening a file in that window (double click, Enter) picks it.
+//! WRFE as the Open / Save window of other apps (see crates/rf-dialog). The DLL in the app starts `WRFE --pick <pipe>`; we read its
+//! request from the pipe, open a normal WRFE window with a strip at the bottom (name, the app's own controls, file type, OK / Cancel)
+//! and tell the app what happens in it for as long as it is up (`picker_link`). Opening a file in that window (double click, Enter)
+//! picks it.
 
 use std::cell::{Cell, RefCell};
 use std::fs::File;
@@ -14,9 +14,10 @@ use rf_ui::input::{InputEvent, InputState};
 use gpui::*;
 use rf_core::Location;
 use rf_ui::{FluentBuilder as _, h_flex, v_flex};
-use wrfe_dialog::proto::{Mode, Request, Response, first_ext, read_msg, write_msg};
+use wrfe_dialog::proto::{Answer, Event, Look, Mode, Msg, Reply, Request, Why, first_ext, fos, read_msg, write_msg};
 
 use crate::folder_view::FolderView;
+use crate::picker_link::{Heard, Link};
 use crate::settings::DialogPlacement;
 use crate::t;
 use crate::theme::{self, Palette};
@@ -30,8 +31,20 @@ const MORE_TABS: usize = 12;
 
 pub struct PickSession {
     pub req: Request,
-    /// Taken by the answer: each request is answered exactly once.
-    pipe: RefCell<Option<File>>,
+    /// The talk with the app: each request ends with exactly one last word.
+    link: Link,
+    /// The window as the app wants it now (its labels, its own controls).
+    pub look: RefCell<Look>,
+    /// What the user did with the app's own controls.
+    pub values: crate::picker_controls::Values,
+    /// What the app was told last, so that it hears of each change once.
+    told: RefCell<Told>,
+    /// Open / Save was pressed and the app has not answered yet.
+    waiting: Cell<bool>,
+    /// It was pressed with this item of the button's arrow (the control, the item).
+    arrow: Cell<Option<(u32, u32)>>,
+    /// The user did something here (FOS_OKBUTTONNEEDSINTERACTION: the button is off until then).
+    acted: Cell<bool>,
     pub name: Entity<InputState>,
     /// 1-based, as in the request.
     pub filter_ix: Cell<u32>,
@@ -47,6 +60,16 @@ pub struct PickSession {
     /// Where the Open / Save button was last drawn, for Windows' "Snap To" (issue 148).
     pub ok_at: Rc<Cell<Option<Bounds<Pixels>>>>,
     uia: Option<Rc<rf_win::picker_uia::PickerUiaHandle>>,
+}
+
+#[derive(Default)]
+struct Told {
+    /// The folder on screen, and the last one the app agreed to. An empty path: a place without one (Home).
+    folder: Option<PathBuf>,
+    agreed: Option<PathBuf>,
+    selection: Vec<PathBuf>,
+    /// The first file type.
+    kind: bool,
 }
 
 /// Names of the folder on screen that begin with what is typed, each with whether it is a folder.
@@ -65,41 +88,75 @@ const SUGGESTED: usize = 8;
 impl PickSession {
     /// The patterns of the chosen file type ("" = all files).
     pub fn patterns(&self) -> String {
-        self.req.filters.get(self.filter_ix.get().saturating_sub(1) as usize).map(|f| f.spec.clone()).unwrap_or_default()
+        self.look.borrow().filters.get(self.filter_ix.get().saturating_sub(1) as usize).map(|f| f.spec.clone()).unwrap_or_default()
     }
 
     pub fn folders_only(&self) -> bool {
         self.req.mode == Mode::Folder
     }
 
-    /// Written right here, before the window closes: when WRFE was started only for this
-    /// dialog it quits with its last window, and an answer left to another thread could be lost.
-    /// The app is already waiting to read, so the write doesn't block.
-    fn answer(&self, resp: Response) {
-        if let Some(mut f) = self.pipe.borrow_mut().take() {
-            if self.req.owner != 0 {
-                let (top, taken) = rf_win::window::hand_foreground(self.req.owner);
-                dialog_log(&format!("app picker: the foreground goes back to {top:#x} (owner {:#x}), taken: {taken}", self.req.owner));
-            }
-            if let Err(e) = write_msg(&mut f, &resp) {
-                log::warn!("picker answer: {e}");
-                // the app that asked is gone (crashed, ended): it disabled its window for the
-                // dialog and can no longer enable it again; left so, that window ignored every
-                // click (a Chrome window whose print to PDF ended mid-way)
-                if self.req.owner != 0 {
-                    rf_win::window::enable(self.req.owner);
-                }
-            }
+    /// Whether the app set this option (`fos`).
+    pub fn has(&self, option: u32) -> bool {
+        self.look.borrow().has(option)
+    }
+
+    /// Tells the app that something happened, with what the window holds now.
+    pub(crate) fn say(&self, ev: Event, ws: &Workspace, cx: &App) {
+        let view = ws.active_view();
+        let view = view.read(cx);
+        self.link.say(Msg {
+            name: self.name.read(cx).value().to_string(),
+            filter_index: self.filter_ix.get(),
+            view: shown_as(view.view_mode, view.grid_style),
+            count: view.visible.len() as u32,
+            ev,
+        });
+    }
+
+    /// The last word, said right here before the window closes: when WRFE was started only for this window it may end with it.
+    fn end(&self, ev: Event) {
+        if !self.link.open() {
+            return;
+        }
+        if self.req.owner != 0 {
+            let (top, taken) = rf_win::window::hand_foreground(self.req.owner);
+            dialog_log(&format!("app picker: the foreground goes back to {top:#x} (owner {:#x}), taken: {taken}", self.req.owner));
+        }
+        if !self.link.end(Msg { filter_index: self.filter_ix.get(), ev, ..Default::default() }) && self.req.owner != 0 {
+            // nobody listens any more, and whoever asked disabled its window for this one: left so, that window ignored every click
+            rf_win::window::enable(self.req.owner);
         }
     }
 }
 
 impl Drop for PickSession {
-    /// Whatever closed the window, the app must not wait forever: an unanswered request is
-    /// cancelled.
+    /// Whatever closed the window, the app must not wait forever: a request without an answer is cancelled.
     fn drop(&mut self) {
-        self.answer(Response { ok: false, paths: Vec::new(), filter_index: self.filter_ix.get(), windows: false });
+        self.end(Event::Cancel);
     }
+}
+
+/// How the files are shown, in Windows' terms (FOLDERVIEWMODE and the icon size): what an app that asks is told.
+fn shown_as(mode: crate::folder_view::ViewMode, style: crate::folder_view::GridStyle) -> (u32, u32) {
+    use crate::folder_view::{GridStyle, ViewMode};
+    match (mode, style) {
+        (ViewMode::Details | ViewMode::Columns, _) => (4, 16),
+        (ViewMode::Grid, GridStyle::List) => (3, 16),
+        (ViewMode::Grid, GridStyle::Cards) => (6, 48),
+        (ViewMode::Grid, _) => (1, 96),
+    }
+}
+
+/// The same the other way: what an app that asks for one of Windows' ways gets.
+fn show_as(mode: u32) -> Option<(crate::folder_view::ViewMode, crate::folder_view::GridStyle)> {
+    use crate::folder_view::{GridStyle, ViewMode};
+    Some(match mode {
+        1 | 5 | 7 => (ViewMode::Grid, GridStyle::Tiles),
+        2 | 3 => (ViewMode::Grid, GridStyle::List),
+        4 => (ViewMode::Details, GridStyle::Tiles),
+        6 | 8 => (ViewMode::Grid, GridStyle::Cards),
+        _ => return None,
+    })
 }
 
 /// Whether `pipe` is a dialog's pipe as the dialog DLL names it: `\\.\pipe\wrfe-pick-` and then only letters, digits and dashes.
@@ -124,11 +181,33 @@ pub fn begin(pipe: String, cx: &mut App) {
     }
     let task = cx.background_spawn(async move {
         let mut f = std::fs::OpenOptions::new().read(true).write(true).open(&pipe)?;
-        let req: Request = read_msg(&mut f)?;
-        Ok::<_, std::io::Error>((f, req))
+        let req = match read_msg::<Request>(&mut f) {
+            Ok(r) if r.proto == wrfe_dialog::proto::PROTO => r,
+            other => {
+                // (an app that still holds the DLL of another version, since before an update: it gets Windows' window until it is
+                // started again)
+                let _ = write_msg(&mut f, &Msg { ev: Event::Windows, ..Default::default() });
+                other?;
+                return Err(std::io::Error::other("a request of another version of the dialog DLL"));
+            }
+        };
+        if let Some(path) = &req.probe {
+            answer_check(&mut f, &req, path)?;
+            return Ok(None);
+        }
+        Ok::<_, std::io::Error>(Some((f, req)))
     });
+    crate::quiet::touch();
     cx.spawn(async move |cx| match task.await {
-        Ok((f, req)) => {
+        // (only the setup program's check: nothing to show)
+        Ok(None) => {
+            cx.update(|cx| {
+                if !crate::workspace::any_main_window(cx) {
+                    crate::last_window::settle(cx, crate::background::one_shot());
+                }
+            });
+        }
+        Ok(Some((f, req))) => {
             let candidates = cx.update(|cx| start_folder_candidates(&req, cx));
             // Resolve directory existence off the UI thread so slow/offline shares never stall the app.
             let start = cx
@@ -145,13 +224,35 @@ pub fn begin(pipe: String, cx: &mut App) {
         Err(e) => {
             log::warn!("picker request: {e}");
             let _ = cx.update(|cx| {
-                if crate::background::one_shot() {
-                    crate::last_window::settle(cx, true);
+                if !crate::workspace::any_main_window(cx) {
+                    crate::last_window::settle(cx, crate::background::one_shot());
                 }
             });
         }
     })
     .detach();
+}
+
+/// The setup program checks the whole way from an app to WRFE and back without a window: every kind of event once, then the file it
+/// named as the pick.
+fn answer_check(f: &mut std::fs::File, req: &Request, path: &str) -> std::io::Result<()> {
+    let dir = Path::new(path).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut events = vec![Event::Ready { hwnd: 0 }, Event::Folder { path: dir }, Event::Type];
+    events.push(Event::Selection { paths: vec![path.to_string()] });
+    for c in &req.look.controls {
+        match c.kind {
+            wrfe_dialog::proto::Kind::Button => events.push(Event::Button { id: c.id }),
+            wrfe_dialog::proto::Kind::Check => events.push(Event::Check { id: c.id, on: !c.on }),
+            wrfe_dialog::proto::Kind::Combo => events.extend(c.items.last().map(|i| Event::Item { id: c.id, item: i.id })),
+            _ => {}
+        }
+    }
+    events.push(Event::Accept { paths: vec![path.to_string()], drop: None });
+    for ev in events {
+        write_msg(f, &Msg { name: req.file_name.clone(), filter_index: req.filter_index, ev, ..Default::default() })?;
+        let _: Reply = read_msg(f)?;
+    }
+    Ok(())
 }
 
 /// Whether the app that asked takes a folder from its Open dialog too (`wrfe_dialog::proto::folder_label_from`).
@@ -213,7 +314,7 @@ fn use_windows_dialog(ws: &mut Workspace, window: &mut Window, cx: &mut Context<
             }
         });
     }
-    s.answer(Response { ok: false, paths: Vec::new(), filter_index: s.filter_ix.get(), windows: true });
+    s.end(Event::Windows);
     Workspace::hide_window(window);
     Workspace::release_preview_host(window);
     window.remove_window();
@@ -250,6 +351,12 @@ fn windows_dialog_button(s: &PickSession, p: &Palette, cx: &mut Context<Workspac
 /// The app's key in `Settings::dialog_folders`: its program name in lower case (empty when the dialog did not say).
 fn app_key(req: &Request) -> String {
     req.app.trim().to_lowercase()
+}
+
+/// The key its last folder is remembered under: an app may tell its windows apart (SetClientGuid), and each has its own then.
+fn last_folder_key(req: &Request) -> String {
+    let app = app_key(req);
+    if app.is_empty() || req.client.is_empty() { app } else { format!("{app}|{}", req.client) }
 }
 
 /// The pin button of the dialog's strip: the app's Open / Save window always starts in the folder shown now, or (pressed again
@@ -299,6 +406,19 @@ fn start_pin(ws: &Workspace, s: &PickSession, p: &Palette, cx: &mut Context<Work
     )
 }
 
+/// The words in the name box while it is empty: the app's own for it, else ours.
+fn name_hint(req: &Request, look: &Look) -> String {
+    let own = crate::picker_controls::plain(&look.name_label);
+    let words = if !own.is_empty() {
+        own
+    } else if req.mode == Mode::Folder {
+        t!("Klasör:").to_string()
+    } else {
+        t!("Dosya adı:").to_string()
+    };
+    words.trim_end_matches([':', '：']).trim().to_string()
+}
+
 fn mode_title(mode: Mode) -> &'static str {
     match mode {
         Mode::Open => t!("Aç"),
@@ -307,11 +427,18 @@ fn mode_title(mode: Mode) -> &'static str {
     }
 }
 
-fn ok_label(req: &Request) -> SharedString {
-    if !req.ok_label.trim().is_empty() {
-        return req.ok_label.replace('&', "").into();
+fn ok_label(mode: Mode, look: &Look) -> SharedString {
+    // (with an arrow beside it the button is named after the arrow's first item, as Windows' is)
+    let own = if look.ok_label.trim().is_empty() {
+        crate::picker_controls::arrow(&look.controls).map(|(_, items)| items[0].label.clone()).unwrap_or_default()
+    } else {
+        look.ok_label.clone()
+    };
+    let own = crate::picker_controls::plain(&own);
+    if !own.is_empty() {
+        return own.into();
     }
-    match req.mode {
+    match mode {
         // (not "Open": the button picks the file for the app, and Open in the right-click menu opens it in its program, issue 1267)
         Mode::Open => t!("Seç"),
         Mode::Save => t!("Kaydet"),
@@ -624,7 +751,8 @@ fn resolve_start_folder(candidates: Vec<StartCandidate>, check: impl Fn(&Path, s
 fn start_folder_candidates(req: &Request, cx: &App) -> Vec<StartCandidate> {
     let (pinned, last, auto_jump) = cx.try_global::<crate::settings::Settings>().map_or((None, None, false), |s| {
         let key = app_key(req);
-        (s.dialog_folders.get(&key).cloned(), s.dialog_last_folders.get(&key).cloned(), s.dialog_auto_jump)
+        let last = s.dialog_last_folders.get(&last_folder_key(req)).filter(|_| !req.forget);
+        (s.dialog_folders.get(&key).cloned(), last.cloned(), s.dialog_auto_jump)
     });
     let active = if auto_jump {
         crate::workspace::active_folder(cx)
@@ -648,12 +776,21 @@ fn finished_folder(mode: Mode, paths: &[PathBuf]) -> Option<PathBuf> {
     if mode == Mode::Folder || first.is_dir() { Some(first.clone()) } else { first.parent().map(Path::to_path_buf) }
 }
 
+fn window_title(req: &Request, look: &Look) -> String {
+    let base = if look.title.trim().is_empty() { mode_title(req.mode).to_string() } else { look.title.clone() };
+    let app = req.app.trim_end_matches(".exe").trim_end_matches(".EXE");
+    if app.is_empty() { base } else { format!("{base} — {app}") }
+}
+
 fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) -> bool {
     crate::preview_trace::process_facts("picker: window requested");
-    let title = {
-        let base = if req.title.trim().is_empty() { mode_title(req.mode).to_string() } else { req.title.clone() };
-        if req.app.is_empty() { base } else { format!("{base} — {}", req.app.trim_end_matches(".exe")) }
-    };
+    if req.forget {
+        let key = last_folder_key(&req);
+        crate::settings::update(cx, move |st| {
+            st.dialog_last_folders.remove(&key);
+        });
+    }
+    let title = window_title(&req, &req.look);
     let owner = req.owner;
     // On the monitor of the window that asked, as Windows' own dialog is (issue 1022: an app on the second monitor got its Open
     // dialog in the middle of the primary one). Without an owner, or with one whose monitor the toolkit does not list: the primary.
@@ -706,7 +843,7 @@ fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) -> bool 
             dialog_log(&format!("app picker: shown, above its owner: {:?}", rf_win::window::is_above(hwnd, owner)));
             raise_off_thread(hwnd);
         }
-        let pipe = pipe.borrow_mut().take();
+        let pipe = pipe.borrow_mut().take().expect("the window is made once");
         let uia_title = title.clone();
         cx.new(|cx| {
             let mut ws = Workspace::new(crate::workspace::WindowStart::At(start), None, window, cx);
@@ -715,8 +852,8 @@ fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) -> bool 
             }
             // (the box's own words, shown while it is empty: the strip has no label beside it any more)
             let edit_label = if req.mode == Mode::Folder { t!("Klasör:") } else { t!("Dosya adı:") };
-            let hint = edit_label.trim_end_matches(':').to_string();
-            let ok_text = ok_label(&req).to_string();
+            let hint = name_hint(&req, &req.look);
+            let ok_text = ok_label(req.mode, &req.look).to_string();
             let (uia_tx, mut uia_rx) = futures::channel::mpsc::unbounded();
             let uia = rf_win::picker_uia::attach(
                 hwnd,
@@ -733,10 +870,17 @@ fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) -> bool 
             )
             .map(Rc::new);
             let name = cx.new(|cx| InputState::new(window, cx).placeholder(hint).default_value(req.file_name.clone()));
+            let (heard_tx, heard_rx) = futures::channel::mpsc::unbounded();
             let session = Rc::new(PickSession {
                 filter_ix: Cell::new(req.filter_index.max(1)),
+                look: RefCell::new(req.look.clone()),
                 req,
-                pipe: RefCell::new(pipe),
+                link: Link::start(pipe, heard_tx),
+                values: Default::default(),
+                told: RefCell::default(),
+                waiting: Cell::new(false),
+                arrow: Cell::new(None),
+                acted: Cell::new(false),
                 name: name.clone(),
                 last_selection: RefCell::new(Vec::new()),
                 touched: Cell::new(false),
@@ -749,8 +893,11 @@ fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) -> bool 
                 match ev {
                     InputEvent::PressEnter { .. } => accept(ws, window, cx),
                     InputEvent::Change => {
-                        if let Some(u) = ws.picker().and_then(|s| s.uia.clone()) {
-                            u.set_name(&input.read(cx).value());
+                        if let Some(s) = ws.picker() {
+                            s.acted.set(true);
+                            if let Some(u) = &s.uia {
+                                u.set_name(&input.read(cx).value());
+                            }
                         }
                         suggest(ws, cx);
                     }
@@ -792,6 +939,8 @@ fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) -> bool 
             let save = session.req.mode == Mode::Save;
             let ok_at = session.ok_at.clone();
             ws.set_picker(Rc::clone(&session), window, cx);
+            session.link.say(Msg { name: session.req.file_name.clone(), filter_index: session.filter_ix.get(), ev: Event::Ready { hwnd }, ..Default::default() });
+            listen(heard_rx, window, cx);
             // Windows' "Snap To" (Mouse settings: "Automatically move pointer to the default button in a dialog box"): its own Open
             // and Save dialogs put the pointer on their Open / Save button, and a browser's "Save as" through ours did not (issue 148,
             // "this works for deleting or renaming items, but not ... when the save download window appears"). Once the dialog is
@@ -1201,19 +1350,35 @@ fn recent_files(req: &Request, paths: &[PathBuf]) -> Vec<PathBuf> {
 /// The longest the picker stays for writing the recent items, its window off the screen already.
 const RECENT_LIMIT: std::time::Duration = std::time::Duration::from_millis(500);
 
+/// The user chose: the app is asked whether it takes these files. The window stays until it said yes.
+fn submit(ws: &mut Workspace, paths: Vec<PathBuf>, cx: &mut Context<Workspace>) {
+    let Some(s) = ws.picker() else { return };
+    if paths.is_empty() || s.waiting.replace(true) {
+        return;
+    }
+    s.say(Event::Accept { paths: paths.iter().map(|p| p.to_string_lossy().into_owned()).collect(), drop: s.arrow.take() }, ws, cx);
+    cx.notify();
+}
+
+/// The app took the files: they are remembered, and the window goes.
 fn finish(ws: &mut Workspace, paths: Vec<PathBuf>, window: &mut Window, cx: &mut App) {
     let mut recent = Vec::new();
     if let Some(s) = ws.picker() {
         recent = recent_files(&s.req, &paths);
-        let key = app_key(&s.req);
+        let key = last_folder_key(&s.req);
         if let Some(dir) = finished_folder(s.req.mode, &paths).filter(|_| !key.is_empty()) {
             crate::settings::update(cx, move |st| {
                 st.dialog_last_folders.insert(key, dir.display().to_string());
             });
         }
-        s.answer(Response { ok: true, paths: paths.iter().map(|p| p.to_string_lossy().into_owned()).collect(), filter_index: s.filter_ix.get(), windows: false });
+        if s.req.owner != 0 {
+            let (top, taken) = rf_win::window::hand_foreground(s.req.owner);
+            dialog_log(&format!("app picker: taken; the foreground goes back to {top:#x}, taken: {taken}"));
+        }
+        Workspace::hide_window(window);
+        // (the app waits for this before it goes on)
+        s.link.close();
     }
-    Workspace::hide_window(window);
     Workspace::release_preview_host(window);
     if recent.is_empty() {
         window.remove_window();
@@ -1233,6 +1398,158 @@ fn finish(ws: &mut Workspace, paths: Vec<PathBuf>, window: &mut Window, cx: &mut
         .detach();
 }
 
+/// The window goes without a word: the app closed it, or is gone.
+fn leave(ws: &mut Workspace, window: &mut Window) {
+    Workspace::hide_window(window);
+    if let Some(s) = ws.picker() {
+        s.link.close();
+    }
+    Workspace::release_preview_host(window);
+    window.remove_window();
+}
+
+/// Hears the app's answers, and asks it now and then whether it changed something by itself (an app may do that at any time, from a
+/// timer of its own).
+fn listen(mut heard: futures::channel::mpsc::UnboundedReceiver<Heard>, window: &mut Window, cx: &mut Context<Workspace>) {
+    cx.spawn_in(window, async move |ws, cx| {
+        while let Some(h) = heard.next().await {
+            if ws.update_in(cx, |ws, window, cx| hear(ws, h, window, cx)).is_err() {
+                break;
+            }
+        }
+    })
+    .detach();
+    const ASK_EVERY: std::time::Duration = std::time::Duration::from_millis(300);
+    cx.spawn_in(window, async move |ws, cx| {
+        loop {
+            cx.background_executor().timer(ASK_EVERY).await;
+            let on = ws.update_in(cx, |ws, _, cx| {
+                let Some(s) = ws.picker().filter(|s| s.link.open()) else { return false };
+                s.say(Event::Tick, ws, cx);
+                true
+            });
+            if !on.unwrap_or(false) {
+                break;
+            }
+        }
+    })
+    .detach();
+}
+
+fn hear(ws: &mut Workspace, heard: Heard, window: &mut Window, cx: &mut Context<Workspace>) {
+    let Some(s) = ws.picker() else { return };
+    let (ev, reply) = match heard {
+        Heard::Gone => {
+            dialog_log("app picker: nobody waits for an answer any more, the picker closes");
+            if s.req.owner != 0 {
+                rf_win::window::enable(s.req.owner);
+            }
+            return leave(ws, window);
+        }
+        Heard::Reply(ev, reply) => (ev, reply),
+    };
+    if let Some(look) = reply.look {
+        take_look(ws, &s, look, window, cx);
+    }
+    match (ev, reply.answer) {
+        (_, Answer::Close) => leave(ws, window),
+        (Event::Accept { paths, .. }, Answer::Go) => finish(ws, paths.into_iter().map(PathBuf::from).collect(), window, cx),
+        (Event::Accept { .. }, Answer::No(why)) => {
+            s.waiting.set(false);
+            if let Some(words) = refusal(why) {
+                tell(words, window, cx);
+            }
+            cx.notify();
+        }
+        (Event::Overwrite { path }, Answer::Go) => submit(ws, vec![path.into()], cx),
+        (Event::Overwrite { path }, Answer::Ask) => confirm_overwrite(path.into(), window, cx),
+        // the app keeps the user out of that folder: back to the one before
+        (Event::Folder { .. }, Answer::No(_)) => {
+            let back = s.told.borrow().agreed.clone().filter(|p| !p.as_os_str().is_empty());
+            s.told.borrow_mut().folder = back.clone();
+            let to = back.map_or(Location::Home, Location::Path);
+            ws.active_view().update(cx, |v, cx| v.navigate(to, cx));
+        }
+        (Event::Folder { path }, Answer::Go) => s.told.borrow_mut().agreed = Some(path.into()),
+        _ => {}
+    }
+}
+
+/// Why a file cannot be saved or opened there, in words. None: the app says it itself.
+fn refusal(why: Why) -> Option<&'static str> {
+    Some(match why {
+        Why::App => return None,
+        Why::InUse => t!("Bu dosya başka bir programda açık. Dosyayı orada kapatıp yeniden deneyin."),
+        Why::NoPermission => t!("Bu klasöre kaydetme izniniz yok. Başka bir klasör seçin."),
+        Why::WriteProtected => t!("Bu disk yazmaya karşı korumalı. Başka bir yer seçin."),
+        Why::ReadOnly => t!("Bu dosya salt okunur. Başka bir ad yazın."),
+    })
+}
+
+/// The window as the app wants it now.
+fn take_look(ws: &mut Workspace, s: &Rc<PickSession>, look: Look, window: &mut Window, cx: &mut Context<Workspace>) {
+    let before = s.look.replace(look.clone());
+    if before.title != look.title {
+        window.set_window_title(&window_title(&s.req, &look));
+    }
+    if before.name_label != look.name_label {
+        let hint = name_hint(&s.req, &look);
+        s.name.update(cx, |st, cx| st.set_placeholder(hint, window, cx));
+    }
+    if before.filters != look.filters || look.filter_index.rev > before.filter_index.rev {
+        let ix = if look.filter_index.rev > before.filter_index.rev { look.filter_index.value.max(1) } else { s.filter_ix.get() };
+        // (the app's own change: the name keeps its ending, and the app is not told what it did itself)
+        s.filter_ix.set(ix);
+        ws.refilter_picker(cx);
+    }
+    if look.name.rev > before.name.rev {
+        let name = look.name.value.clone();
+        if let Some(u) = &s.uia {
+            u.set_name(&name);
+        }
+        // (the app's name stands until the user picks something: a file the list selects by itself must not take its place)
+        *s.last_selection.borrow_mut() = selection(ws, cx).into_iter().map(|(p, _)| p).collect();
+        s.name.update(cx, |st, cx| st.set_value(name, window, cx));
+    }
+    if look.folder.rev > before.folder.rev {
+        let to = PathBuf::from(&look.folder.value);
+        if ws.active_view().read(cx).current_dir().as_deref() != Some(to.as_path()) {
+            ws.active_view().update(cx, |v, cx| v.navigate(Location::Path(to), cx));
+        }
+    }
+    if look.view.rev > before.view.rev
+        && let Some((mode, style)) = show_as(look.view.value.0)
+    {
+        ws.active_view().update(cx, |v, cx| v.set_layout(mode, style, cx));
+    }
+    cx.notify();
+}
+
+/// What changed on screen since the last time is told to the app: another folder, another selection, the first file type.
+fn notice(ws: &Workspace, s: &PickSession, cx: &App) {
+    if !s.link.open() || s.waiting.get() {
+        return;
+    }
+    let dir = ws.active_view().read(cx).current_dir().unwrap_or_default();
+    let first = s.told.borrow().folder.is_none();
+    if s.told.borrow().folder.as_ref() != Some(&dir) {
+        s.told.borrow_mut().folder = Some(dir.clone());
+        s.told.borrow_mut().selection.clear();
+        s.say(Event::Folder { path: dir.to_string_lossy().into_owned() }, ws, cx);
+        if !first {
+            s.acted.set(true);
+        }
+    }
+    if !std::mem::replace(&mut s.told.borrow_mut().kind, true) && !s.look.borrow().filters.is_empty() {
+        s.say(Event::Type, ws, cx);
+    }
+    let sel: Vec<PathBuf> = selection(ws, cx).into_iter().map(|(p, _)| p).collect();
+    if s.told.borrow().selection != sel {
+        s.told.borrow_mut().selection = sel.clone();
+        s.say(Event::Selection { paths: sel.iter().map(|p| p.to_string_lossy().into_owned()).collect() }, ws, cx);
+    }
+}
+
 pub(crate) fn cancel(ws: &mut Workspace, window: &mut Window) {
     answer_cancel(ws);
     Workspace::hide_window(window);
@@ -1243,7 +1560,7 @@ pub(crate) fn cancel(ws: &mut Workspace, window: &mut Window) {
 /// The window is closing anyway (X, Alt+F4): just tell the app.
 pub(crate) fn answer_cancel(ws: &mut Workspace) {
     if let Some(s) = ws.picker() {
-        s.answer(Response { ok: false, paths: Vec::new(), filter_index: s.filter_ix.get(), windows: false });
+        s.end(Event::Cancel);
     }
 }
 
@@ -1258,7 +1575,8 @@ pub(crate) fn picked(ws: &mut Workspace, paths: Vec<PathBuf>, window: &mut Windo
         Mode::Folder => {}
         Mode::Open => {
             let paths = if s.req.multi { paths } else { paths.into_iter().take(1).collect() };
-            finish(ws, paths, window, cx);
+            s.arrow.set(None);
+            submit(ws, paths, cx);
         }
         // saving over an existing file: the same question as the button
         Mode::Save => {
@@ -1285,7 +1603,16 @@ fn valid_save_target(target: &Path) -> bool {
 }
 
 pub(crate) fn accept(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) {
+    accept_with(ws, None, window, cx);
+}
+
+/// [`accept`] with an item of the arrow beside the button.
+fn accept_with(ws: &mut Workspace, arrow: Option<(u32, u32)>, window: &mut Window, cx: &mut Context<Workspace>) {
     let Some(s) = ws.picker() else { return };
+    if s.waiting.get() {
+        return;
+    }
+    s.arrow.set(arrow);
     s.suggest.take();
     // A name typed in the file name box that is a shortcut's ("Projects" with Projects.lnk here): one to a folder goes there, as in
     // Windows' own dialog (a sponsor's mail, 2026-12-07: a folder of shortcuts to get around with, and the save made
@@ -1315,7 +1642,7 @@ fn name_after_folder(req: &Request, filter_ix: u32) -> String {
     if req.mode != Mode::Save {
         return String::new();
     }
-    let spec = |ix: u32| req.filters.get(ix.saturating_sub(1) as usize).map_or("", |f| f.spec.as_str());
+    let spec = |ix: u32| req.look.filters.get(ix.saturating_sub(1) as usize).map_or("", |f| f.spec.as_str());
     renamed_for_type(&req.file_name, spec(req.filter_index), spec(filter_ix)).unwrap_or_else(|| req.file_name.clone())
 }
 
@@ -1346,6 +1673,47 @@ fn open_typed_location(ws: &mut Workspace, s: &PickSession, to: Location, window
     }
 }
 
+/// The file a typed name means in an Open window: the name itself, or with the ending of the chosen type or the app's usual one
+/// ("notes" for "notes.txt"), as Windows' own dialog takes it. The first that is there, else the name as typed.
+fn typed_file(target: PathBuf, spec: &str, default_ext: &str, is_file: impl Fn(&Path) -> bool) -> PathBuf {
+    if is_file(&target) {
+        return target;
+    }
+    let of_type = spec.split(';').map(str::trim).filter_map(|p| p.strip_prefix("*.")).filter(|e| !e.is_empty() && !e.contains(['*', '?']));
+    let own = Some(default_ext.trim().trim_start_matches('.')).filter(|e| !e.is_empty());
+    let with = |ext: &str| {
+        let mut name = target.file_name()?.to_os_string();
+        name.push(format!(".{ext}"));
+        Some(target.with_file_name(name))
+    };
+    of_type.chain(own).filter_map(with).find(|p| is_file(p)).unwrap_or(target)
+}
+
+/// What to do about a name in an Open window that is no file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Missing {
+    /// The app takes it as it is.
+    Take,
+    /// "There is no such file. Make it?" (FOS_CREATEPROMPT; the app makes it.)
+    AskToCreate,
+    NoFile,
+    NoFolder,
+}
+
+fn missing(look: &Look, folder_there: bool) -> Missing {
+    if look.has(fos::NOVALIDATE) {
+        Missing::Take
+    } else if look.has(fos::PATHMUSTEXIST) && !folder_there {
+        Missing::NoFolder
+    } else if look.has(fos::CREATEPROMPT) {
+        Missing::AskToCreate
+    } else if look.has(fos::FILEMUSTEXIST) {
+        Missing::NoFile
+    } else {
+        Missing::Take
+    }
+}
+
 /// [`accept`] for the name as typed (no shortcut to follow).
 fn accept_as_typed(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) {
     let Some(s) = ws.picker() else { return };
@@ -1353,6 +1721,7 @@ fn accept_as_typed(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Wor
     let dir = if s.req.mode == Mode::Save { view.read(cx).save_dir() } else { view.read(cx).current_dir() };
     let text = s.name.read(cx).value().trim().to_string();
     let sel = selection(ws, cx);
+    let look = s.look.borrow().clone();
     match s.req.mode {
         Mode::Folder => {
             let chosen = match sel.as_slice() {
@@ -1360,18 +1729,18 @@ fn accept_as_typed(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Wor
                 _ => resolve(dir.as_deref(), &text).filter(|p| !text.is_empty() && p.is_dir()).or(dir),
             };
             match chosen {
-                Some(p) => finish(ws, vec![p], window, cx),
+                Some(p) => submit(ws, vec![p], cx),
                 None => tell(t!("Bir klasöre girin ya da bir klasör seçin."), window, cx),
             }
         }
         Mode::Open => {
             // (an app that takes a folder as well, such as IntelliJ IDEA opening a project)
             if let Some(folder) = folder_choice(takes_folders(&s.req), &sel, &text, dir.as_deref()) {
-                return finish(ws, vec![folder], window, cx);
+                return submit(ws, vec![folder], cx);
             }
             let files: Vec<PathBuf> = sel.iter().filter(|(_, d)| !d).map(|(p, _)| p.clone()).collect();
             if !files.is_empty() && text == names_text(&files) {
-                return finish(ws, if s.req.multi { files } else { files.into_iter().take(1).collect() }, window, cx);
+                return submit(ws, if s.req.multi { files } else { files.into_iter().take(1).collect() }, cx);
             }
             let names = parse_names(&text);
             if names.is_empty() {
@@ -1386,10 +1755,22 @@ fn accept_as_typed(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Wor
                     return open_typed_folder(ws, &s, one.clone(), window, cx);
                 }
             }
-            if targets.is_empty() || targets.iter().any(|t| !t.is_file()) {
+            if targets.is_empty() {
                 return tell(t!("Dosya bulunamadı. Adı ve klasörü denetleyin."), window, cx);
             }
-            finish(ws, if s.req.multi { targets } else { targets.into_iter().take(1).collect() }, window, cx);
+            let spec = s.patterns();
+            let targets: Vec<PathBuf> = targets.into_iter().map(|t| typed_file(t, &spec, &look.default_ext, Path::is_file)).collect();
+            let targets = if s.req.multi { targets } else { targets.into_iter().take(1).collect() };
+            let gone: Vec<&PathBuf> = targets.iter().filter(|t| !t.is_file()).collect();
+            if let Some(first) = gone.first() {
+                match missing(&look, gone.iter().all(|t| t.parent().is_none_or(Path::is_dir))) {
+                    Missing::Take => {}
+                    Missing::NoFile => return tell(t!("Dosya bulunamadı. Adı ve klasörü denetleyin."), window, cx),
+                    Missing::NoFolder => return tell(t!("Bu klasör yok. Yolu denetleyin."), window, cx),
+                    Missing::AskToCreate => return ask_to_create(file_name(first), targets.clone(), window, cx),
+                }
+            }
+            submit(ws, targets, cx);
         }
         Mode::Save => {
             if text.is_empty() {
@@ -1401,27 +1782,74 @@ fn accept_as_typed(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Wor
             if target.is_dir() {
                 return open_typed_folder(ws, &s, target, window, cx);
             }
+            let checked = !look.has(fos::NOVALIDATE);
             // a name Windows does not allow: said here, the dialog stays open (issue 1315: "Paper title: subtitle.pdf" was handed to the
             // browser, which saved nothing and said nothing; a colon even names an NTFS stream)
-            if !valid_save_target(&target) {
+            if checked && !valid_save_target(&target) {
                 return tell(t!("Dosya adı şu karakterleri içeremez: \\ / : * ? \" < > | ve nokta ile bitemez."), window, cx);
             }
             let typed_ext = target.extension().map(|e| e.to_string_lossy().into_owned());
-            if adds_type_ext(typed_ext.as_deref(), &s.patterns(), rf_win::shell::is_known_ext)
-                && let Some(ext) = save_ext(&s.patterns(), &s.req.default_ext)
+            // (an app may take only its own types: an ending it did not name is part of the name then)
+            let strict = look.has(fos::STRICTFILETYPES);
+            let all: String = look.filters.iter().map(|f| f.spec.as_str()).collect::<Vec<_>>().join(";");
+            let wants = if strict { adds_type_ext(typed_ext.as_deref(), &all, |_| false) && !takes_anything(&all) } else { false };
+            if (wants || adds_type_ext(typed_ext.as_deref(), &s.patterns(), rf_win::shell::is_known_ext))
+                && let Some(ext) = save_ext(&s.patterns(), &look.default_ext)
             {
                 // (added after the whole name: "report_v2.0" becomes "report_v2.0.xlsx", not "report_v2.xlsx")
                 let mut name = target.file_name().unwrap_or_default().to_os_string();
                 name.push(format!(".{ext}"));
                 target.set_file_name(name);
             }
-            if target.exists() && s.req.overwrite_prompt {
-                confirm_overwrite(target, window, cx);
-                return;
+            if checked && look.has(fos::PATHMUSTEXIST) && !target.parent().is_none_or(Path::is_dir) {
+                return tell(t!("Bu klasör yok. Yolu denetleyin."), window, cx);
             }
-            finish(ws, vec![target], window, cx);
+            if target.exists() {
+                if look.has(fos::OVERWRITEPROMPT) {
+                    return overwrite(ws, target, cx);
+                }
+            } else if checked && look.has(fos::CREATEPROMPT) {
+                return ask_to_create(file_name(&target), vec![target], window, cx);
+            }
+            submit(ws, vec![target], cx);
         }
     }
+}
+
+fn file_name(p: &Path) -> String {
+    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// Whether one of the file types is "all files".
+fn takes_anything(spec: &str) -> bool {
+    spec.split(';').map(str::trim).any(|p| p == "*" || p == "*.*")
+}
+
+/// The file is there already: the app is asked first (it may decide itself), then the user.
+fn overwrite(ws: &mut Workspace, target: PathBuf, cx: &mut Context<Workspace>) {
+    if let Some(s) = ws.picker() {
+        s.say(Event::Overwrite { path: target.to_string_lossy().into_owned() }, ws, cx);
+    }
+}
+
+/// "There is no such file. Make it?": the app makes it, after a yes.
+fn ask_to_create(name: String, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Workspace>) {
+    let me = cx.entity().downgrade();
+    crate::prompt::show(
+        format!("{name} {}", t!("yok.")),
+        Some(t!("Oluşturulsun mu?").to_string()),
+        None,
+        vec![
+            crate::prompt::Button::new(t!("Oluştur"), crate::prompt::Kind::Primary, move |_, _, cx| {
+                let paths = paths.clone();
+                let _ = me.update(cx, |ws, cx| submit(ws, paths, cx));
+                Ok(())
+            }),
+            crate::prompt::Button::cancel(),
+        ],
+        window,
+        cx,
+    );
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1446,8 +1874,9 @@ pub(crate) fn address_file_action(mode: Mode, overwrite_prompt: bool, path: Path
 
 pub(crate) fn pick_address_file(ws: &mut Workspace, tab: Entity<FolderView>, path: PathBuf, window: &mut Window, cx: &mut Context<Workspace>) {
     let Some(s) = ws.picker() else { return };
-    match address_file_action(s.req.mode, s.req.overwrite_prompt, path) {
-        AddressFileAction::Finish(target) => finish(ws, vec![target], window, cx),
+    s.arrow.set(None);
+    match address_file_action(s.req.mode, s.has(fos::OVERWRITEPROMPT), path) {
+        AddressFileAction::Finish(target) => submit(ws, vec![target], cx),
         AddressFileAction::ConfirmOverwrite { target, parent, name } => {
             if let Some(parent) = parent {
                 let same_dir = tab.read(cx).current_dir().is_some_and(|d| d.as_os_str().eq_ignore_ascii_case(parent.as_os_str()));
@@ -1465,7 +1894,7 @@ pub(crate) fn pick_address_file(ws: &mut Workspace, tab: Entity<FolderView>, pat
             s.touched.set(true);
             *s.last_selection.borrow_mut() = vec![target.clone()];
             s.name.update(cx, |st, cx| st.set_value(name, window, cx));
-            confirm_overwrite(target, window, cx);
+            overwrite(ws, target, cx);
         }
         AddressFileAction::Navigate(dir) => {
             tab.update(cx, |v, cx| v.navigate(Location::Path(dir), cx));
@@ -1485,10 +1914,10 @@ fn confirm_overwrite(target: PathBuf, window: &mut Window, cx: &mut Context<Work
         Some(t!("Değiştirmek istiyor musunuz?").to_string()),
         None,
         vec![
-            crate::prompt::Button::new(t!("Değiştir"), crate::prompt::Kind::Primary, move |_, window, cx| {
+            crate::prompt::Button::new(t!("Değiştir"), crate::prompt::Kind::Primary, move |_, _, cx| {
                 if let Some(ws) = ws_handle.upgrade() {
                     let p = t2.clone();
-                    ws.update(cx, |ws, cx| finish(ws, vec![p], window, cx));
+                    ws.update(cx, |ws, cx| submit(ws, vec![p], cx));
                 }
                 Ok(())
             }),
@@ -1516,6 +1945,8 @@ const FOOTER_BUTTON_W: f32 = 104.;
 /// The strip at the bottom of the window, `strip_w` wide.
 pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip_w: f32, window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
     sync_name(ws, s, window, cx);
+    crate::picker_controls::sync(s, window, cx);
+    notice(ws, s, cx);
     // the names offered go with the keyboard, and with the folder they are in
     if !s.name.read(cx).focus_handle(cx).is_focused(window) || ws.active_view().read(cx).current_dir() != s.suggest.borrow().dir {
         s.suggest.take();
@@ -1525,16 +1956,15 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip
         let dir = ws.active_view().read(cx).current_dir();
         let typed = s.name.read(cx).value().to_string();
         match folder_choice(takes_folders(&s.req), &selection(ws, cx), &typed, dir.as_deref()) {
-            Some(_) => s.req.folder_label.replace('&', "").into(),
-            None => ok_label(&s.req),
+            Some(_) => crate::picker_controls::plain(&s.req.folder_label).into(),
+            None => ok_label(s.req.mode, &s.look.borrow()),
         }
     };
     // file type: a select box, like the ones in Settings
-    let filter = (!s.req.filters.is_empty() && s.req.mode != Mode::Folder).then(|| {
-        let current: SharedString =
-            s.req.filters.get(s.filter_ix.get().saturating_sub(1) as usize).map(|f| f.name.clone()).unwrap_or_default().into();
+    let filters = s.look.borrow().filters.clone();
+    let filter = (!filters.is_empty() && s.req.mode != Mode::Folder).then(|| {
+        let current: SharedString = filters.get(s.filter_ix.get().saturating_sub(1) as usize).map(|f| f.name.clone()).unwrap_or_default().into();
         let me = cx.entity().downgrade();
-        let filters = s.req.filters.clone();
         let sel = s.filter_ix.get();
         // 36 px like the name field and the buttons beside it; as wide as its column, not over the button beside it (issue 4350)
         div().w(px(240.)).flex_shrink(1.).min_w(px(64.)).child(crate::select_box::select_box_fill("pick-filter", p, current, 36., move |_| {
@@ -1613,6 +2043,46 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip
         .child(Icon::new(L::FolderOpen).size(icon::MD).text_color(p.text_secondary))
         .tooltip(|_, cx| rf_ui::tooltip::label(t!("Quick jump (Ctrl+G)"), cx))
         .on_click(cx.listener(|ws, _, window, cx| ws.toggle_quick_jump(window, cx)));
+    // FOS_OKBUTTONNEEDSINTERACTION: off until the user did something here (Enter works all the same, as in Windows' own dialog); and
+    // while the app thinks about the choice
+    let off = s.waiting.get() || s.has(fos::OKBUTTONNEEDSINTERACTION) && !s.acted.get() && !s.touched.get();
+    let arrow = crate::picker_controls::arrow(&s.look.borrow().controls);
+    let ok_button = {
+        // (where it is drawn, for "Snap To")
+        let at = s.ok_at.clone();
+        button("pick-ok", ok, true)
+            .relative()
+            .when(off, |d| d.opacity(0.5))
+            .child(canvas(move |b, _, _| at.set(Some(b)), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
+            .child(uia_place(s, rf_win::picker_uia::PickerPart::Accept))
+            .when(!off, |d| d.on_click(cx.listener(|ws, _, window, cx| accept(ws, window, cx))))
+    };
+    let ok_group = h_flex().gap_1().items_center().child(ok_button).children(arrow.filter(|(_, items)| items.len() > 1).map(|(id, items)| {
+        let me = cx.entity().downgrade();
+        let list = crate::select_box::select_box_fill("pick-arrow", p, "", 36., move |_| {
+            items
+                .iter()
+                .map(|i| {
+                    let (me, item) = (me.clone(), i.id);
+                    crate::select_box::Choice::new(crate::picker_controls::plain(&i.label), false, move |window, cx| {
+                        if let Some(ws) = me.upgrade() {
+                            ws.update(cx, |ws, cx| accept_with(ws, Some((id, item)), window, cx));
+                        }
+                    })
+                    .disabled(!i.enabled)
+                })
+                .collect()
+        });
+        div().id("pick-arrow-host").w(px(44.)).flex_shrink_0().child(list).on_hover(cx.listener(move |ws, over: &bool, _, cx| {
+            if *over && let Some(s) = ws.picker() {
+                s.say(Event::Activating { id }, ws, cx);
+            }
+        }))
+    }));
+    let cancel_label = {
+        let own = crate::picker_controls::plain(&s.look.borrow().cancel_label);
+        if own.is_empty() { SharedString::from(t!("İptal")) } else { own.into() }
+    };
     let action_row = h_flex()
         .w_full()
         .gap(px(gap))
@@ -1622,17 +2092,10 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip
         .child(quick_jump_btn)
         .children(filter)
         .child(div().flex_1())
-        .child({
-            // (where it is drawn, for "Snap To")
-            let at = s.ok_at.clone();
-            button("pick-ok", ok, true)
-                .relative()
-                .child(canvas(move |b, _, _| at.set(Some(b)), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
-                .child(uia_place(s, rf_win::picker_uia::PickerPart::Accept))
-                .on_click(cx.listener(|ws, _, window, cx| accept(ws, window, cx)))
-        })
+        .children(crate::picker_controls::beside(s, p, cx))
+        .child(ok_group)
         .child(
-            button("pick-cancel", t!("İptal").into(), false)
+            button("pick-cancel", cancel_label, false)
                 .relative()
                 .child(uia_place(s, rf_win::picker_uia::PickerPart::Cancel))
                 .on_click(cx.listener(|ws, _, window, _| cancel(ws, window))),
@@ -1647,9 +2110,44 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip
         .border_color(p.divider)
         // over glass this strip (name field, file type, buttons) has a wash of its own, as the window's layers are thin there
         .bg(p.bar_bg)
+        .children(places_row(s, p, cx))
         .child(name_row)
+        .children(crate::picker_controls::row(s, p, cx))
         .child(action_row)
         .into_any_element()
+}
+
+/// The folders the app itself offers (AddPlace): one click goes there.
+fn places_row(s: &PickSession, p: &Palette, cx: &mut Context<Workspace>) -> Option<AnyElement> {
+    let places = s.look.borrow().places.clone();
+    if places.is_empty() {
+        return None;
+    }
+    let chips = places.into_iter().take(12).enumerate().map(|(i, place)| {
+        let (to, tip) = (PathBuf::from(&place.path), SharedString::from(place.path.clone()));
+        let hover = p.hover;
+        rf_ui::a11y::button(h_flex().id(("pick-place", i)), place.name.clone())
+            .h(px(28.))
+            .px_2p5()
+            .gap_1p5()
+            .items_center()
+            .rounded(theme::RADIUS_SM)
+            .border_1()
+            .border_color(p.border)
+            .bg(p.card_bg)
+            .text_sm()
+            .cursor_pointer()
+            .tab_index(0)
+            .hover(move |d| d.bg(hover))
+            .child(Icon::new(rf_ui::IconName::Folder).size(icon::SM).text_color(p.accent))
+            .child(div().max_w(px(180.)).overflow_hidden().text_ellipsis().whitespace_nowrap().child(place.name))
+            .tooltip(move |_, cx| rf_ui::tooltip::text(&tip, cx))
+            .on_click(cx.listener(move |ws, _, _, cx| {
+                let to = to.clone();
+                ws.active_view().update(cx, |v, cx| v.navigate(Location::Path(to), cx));
+            }))
+    });
+    Some(h_flex().w_full().gap_2().flex_wrap().items_center().children(chips).into_any_element())
 }
 
 #[cfg(test)]
@@ -1729,8 +2227,14 @@ mod tests {
     fn the_button_of_an_open_dialog_selects_unless_the_app_names_it() {
         use wrfe_dialog::proto::{Mode, Request};
         let open = Request { mode: Mode::Open, ..Default::default() };
-        assert_eq!(super::ok_label(&open), crate::t!("Seç"));
-        assert_eq!(super::ok_label(&Request { ok_label: "&Open".into(), ..open }), "Open", "the app's own words stay");
+        let look = |label: &str| wrfe_dialog::proto::Look { ok_label: label.into(), ..Default::default() };
+        assert_eq!(super::ok_label(open.mode, &look("")), crate::t!("Seç"));
+        assert_eq!(super::ok_label(open.mode, &look("&Open")), "Open", "the app's own words stay");
+        // named after the first item of its arrow, when the app gives it one and no words of its own
+        use wrfe_dialog::proto::{Control, Item, Kind};
+        let item = Item { id: 0, label: "Open &copy".into(), enabled: true, visible: true };
+        let arrow = Control { id: 1, kind: Kind::OpenDrop, visible: true, enabled: true, items: vec![item], ..Default::default() };
+        assert_eq!(super::ok_label(open.mode, &wrfe_dialog::proto::Look { controls: vec![arrow], ..Default::default() }), "Open copy");
     }
 
     #[test]
@@ -1740,14 +2244,17 @@ mod tests {
         let save = Request {
             mode: Mode::Save,
             file_name: "photo.png".into(),
-            filters: vec![filter("PNG", "*.png"), filter("JPEG", "*.jpg;*.jpeg"), filter("All files", "*.*")],
+            look: wrfe_dialog::proto::Look {
+                filters: vec![filter("PNG", "*.png"), filter("JPEG", "*.jpg;*.jpeg"), filter("All files", "*.*")],
+                ..Default::default()
+            },
             filter_index: 1,
             ..Default::default()
         };
         assert_eq!(name_after_folder(&save, 1), "photo.png");
         assert_eq!(name_after_folder(&save, 2), "photo.jpg", "the type chosen since then");
         assert_eq!(name_after_folder(&save, 3), "photo.png");
-        assert_eq!(name_after_folder(&Request { filters: Vec::new(), filter_index: 0, ..save.clone() }, 1), "photo.png");
+        assert_eq!(name_after_folder(&Request { look: Default::default(), filter_index: 0, ..save.clone() }, 1), "photo.png");
         assert_eq!(name_after_folder(&Request { mode: Mode::Open, ..save.clone() }, 1), "", "an Open dialog has no name to keep");
         assert_eq!(name_after_folder(&Request { file_name: String::new(), ..save }, 1), "");
     }
@@ -1770,6 +2277,32 @@ mod tests {
         // an ordinary Open dialog never answers with a folder
         assert_eq!(folder_choice(false, &[folder], "", Some(dir)), None);
         assert_eq!(folder_choice(false, &[], "", Some(dir)), None);
+    }
+
+    #[test]
+    fn a_name_that_is_no_file_is_dealt_with_as_the_app_asked() {
+        use super::{Missing, missing};
+        use wrfe_dialog::proto::{Look, fos::*};
+        let of = |options: u32, folder: bool| missing(&Look { options, ..Default::default() }, folder);
+        let usual = PATHMUSTEXIST | FILEMUSTEXIST | NOCHANGEDIR;
+        assert_eq!(of(usual, true), Missing::NoFile);
+        assert_eq!(of(usual, false), Missing::NoFolder);
+        assert_eq!(of(usual | CREATEPROMPT, true), Missing::AskToCreate);
+        assert_eq!(of(usual | NOVALIDATE, false), Missing::Take);
+        assert_eq!(of(PATHMUSTEXIST, true), Missing::Take, "an app that makes the file itself");
+        assert_eq!(of(0, false), Missing::Take);
+    }
+
+    #[test]
+    fn a_name_typed_without_its_ending_finds_the_file() {
+        use super::typed_file;
+        let there = [r"C:\a\notes.txt", r"C:\a\plan.md", r"C:\a\README", r"C:\a\x.cfg"];
+        let is_file = |p: &Path| there.iter().any(|t| Path::new(t) == p);
+        let of = |name: &str, spec: &str, ext: &str| typed_file(Path::new(r"C:\a").join(name), spec, ext, is_file);
+        assert_eq!(of("notes", "*.md;*.txt", ""), Path::new(r"C:\a\notes.txt"));
+        assert_eq!(of("x", "*.*", ".cfg"), Path::new(r"C:\a\x.cfg"));
+        assert_eq!(of("README", "*.txt", "txt"), Path::new(r"C:\a\README"), "as typed, when that is there");
+        assert_eq!(of("none", "*.txt", "txt"), Path::new(r"C:\a\none"), "as typed, when nothing is");
     }
 
     #[test]
@@ -1834,6 +2367,15 @@ mod start_folder_tests {
         assert_eq!(of(Mode::Save, false), files);
         assert_eq!(of(Mode::Open, false), files);
         assert!(of(Mode::Save, true).is_empty() && of(Mode::Folder, false).is_empty());
+    }
+
+    /// An app that tells its windows apart (SetClientGuid) has a folder for each.
+    #[test]
+    fn each_window_of_an_app_remembers_its_own_folder() {
+        let key = |app: &str, client: &str| super::last_folder_key(&Request { app: app.into(), client: client.into(), ..Default::default() });
+        assert_eq!(key("App.exe", ""), "app.exe");
+        assert_eq!(key("App.exe", "1234"), "app.exe|1234");
+        assert_eq!(key("", "1234"), "", "an app that did not say its name is not remembered");
     }
 
     fn req(folder: Option<&str>, from_app: Option<bool>) -> Request {

@@ -4107,11 +4107,14 @@ impl Workspace {
     #[cfg(windows)]
     pub(crate) fn set_picker(&mut self, session: std::rc::Rc<crate::picker::PickSession>, window: &mut Window, cx: &mut Context<Self>) {
         let (patterns, folders_only) = (session.patterns(), session.folders_only());
+        let hidden = session.has(wrfe_dialog::proto::fos::FORCESHOWHIDDEN);
+        let preview = session.has(wrfe_dialog::proto::fos::FORCEPREVIEWPANEON);
         for t in &mut self.tabs {
             t.right = None;
             t.right_active = false;
             t.left.update(cx, |v, cx| {
                 v.leave_split();
+                v.set_pick_hidden(hidden);
                 v.set_picking(patterns.clone(), folders_only, cx);
             });
         }
@@ -4152,7 +4155,7 @@ impl Workspace {
         .detach();
         // the preview pane helps picking (Windows' dialogs have one too): on until it is closed in a dialog, which the next dialogs
         // remember (issue 87); the sidebar starts as a strip of icons (it opens over the list while hovered)
-        self.preview_open = cx.global::<crate::settings::Settings>().picker_preview_open;
+        self.preview_open = cx.global::<crate::settings::Settings>().picker_preview_open || preview;
         self.sidebar_rail = cx.global::<crate::settings::Settings>().picker_sidebar_rail;
         // closing the window (X, Alt+F4) cancels; it is not the user's session
         let ws = cx.entity().downgrade();
@@ -4276,6 +4279,14 @@ impl Workspace {
                 pk.name.update(cx, |st, cx| st.set_value(name, window, cx));
             }
         }
+        self.refilter_picker(cx);
+        pk.say(wrfe_dialog::proto::Event::Type, self, cx);
+    }
+
+    /// Open/Save dialog: the list shows what the chosen file type lets through.
+    pub(crate) fn refilter_picker(&mut self, cx: &mut Context<Self>) {
+        let Some(pk) = self.picker.clone() else { return };
+        let patterns = pk.patterns();
         for t in &self.tabs {
             for v in std::iter::once(&t.left).chain(t.right.as_ref()) {
                 v.update(cx, |v, cx| v.set_picking(patterns.clone(), pk.folders_only(), cx));
@@ -4648,7 +4659,10 @@ impl Workspace {
         let images = self.images.clone();
         let tab = cx.new(|cx| FolderView::new(loc, places, images, cx));
         if let Some(pk) = self.picker.clone() {
-            tab.update(cx, |v, cx| v.set_picking(pk.patterns(), pk.folders_only(), cx));
+            tab.update(cx, |v, cx| {
+                v.set_pick_hidden(pk.has(wrfe_dialog::proto::fos::FORCESHOWHIDDEN));
+                v.set_picking(pk.patterns(), pk.folders_only(), cx);
+            });
         }
         let sub = cx.subscribe_in(&tab, window, |this, emitter, ev: &FolderEvent, window, cx| match ev {
             #[cfg(target_os = "linux")]
