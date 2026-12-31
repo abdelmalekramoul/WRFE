@@ -32,7 +32,6 @@
 pub mod activate;
 pub mod hint;
 pub mod listener;
-pub mod mute;
 mod restext;
 mod store;
 

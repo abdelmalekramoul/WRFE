@@ -23,7 +23,6 @@
 pub mod appbar;
 pub(crate) mod bytes;
 pub mod click;
-pub mod dump;
 pub mod forward;
 pub mod notify;
 pub mod rect;

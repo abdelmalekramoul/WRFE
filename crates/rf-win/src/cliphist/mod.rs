@@ -3,10 +3,8 @@
 //!
 //! No function here logs the content of the clipboard: a test scans the sources for it.
 
-pub mod caret;
 pub mod listener;
 pub mod paste;
-pub mod pins;
 pub mod read;
 
 /// GPUI explicitly answers WM_MOUSEACTIVATE with MA_ACTIVATE, overriding the extended style.

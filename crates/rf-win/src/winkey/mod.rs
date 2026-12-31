@@ -22,13 +22,11 @@
 //! `WinOutcome::Tap` when `send_tap_mask` succeeds (replaced atomically by `[0xE8 down, 0xE8 up, Win up]`). The tests below scan the
 //! sources for the first four, each as its own test.
 
-pub mod fakes;
 pub mod keys;
 pub mod layer;
 pub mod machine;
 pub mod mask;
 pub mod queue;
-pub mod remote;
 pub mod service;
 pub mod shared;
 

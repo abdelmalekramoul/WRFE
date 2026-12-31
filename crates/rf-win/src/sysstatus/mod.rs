@@ -33,17 +33,11 @@
 //! the shell thread (`crate::sta`), and none is a single-threaded apartment that does not pump messages.
 
 pub mod audio;
-pub mod bluetooth;
-pub mod brightness;
-pub mod btaudio;
 pub mod hyperwatch;
 pub mod media;
-pub mod netspeed;
 pub mod network;
-pub mod inuse;
 pub mod power;
 pub mod radio;
-pub mod toggles;
 pub mod wifi;
 
 use std::sync::Arc;
