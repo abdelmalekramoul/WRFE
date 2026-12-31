@@ -117,10 +117,6 @@ impl Store {
         }
     }
 
-    pub fn dir(&self) -> &Path {
-        &self.dir
-    }
-
     fn file_of(&self, key: &Key) -> PathBuf {
         let n = key.name();
         self.dir.join(&n[..2]).join(format!("{n}.{EXT}"))

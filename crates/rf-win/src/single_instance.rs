@@ -173,27 +173,6 @@ pub fn elevated_copy_runs() -> bool {
     !elevation_of(None).unwrap_or(false) && same_program_runs_elevated()
 }
 
-/// Whether the window in front belongs to a process the keyboard hook of this one gets no keys from: elevated while this process is
-/// not, or one whose token this process may not read (a protected process). No window in front (the secure desktop) is not counted.
-pub fn front_out_of_reach() -> bool {
-    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-    static ME_ELEVATED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *ME_ELEVATED.get_or_init(|| elevation_of(None).unwrap_or(false)) {
-        return false;
-    }
-    // SAFETY: plain queries of the window in front.
-    let pid = unsafe {
-        let front = GetForegroundWindow();
-        if front.0.is_null() {
-            return false;
-        }
-        let mut pid = 0u32;
-        GetWindowThreadProcessId(front, Some(&mut pid));
-        pid
-    };
-    pid != 0 && pid != std::process::id() && elevation_of(Some(pid)).unwrap_or(true)
-}
-
 /// Whether the process `pid` (this one for `None`) runs elevated: `None` when its token cannot be read.
 fn elevation_of(pid: Option<u32>) -> Option<bool> {
     use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
@@ -244,13 +223,13 @@ pub(crate) fn server_is_this_user(h: HANDLE) -> bool {
         let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return false };
         let mut token = HANDLE::default();
         let theirs = if OpenProcessToken(process, TOKEN_QUERY, &mut token).is_ok() {
-            let sid = crate::dock::startuser::sid_of_token(token);
+            let sid = crate::sid::sid_of_token(token);
             let _ = CloseHandle(token);
             sid
         } else {
             None
         };
-        let answer = match (theirs, crate::dock::startuser::current_sid()) {
+        let answer = match (theirs, crate::sid::current_sid()) {
             (Some(theirs), Some(mine)) => theirs.eq_ignore_ascii_case(&mine),
             (None, Some(_)) => {
                 let mut buf = [0u16; 1024];
@@ -354,11 +333,6 @@ pub fn wait_for_process(pid: u32) -> bool {
     }
 }
 
-/// Decides the role. `message` is sent to the primary when one exists ("" = just focus a new window/tab).
-pub fn acquire(message: &str) -> Role {
-    acquire_app(&instance_name(), message)
-}
-
 /// "WRFE", or "WRFE-NAME" with `WRFE_INSTANCE=NAME`: a copy that is a single
 /// instance of its own (the speed test's "already running" copy) and never forwards to, or
 /// receives from, the user's.
@@ -436,13 +410,6 @@ fn send(pipe: &str, message: &str) -> bool {
         let _ = CloseHandle(h);
         ok
     }
-}
-
-/// Serves the pipe on a background thread; each received line is passed to `on_message`.
-pub fn serve(on_message: impl Fn(String) + Send + Sync + 'static) {
-    // the pipe of the group the mutex was taken in (`acquire` uses `instance_name`): with WRFE_INSTANCE set, a copy used to
-    // take the mutex of its own group and serve the pipe of the user's everyday one
-    serve_app(&instance_name(), on_message)
 }
 
 /// [`serve`] for another application of the bundle.

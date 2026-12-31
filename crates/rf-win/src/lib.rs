@@ -3,6 +3,16 @@
 //! Every function here may block (disk, network, shell extensions). Never call them on the UI thread.
 
 pub mod accent;
+pub mod bin_dirs;
+pub mod desktop_dir;
+mod hook_thread;
+pub mod integrity;
+pub mod popups;
+pub mod programs;
+pub mod regnotify;
+pub mod sid;
+pub mod system_dir;
+pub mod window_owner;
 pub mod activate;
 pub mod appvolume;
 pub mod tr;
@@ -18,7 +28,6 @@ pub mod apps_direct;
 pub mod bench;
 pub mod cert;
 pub mod clipboard;
-pub mod cliphist;
 pub mod collate;
 pub mod vfiles;
 pub mod complete;
@@ -28,7 +37,6 @@ pub mod memory;
 pub mod menu_theme;
 pub mod menuskip;
 pub mod default_fm;
-pub mod desktop;
 pub mod design;
 pub mod psd_thumb;
 pub mod dc_thumb;
@@ -42,7 +50,6 @@ pub mod duplicates;
 pub use rf_core::elf;
 pub mod dnd;
 pub mod lockers;
-pub mod dock;
 mod desktop_peek;
 pub mod docs;
 pub mod drives;
@@ -80,7 +87,6 @@ pub mod explorer_catch;
 pub mod look;
 pub mod listing;
 pub mod localized;
-pub mod mft;
 pub mod nameindex;
 pub mod netprobe;
 pub mod organize;
@@ -93,7 +99,6 @@ pub mod openrules;
 pub mod openwith;
 pub mod ownfolder;
 pub mod picker_uia;
-pub mod taskbar_autohide;
 pub mod taskbar_pin;
 pub mod taskbar_progress;
 pub mod usn;
@@ -139,14 +144,11 @@ pub mod convert_documents;
 pub mod device_eject;
 pub mod scrollbars;
 pub mod sendto;
-pub mod startup;
 pub mod single_instance;
 pub mod handover;
 pub mod shell_window;
-pub mod shellhost;
 pub mod sta;
 pub mod stayup;
-pub mod switcher;
 pub mod holders;
 pub mod removal;
 pub mod pane_picture;
@@ -156,21 +158,16 @@ pub mod thumb_disk;
 mod thumb_limit;
 pub mod thumbs;
 pub mod tray;
-pub mod tray_wire;
-pub mod trayhost;
 pub mod watch;
 pub mod window;
-pub mod winkey;
 pub mod volume;
 pub mod tasklist;
 pub mod teracopy;
 // (not called `notify`: that is the name of a crate this one uses)
 pub mod sound;
-pub mod toasts;
 pub mod tree_watch;
 pub mod ui_watch;
 pub mod wide;
-pub mod workfit;
 
 /// Held by tests that measure short times and by tests that load every core (the glass tests, now in rf-glass's own test binary,
 /// drew with the software renderer, which uses them all), so the two kinds never run at the same moment: with both in one parallel run the keyboard hook's "under one
@@ -181,17 +178,6 @@ pub(crate) static TEST_QUIET: std::sync::Mutex<()> = std::sync::Mutex::new(());
 pub use drives::{Drive, DriveKind, list_drives};
 pub use known::{KnownFolder, known_folders};
 pub use listing::{ListError, has_subfolder, list_dir, stat_entry};
-
-/// Milliseconds since Explorer's process was created (the one whose taskbar it is). `None` without an Explorer taskbar. For the
-/// start-up timing at sign-in: Explorer is the first thing of the desktop Windows starts, so this is "how long after the sign-in".
-pub fn explorer_age_ms() -> Option<u64> {
-    use windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
-    let live = rf_shellguard::win::tbwin::list_taskbar_windows().ok()?;
-    let start = live.iter().find(|w| w.class == rf_shellguard::tbmodel::PRIMARY && w.explorer && w.start != 0)?.start;
-    let now = unsafe { GetSystemTimePreciseAsFileTime() };
-    let now = ((now.dwHighDateTime as u64) << 32) | now.dwLowDateTime as u64;
-    Some(now.saturating_sub(start) / 10_000)
-}
 
 /// Milliseconds since this process was created (start-up timing).
 pub fn process_age_ms() -> u64 {

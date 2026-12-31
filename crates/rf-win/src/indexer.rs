@@ -957,10 +957,6 @@ pub fn entries_so_far() -> Vec<(PathBuf, usize)> {
         .collect()
 }
 
-pub fn running() -> bool {
-    service().lock().is_some()
-}
-
 /// [`follow`] for a volume with a change journal: once a second the folders it names are listed
 /// again ([`Index::catch_up`]). When it can't tell (records dropped while the app was suspended,
 /// a reset journal, a flood of changes), the root is walked again.

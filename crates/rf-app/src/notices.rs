@@ -29,8 +29,6 @@ pub enum Notice {
     Background,
 }
 
-
-
 /// The notice that waits, if any.
 pub fn due(s: &Settings) -> Option<Notice> {
     s.background_notice_due.then_some(Notice::Background)
@@ -68,7 +66,6 @@ impl Notice {
         }
     }
 }
-
 
 /// The notice's strip at the window's foot, when one waits.
 pub fn strip(p: &Palette, cx: &mut App) -> Option<AnyElement> {
@@ -202,8 +199,6 @@ fn notice_button(id: &'static str, label: &'static str, accent: bool, p: Palette
 
 #[cfg(test)]
 mod tests {
-    use super::{Notice, due};
-    use crate::settings::Settings;
 
     /// Issue 6346: the setting is named when its limit is the reason, else the system's own words are shown.
     #[test]
@@ -239,14 +234,4 @@ mod tests {
         super::folder_watched(&b.folder);
     }
 
-
-
-
-    #[test]
-    fn an_outdated_helper_comes_before_every_other_notice() {
-        let mut s = Settings::default();
-        s.live_wallpaper_notice_due = true;
-        assert_eq!(due(&s, true), Some(Notice::HelperUpdate));
-        assert_eq!(due(&s, false), Some(Notice::LiveWallpaper));
-    }
 }

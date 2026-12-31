@@ -772,16 +772,16 @@ pub fn current(window: &Window, cx: &App) -> Option<Entity<MenuView>> {
 
 /// The screen rectangle of a window of ours (device px); `None` when it is gone.
 #[cfg(windows)]
-fn screen_rect(w: AnyWindowHandle, cx: &mut App) -> Option<rf_win::dock::layout::Rect> {
+fn screen_rect(w: AnyWindowHandle, cx: &mut App) -> Option<rf_win::popups::Rect> {
     let hwnd = w.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).ok()?;
     let mut r = windows::Win32::Foundation::RECT::default();
     // SAFETY: a plain read of a window's rectangle.
     unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowRect(windows::Win32::Foundation::HWND(hwnd as *mut _), &mut r).ok()? };
-    Some(rf_win::dock::layout::Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+    Some(rf_win::popups::Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom })
 }
 
 #[cfg(not(windows))]
-fn screen_rect(_w: AnyWindowHandle, _cx: &mut App) -> Option<rf_win::dock::layout::Rect> {
+fn screen_rect(_w: AnyWindowHandle, _cx: &mut App) -> Option<rf_win::popups::Rect> {
     None
 }
 
@@ -806,8 +806,8 @@ fn front_is_ours() -> bool {
 /// pop-up of ours that loses the foreground to it stays, to be in the picture, as Windows' own menus and the dock's panels do
 /// (`dock::panel::watch_once`); it closed, and so could never be in a screenshot.
 pub(crate) fn capture_in_front() -> bool {
-    let fg = rf_win::dock::foreground_root();
-    fg != 0 && rf_win::dock::fullscreen::is_capture_overlay(fg)
+    let fg = rf_win::popups::foreground_root();
+    fg != 0 && rf_win::popups::fullscreen::is_capture_overlay(fg)
 }
 
 /// `observe_window_activation` for a pop-up of ours that goes when its window stops being the active one: `lost` runs then. Under a
@@ -822,7 +822,7 @@ pub(crate) fn observe_lost<T: 'static>(window: &mut Window, cx: &mut Context<T>,
         }
         // (no window in front: the foreground is changing hands, perhaps to the overlay; the next look, one ORPHAN_LOOK later, decides,
         // and a foreground that is still none then, UAC's secure desktop, is no capture)
-        if rf_win::dock::foreground_root() != 0 && !capture_in_front() {
+        if rf_win::popups::foreground_root() != 0 && !capture_in_front() {
             lost(this, window, cx);
             return;
         }
@@ -888,7 +888,7 @@ fn menu_put_away(passive: bool, outside: bool, front_is_ours: bool, open_ms: u64
     if passive {
         outside
     } else {
-        rf_win::dock::panel::menu_orphaned(outside, front_is_ours, open_ms)
+        rf_win::popups::panel::menu_orphaned(outside, front_is_ours, open_ms)
     }
 }
 
@@ -896,7 +896,7 @@ fn menu_put_away(passive: bool, outside: bool, front_is_ours: bool, open_ms: u64
 /// never got the foreground is never told that it lost it). A look every [`ORPHAN_LOOK`] while this menu is the open one; nothing
 /// runs once it is closed.
 fn watch_orphan(view: Entity<MenuView>, cx: &mut App) {
-    use rf_win::dock::panel as geo;
+    use rf_win::popups::panel as geo;
     let opened = Instant::now();
     cx.spawn(async move |cx| {
         let mut was_down = geo::any_button_down();

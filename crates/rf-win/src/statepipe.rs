@@ -44,7 +44,7 @@ pub fn serve(answer: impl Fn() -> String + Send + 'static) -> bool {
 
 /// [`serve`] under another name (the tests use one of their own: the user's WRFE may be serving the real one).
 fn serve_at(name: String, answer: impl Fn() -> String + Send + 'static) -> bool {
-    let Some(sid) = crate::dock::startuser::current_sid() else { return false };
+    let Some(sid) = crate::sid::current_sid() else { return false };
     let mut sd = PSECURITY_DESCRIPTOR::default();
     let text = wide(sddl(&sid));
     if unsafe { ConvertStringSecurityDescriptorToSecurityDescriptorW(PCWSTR(text.as_ptr()), SDDL_REVISION_1, &mut sd, None) }.is_err() {

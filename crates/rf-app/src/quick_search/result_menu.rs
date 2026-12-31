@@ -28,7 +28,7 @@ fn commands(target: &Target, recent: bool) -> Vec<Command> {
             #[cfg(windows)]
             if !dir {
                 let ext = path.extension().and_then(|s| s.to_str()).unwrap_or_default().to_ascii_lowercase();
-                if rf_win::dock::startpane::is_program_ext(&ext) {
+                if rf_win::programs::start::is_program_ext(&ext) {
                     rows.push(Admin);
                 } else {
                     rows.push(OpenWith);
@@ -164,8 +164,8 @@ impl QuickSearch {
             (Admin, Target::Path { path, dir: false }) => {
                 let p = path.clone();
                 launch(move || {
-                    if let Err(e) = rf_win::dock::startapps::launch_file_as_admin(&p)
-                        && !rf_win::dock::startapps::is_cancelled(&e)
+                    if let Err(e) = rf_win::programs::start::launch_file_as_admin(&p)
+                        && !rf_win::programs::start::is_cancelled(&e)
                     {
                         log::warn!("quick search: run as administrator: {e:#}");
                     }
@@ -218,7 +218,7 @@ fn shell_command(run: impl FnOnce(MenuOwner) -> anyhow::Result<MenuOutcome> + Se
                 let msg = format!("{}{}", crate::workspace::SELECT_HERE_PREFIX, p.display());
                 cx.update(|cx| crate::workspace::route_ipc(msg, cx));
             }
-            Ok(Err(e)) if !rf_win::dock::startapps::is_cancelled(&e) => log::warn!("quick search: shell command: {e:#}"),
+            Ok(Err(e)) if !rf_win::programs::start::is_cancelled(&e) => log::warn!("quick search: shell command: {e:#}"),
             _ => {}
         }
     }).detach();

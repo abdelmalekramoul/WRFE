@@ -144,14 +144,14 @@ struct TabDrag {
 }
 
 /// Screen rectangle (device px) of the floating tab drag pill around the screen cursor.
-fn tab_drag_popup_rect(cursor: (i32, i32), cursor_offset: Point<Pixels>, pill: Size<Pixels>, scale: f32) -> rf_win::dock::layout::Rect {
+fn tab_drag_popup_rect(cursor: (i32, i32), cursor_offset: Point<Pixels>, pill: Size<Pixels>, scale: f32) -> rf_win::popups::Rect {
     let ox = f32::from(cursor_offset.x).clamp(0., f32::from(pill.width));
     let oy = f32::from(cursor_offset.y).clamp(0., f32::from(pill.height));
     let x = cursor.0 - (ox * scale).round() as i32;
     let y = cursor.1 - (oy * scale).round() as i32;
     let w = (f32::from(pill.width) * scale).ceil().max(1.) as i32;
     let h = (f32::from(pill.height) * scale).ceil().max(1.) as i32;
-    rf_win::dock::layout::Rect::from_xywh(x, y, w, h)
+    rf_win::popups::Rect::from_xywh(x, y, w, h)
 }
 
 /// Floating click-through popup view that renders the dragged tab above and outside any window, matching a real tab.
@@ -409,7 +409,7 @@ fn hide_tab_drag_popup(cx: &mut App) {
     if let Some(hwnd) = hwnd {
         // Hide the single reusable popup (like hover_tip.rs) outside the current App borrow: destroying and recreating it per drag
         // causes a visible D3D swapchain cold-start delay and Invalid window handle errors in gpui-pre-windows.
-        cx.spawn(async move |_| rf_win::dock::panel::hide(hwnd)).detach();
+        cx.spawn(async move |_| rf_win::popups::panel::hide(hwnd)).detach();
     }
 }
 
@@ -417,7 +417,7 @@ enum TabDragStep {
     Stop,
     /// Snapped into another window's tab bar: hide the floating pill and raise the target window without stealing focus.
     SnapTarget(isize),
-    ShowPill(rf_win::dock::layout::Rect),
+    ShowPill(rf_win::popups::Rect),
     Noop,
 }
 
@@ -497,7 +497,7 @@ fn show_tab_drag_popup(
         let Some((handle, hwnd, created)) = ready else { return };
         // make_popup calls SetWindowPos(SWP_FRAMECHANGED), which dispatches WM_MOVE/WM_SIZE synchronously; run outside cx.update.
         if created {
-            let _ = rf_win::dock::island::make_popup(hwnd);
+            let _ = rf_win::popups::bare::make_popup(hwnd);
             rf_win::window::set_click_through(hwnd);
         }
         let _ = cx.update(|cx| {
@@ -518,7 +518,7 @@ fn show_tab_drag_popup(
         let mut saw_owner_fg = false;
         loop {
             // Give WM_LBUTTONUP 150 ms to reach GPUI before treating an up hardware button as a lost release (otherwise the 16 ms poll can cancel a real drop).
-            let button_lost = if rf_win::dock::panel::any_button_down() {
+            let button_lost = if rf_win::popups::panel::any_button_down() {
                 button_up_since = None;
                 false
             } else {
@@ -526,14 +526,14 @@ fn show_tab_drag_popup(
             };
             // Only treat foreground change as a cancel after the owner window has actually been in front (dragging straight from an unfocused
             // window can start before Windows finishes handing foreground over), and never self-cancel on our own popup hwnd.
-            let fg = rf_win::dock::foreground_root();
+            let fg = rf_win::popups::foreground_root();
             if owner_hwnd != 0 && fg == owner_hwnd {
                 saw_owner_fg = true;
             }
             let fg_lost = saw_owner_fg && owner_hwnd != 0 && fg != 0 && fg != owner_hwnd && fg != hwnd;
             // Another app (e.g. Snipping Tool) took foreground, Escape was pressed, or MouseUp never arrived after release: end the drag.
-            let external_cancel = fg_lost || button_lost || rf_win::dock::dragkeys::escape_down();
-            let cursor = rf_win::dock::panel::cursor();
+            let external_cancel = fg_lost || button_lost || rf_win::popups::panel::escape_down();
+            let cursor = rf_win::popups::panel::cursor();
             let under = cursor.map_or(0, |c| rf_win::window::root_window_at_screen_excluding(c.0, c.1, hwnd));
             let under_rect = (under != 0 && under != owner_hwnd).then(|| rf_win::window::rect_of(under)).flatten();
             let snapped_rect = (snapped_hwnd != 0).then(|| rf_win::window::rect_of(snapped_hwnd)).flatten();
@@ -696,11 +696,11 @@ fn show_tab_drag_popup(
             snapped_hwnd = next_snapped;
             match step {
                 TabDragStep::Stop => {
-                    rf_win::dock::panel::hide(hwnd);
+                    rf_win::popups::panel::hide(hwnd);
                     break;
                 }
                 TabDragStep::SnapTarget(target_hwnd) => {
-                    rf_win::dock::panel::hide(hwnd);
+                    rf_win::popups::panel::hide(hwnd);
                     rf_win::window::raise_no_activate(target_hwnd);
                 }
                 TabDragStep::ShowPill(rect) if !drawn => {
@@ -708,18 +708,18 @@ fn show_tab_drag_popup(
                     rf_win::window::draw_cloaked_at(hwnd, rect);
                     cx.background_executor().spawn(async { rf_win::window::wait_until_composed() }).await;
                     // (let go meanwhile: the label stays under its cloak, the drag's end hides it)
-                    if rf_win::dock::panel::any_button_down() {
+                    if rf_win::popups::panel::any_button_down() {
                         // (the pointer went on meanwhile)
-                        if let (Some(was), Some(now)) = (cursor, rf_win::dock::panel::cursor()) {
+                        if let (Some(was), Some(now)) = (cursor, rf_win::popups::panel::cursor()) {
                             let (x, y) = (rect.left + now.0 - was.0, rect.top + now.1 - was.1);
-                            rf_win::dock::panel::show_at(hwnd, rf_win::dock::layout::Rect::from_xywh(x, y, rect.width(), rect.height()));
+                            rf_win::popups::panel::show_at(hwnd, rf_win::popups::Rect::from_xywh(x, y, rect.width(), rect.height()));
                         }
                         rf_win::window::set_cloaked(hwnd, false);
                         drawn = true;
                     }
                 }
                 TabDragStep::ShowPill(rect) => {
-                    rf_win::dock::panel::show_at(hwnd, rect);
+                    rf_win::popups::panel::show_at(hwnd, rect);
                 }
                 TabDragStep::Noop => {}
             }
@@ -756,7 +756,7 @@ impl Render for TabDrag {
                 let h = cx.global::<TabDragPopupHost>();
                 tab_drag_move_allowed(h.last_move, now)
             };
-            if can_step && let Some(c) = rf_win::dock::panel::cursor() {
+            if can_step && let Some(c) = rf_win::popups::panel::cursor() {
                 if cx.global::<TabDragPopupHost>().snapped.is_some() && cx.global::<TabDragPopupHost>().last_cursor != Some(c) {
                     let mut snap = cx.global_mut::<TabDragPopupHost>().snapped.take();
                     if let Some(ref mut s) = snap {
@@ -781,7 +781,7 @@ impl Render for TabDrag {
                                     .is_some_and(|h| h.generation == generation && h.shown && h.snapped.is_none())
                             });
                             if still_floating {
-                                rf_win::dock::panel::show_at(hwnd, rect);
+                                rf_win::popups::panel::show_at(hwnd, rect);
                             }
                         })
                         .detach();
@@ -1128,9 +1128,9 @@ pub struct Workspace {
     rail_peek_from: f32,
     rail_peek_since: std::time::Instant,
     /// The pointer is on the rail, and where it has been resting: the full sidebar opens only once it rests there (the Dock's rule,
-    /// `rf_win::dock::thin::Intent`), not for a pointer passing over the rail on its way to the list.
+    /// `rf_win::popups::aim::Intent`), not for a pointer passing over the rail on its way to the list.
     rail_hovering: bool,
-    rail_intent: rf_win::dock::thin::Intent,
+    rail_intent: rf_win::popups::aim::Intent,
     preview_w: f32,
     /// The width of the row the preview pane floats over, when the last frame floated it (issue 3408).
     floating_preview_row: Option<f32>,
@@ -1348,7 +1348,7 @@ impl MainPlacement {
         let bounds = [f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height), max];
         let current_display = window.display(cx);
         let display = Workspace::hwnd(window)
-            .and_then(rf_win::dock::monitors::monitor_of_window)
+            .and_then(rf_win::popups::monitors::monitor_of_window)
             .and_then(|h| {
                 let on_monitor = |id| u64::from(id) == h as u64;
                 current_display.as_ref().filter(|d| on_monitor(d.id())).cloned()
@@ -1526,11 +1526,10 @@ pub fn show_settings(cx: &mut App) -> bool {
 fn come_to_front(window: &mut Window) {
     let hwnd = crate::look::window::hwnd_of(window);
     rf_win::window::reveal_workspace(hwnd);
-    if hwnd == 0 || rf_win::switcher::activate::activate(&mut rf_win::switcher::activate::Win32Ops, hwnd) == rf_win::switcher::activate::Outcome::Gone {
+    if hwnd == 0 || rf_win::programs::activate::activate(&mut rf_win::programs::activate::Win32Ops, hwnd) == rf_win::programs::activate::Outcome::Gone {
         window.activate_window();
     }
 }
-
 
 /// Whether `path` lives on drive `letter` (`E:\…`, `\\?\E:\…`).
 pub fn on_drive(path: &std::path::Path, letter: char) -> bool {
@@ -1660,7 +1659,6 @@ pub(crate) fn open_analyses(cx: &App) -> Vec<Entity<crate::disk_usage::DiskUsage
     }
     found
 }
-
 
 /// A transfer or a deletion is over: every pane (of any tab, of any window) that shows a folder it changed reads it again where the system's change
 /// notices can't be relied on, and so does the folder tree.
@@ -1851,7 +1849,7 @@ pub(crate) const WIN_E_PLACE: &str = "shell:MyComputerFolder";
 /// Where Win+E opens: the place File Explorer's own "Open File Explorer to" names (`Explorer\Advanced\LaunchTo`).
 pub(crate) fn win_e_place() -> &'static str {
     #[cfg(windows)]
-    let launch_to = windows_registry::CURRENT_USER.open(rf_core::desktop::virtuals::KEY_ADVANCED).and_then(|k| k.get_u32("LaunchTo")).ok();
+    let launch_to = windows_registry::CURRENT_USER.open(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced").and_then(|k| k.get_u32("LaunchTo")).ok();
     #[cfg(not(windows))]
     let launch_to = None;
     win_e_place_for(launch_to)
@@ -3024,7 +3022,7 @@ fn route_ipc_with_startup_folder(msg: String, ours: bool, startup_dir: Option<Pa
             continue;
         }
         let on_current = handle
-            .update(cx, |_, window, _| rf_win::switcher::source::launch_may_use(crate::look::window::hwnd_of(window)))
+            .update(cx, |_, window, _| rf_win::programs::source::launch_may_use(crate::look::window::hwnd_of(window)))
             .unwrap_or(false);
         if !on_current {
             continue;
@@ -3041,7 +3039,7 @@ fn route_ipc_with_startup_folder(msg: String, ours: bool, startup_dir: Option<Pa
                 // refused (issue 379). The switcher's way to the front tries harder and flashes the button at worst.
                 let hwnd = crate::look::window::hwnd_of(window);
                 rf_win::window::reveal_workspace(hwnd);
-                if hwnd == 0 || rf_win::switcher::activate::activate(&mut rf_win::switcher::activate::Win32Ops, hwnd) == rf_win::switcher::activate::Outcome::Gone {
+                if hwnd == 0 || rf_win::programs::activate::activate(&mut rf_win::programs::activate::Win32Ops, hwnd) == rf_win::programs::activate::Outcome::Gone {
                     window.activate_window();
                 }
             })
@@ -3074,7 +3072,7 @@ pub(crate) fn bring_forward_open_window(cx: &mut App) -> bool {
             .update(cx, |_, window, _| {
                 let hwnd = crate::look::window::hwnd_of(window);
                 rf_win::window::reveal_workspace(hwnd);
-                if hwnd == 0 || rf_win::switcher::activate::activate(&mut rf_win::switcher::activate::Win32Ops, hwnd) == rf_win::switcher::activate::Outcome::Gone {
+                if hwnd == 0 || rf_win::programs::activate::activate(&mut rf_win::programs::activate::Win32Ops, hwnd) == rf_win::programs::activate::Outcome::Gone {
                     window.activate_window();
                 }
             })
@@ -3084,28 +3082,6 @@ pub(crate) fn bring_forward_open_window(cx: &mut App) -> bool {
         }
     }
     false
-}
-
-/// A file shown in its folder, selected, in a new tab of the window the request came from (`from`). When that window is no file
-/// manager window (the Downloads window of its own), a window is picked as for any request ([`route_ipc`]). Call it OUTSIDE every
-/// window's update (deferred).
-///
-/// WHY (HyperDownload issue 1, twice: "Show in folder still opens a tab in a new window instead of opening a tab in the current
-/// window"). The button's handler runs inside its own window's update, and `route_ipc` updates the window it picks: the very
-/// window that was being updated could not be updated again, the loop found no other one, and a new window was made. So with one
-/// window open, which is the usual case, the button always opened a second one.
-pub fn show_in_folder_from(from: AnyWindowHandle, file: &Path, cx: &mut App) {
-    let (loc, select) = parse_launch(&format!("{SELECT_PREFIX}{}", file.display()));
-    let here = cx
-        .try_global::<OpenWorkspaces>()
-        .and_then(|g| g.0.iter().find(|(h, _)| *h == from).and_then(|(_, ws)| ws.upgrade()))
-        .filter(|ws| ws.read(cx).picker.is_none());
-    if let Some(ws) = here
-        && from.update(cx, |_, window, cx| ws.update(cx, |w, cx| w.open_tab_beside(loc, select, true, window, cx))).is_ok()
-    {
-        return;
-    }
-    route_ipc(format!("{SELECT_TAB_PREFIX}{}", file.display()), cx);
 }
 
 /// Puts a search at the front of the remembered ones (once, whatever its case; ten are kept).
@@ -3443,13 +3419,6 @@ mod new_tab_tests {
         assert_eq!(new_tab_start(true, Some(search)), Location::Path(PathBuf::from(r"C:\Work")));
     }
 
-    #[test]
-    fn a_new_tab_from_settings_or_the_recycle_bin_starts_at_home() {
-        // (issue 358: these are one tab per window, so asking for the same place again opened nothing)
-        assert_eq!(new_tab_start(true, Some(Location::Settings)), Location::Home);
-        assert_eq!(new_tab_start(true, Some(Location::RecycleBin)), Location::Home);
-        assert_eq!(new_tab_start(true, Some(Location::Downloads)), Location::Home);
-    }
 }
 
 /// The folder a tab's terminal button would open, if the tab has one: a real disk folder,
@@ -3899,7 +3868,7 @@ impl Workspace {
             rail_peek_from: 0.,
             rail_peek_since: std::time::Instant::now(),
             rail_hovering: false,
-            rail_intent: rf_win::dock::thin::Intent::default(),
+            rail_intent: rf_win::popups::aim::Intent::default(),
             preview_w: prefs.preview_width.clamp(PREVIEW_MIN, PREVIEW_MAX),
             floating_preview_row: None,
             preview_dock: preview_dock::Dock::new(prefs.preview_height),
@@ -8968,7 +8937,6 @@ impl Workspace {
         );
     }
 
-
     /// Right-click on the sidebar's Recycle Bin (discussion 1257): open it, bring the last deleted item back, or empty it, without
     /// opening it first. Both run on a background thread; emptying is asked by Windows, as from the bin's own button.
     fn recycle_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -9755,7 +9723,7 @@ impl Workspace {
                 revert_snapped_tab(snap, cx);
             }
             if let Some(hwnd) = popup_hwnd {
-                cx.spawn(async move |_, _| rf_win::dock::panel::hide(hwnd)).detach();
+                cx.spawn(async move |_, _| rf_win::popups::panel::hide(hwnd)).detach();
             }
             return;
         }
@@ -9765,7 +9733,7 @@ impl Workspace {
         // Over this window the release can still be another window's (issue 4266). The window under the pointer is found as the drag's
         // pill finds it (`show_tab_drag_popup`): at the pointer, leaving the pill out, without a message to any window.
         let on_top = if inside {
-            rf_win::dock::panel::cursor().map_or(0, |c| rf_win::window::root_window_at_screen_excluding(c.0, c.1, popup_hwnd.unwrap_or(0)))
+            rf_win::popups::panel::cursor().map_or(0, |c| rf_win::window::root_window_at_screen_excluding(c.0, c.1, popup_hwnd.unwrap_or(0)))
         } else {
             0
         };
@@ -9787,7 +9755,7 @@ impl Workspace {
                 revert_snapped_tab(snap, cx);
             }
             if let Some(hwnd) = popup_hwnd {
-                cx.spawn(async move |_, _| rf_win::dock::panel::hide(hwnd)).detach();
+                cx.spawn(async move |_, _| rf_win::popups::panel::hide(hwnd)).detach();
             }
             return;
         }
@@ -9799,7 +9767,7 @@ impl Workspace {
         // If the tab already snapped live into another window's tab bar, keep it there and just remove it from this window.
         if let Some(snap) = snapped {
             if let Some(hwnd) = popup_hwnd {
-                cx.spawn(async move |_, _| rf_win::dock::panel::hide(hwnd)).detach();
+                cx.spawn(async move |_, _| rf_win::popups::panel::hide(hwnd)).detach();
             }
             if self.tabs.len() <= 1 {
                 Self::hide_window(window);
@@ -9818,7 +9786,7 @@ impl Workspace {
         // Hide the drag popup and query WindowFromPoint outside the App borrow: both send synchronous Win32 messages to GPUI windows.
         cx.spawn_in(window, async move |this, cx| {
             if let Some(hwnd) = popup_hwnd {
-                rf_win::dock::panel::hide(hwnd);
+                rf_win::popups::panel::hide(hwnd);
             }
             let Some((under, at)) = rf_win::window::root_window_at(own, x, y) else { return };
             // over this window, the tab goes to the window found on top of it above, the one its pill was over: WindowFromPoint can find
@@ -11406,7 +11374,6 @@ impl Workspace {
         .detach();
     }
 
-
     fn sidebar_item(
         &self,
         id: ElementId,
@@ -11927,7 +11894,6 @@ impl Workspace {
             .child(item)
     }
 
-
     fn render_sidebar(&mut self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         // (the places' rows are recorded again as they are made, for the keyboard of Tab's round: see `sidebar_key`)
         self.sidebar_kb_rows.borrow_mut().clear();
@@ -12280,7 +12246,7 @@ impl Workspace {
             let mut folders: Vec<(String, rf_win::KnownFolder, places::Pinned)> =
                 self.places.read(cx).user_folders.iter().map(|(k, f)| (crate::i18n::td(&f.title), *k, f.clone())).collect();
             let turkish = crate::i18n::is_tr();
-            folders.sort_by(|(a, ..), (b, ..)| rf_win::dock::startlist::compare(a, b, turkish));
+            folders.sort_by(|(a, ..), (b, ..)| rf_win::programs::alphabet::compare(a, b, turkish));
             if !folders.is_empty() {
                 col = col.child(header(t!("Kullanıcı klasörleri")));
             }
@@ -13553,10 +13519,8 @@ fn reordered_sidebar_pins(
 
 #[cfg(test)]
 mod recycle_pin_order_tests {
-    use super::{recycle_drop_items, reordered_sidebar_pins, sidebar_bin_layout, SidebarBinLayout};
-    use crate::settings::SidebarRecyclePlace;
+    use super::{recycle_drop_items, reordered_sidebar_pins};
     use std::path::{Path, PathBuf};
-
 
     #[test]
     fn a_drop_on_the_bin_takes_local_items_only() {
@@ -13846,11 +13810,11 @@ impl Workspace {
     }
 
     /// One look at the pointer on the rail (`pos`: window coordinates): the full sidebar opens once it has kept within
-    /// `INTENT_SLACK` units of one place for `INTENT_MS` (`rf_win::dock::thin::Intent`, the Dock's rule).
+    /// `INTENT_SLACK` units of one place for `INTENT_MS` (`rf_win::popups::aim::Intent`, the Dock's rule).
     fn rail_intent_look(&mut self, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let s = window.scale_factor();
         let (x, y) = ((f32::from(pos.x) * s) as i32, (f32::from(pos.y) * s) as i32);
-        let slack = (rf_win::dock::thin::INTENT_SLACK * s).round() as i32;
+        let slack = (rf_win::popups::aim::INTENT_SLACK * s).round() as i32;
         if self.rail_intent.inside(rf_win::process_age_ms(), x, y, slack) {
             self.open_rail_peek(window, cx);
         }
@@ -13892,7 +13856,7 @@ fn rail_peek_time(opening: bool, elapsed: std::time::Duration) -> f32 {
 /// out. Out: a spring with a little swing past its place; in: the same curve with none.
 fn rail_peek_shown(from: f32, opening: bool, t: f32) -> f32 {
     let (to, bounce) = if opening { (1., RAIL_BOUNCE) } else { (0., 0.) };
-    from + (to - from) * rf_win::dock::spring::curve_with(t, bounce)
+    from + (to - from) * rf_win::popups::spring::curve_with(t, bounce)
 }
 
 fn rail_peek_width(full: f32, shown: f32) -> f32 {
@@ -17099,7 +17063,6 @@ mod tests {
         assert_eq!(tab_path_shown(r"\\synology\series\a very long folder name\episode", 300., &measure), r"\\synology\series\…\episode");
     }
 
-
     #[test]
     fn crumbs() {
         // the names are read on a worker in the app (FolderView::warm_labels); here the same call, first
@@ -18785,7 +18748,7 @@ fn should_probe_sidebar_path(path: &Path) -> bool {
 
 #[cfg(test)]
 mod picker_single_pane_tests {
-    use super::{Location, can_sort_or_filter, dual_pane_allowed, filter_button_enabled, organizer_can_run, search_button_tip, search_key_is_for_settings, should_probe_sidebar_path};
+    use super::{Location, dual_pane_allowed, organizer_can_run, search_button_tip, search_key_is_for_settings, should_probe_sidebar_path};
     use std::path::{Path, PathBuf};
 
     #[test]
@@ -18794,25 +18757,6 @@ mod picker_single_pane_tests {
         assert!(!dual_pane_allowed(true, false));
         assert!(!dual_pane_allowed(false, true));
         assert!(!dual_pane_allowed(true, true));
-    }
-
-    #[test]
-    fn shell_and_disk_folders_allow_sort_and_filter() {
-        let phone = Location::Shell { parsing: r"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\\?\usb#phone".into(), name: "Phone".into() };
-        assert!(can_sort_or_filter(&phone));
-        assert!(can_sort_or_filter(&Location::Path(PathBuf::from(r"C:\Photos"))));
-        assert!(can_sort_or_filter(&Location::Search { root: PathBuf::from(r"C:\Photos"), query: "jpg".into() }));
-        let from_home = Location::Search { root: PathBuf::new(), query: "jpg".into() };
-        assert!(can_sort_or_filter(&from_home), "a search started on Home (issue 8578)");
-        assert!(!can_sort_or_filter(&Location::Home));
-        assert!(!can_sort_or_filter(&Location::RecycleBin));
-        assert!(!can_sort_or_filter(&Location::Settings));
-        assert!(!can_sort_or_filter(&Location::Downloads));
-
-        assert!(!filter_button_enabled(false, &Location::Home));
-        assert!(filter_button_enabled(true, &Location::Home));
-        assert!(filter_button_enabled(false, &phone));
-        assert!(filter_button_enabled(false, &from_home));
     }
 
     /// Issue 1887: the toolbar's "Organize folder" is for a folder on the disk only.
@@ -18862,7 +18806,6 @@ mod picker_single_pane_tests {
         let r = tab_drag_popup_rect((500, 100), Point::new(px(160.), px(10.)), pill, 1.5);
         assert_eq!((r.left, r.top, r.right - r.left, r.bottom - r.top), (380, 85, 120, 51));
     }
-
 
     #[test]
     fn tab_bar_snap_hit_and_slot_cover_enter_hysteresis_and_pinned() {

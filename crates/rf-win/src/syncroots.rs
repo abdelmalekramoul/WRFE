@@ -70,7 +70,7 @@ fn resolve_resource(reference: &str) -> Option<String> {
 
 /// This account's sync roots that exist on the disk, in the registry's order.
 pub fn list() -> Vec<SyncRoot> {
-    let Some(sid) = crate::dock::startuser::current_sid() else { return Vec::new() };
+    let Some(sid) = crate::sid::current_sid() else { return Vec::new() };
     let Ok(root) = windows_registry::LOCAL_MACHINE.open(KEY) else { return Vec::new() };
     let Ok(ids) = root.keys() else { return Vec::new() };
     let classes = windows_registry::CLASSES_ROOT.open("CLSID").ok();
@@ -111,7 +111,7 @@ pub fn thumbnail_provider(path: &std::path::Path) -> Option<windows::core::GUID>
 
 /// This account's sync roots whose key names a registered thumbnail handler.
 fn roots_with_thumbnails() -> Vec<(PathBuf, windows::core::GUID)> {
-    let Some(sid) = crate::dock::startuser::current_sid() else { return Vec::new() };
+    let Some(sid) = crate::sid::current_sid() else { return Vec::new() };
     let Ok(root) = windows_registry::LOCAL_MACHINE.open(KEY) else { return Vec::new() };
     let Ok(ids) = root.keys() else { return Vec::new() };
     let mut out = Vec::new();
@@ -131,7 +131,7 @@ fn roots_with_thumbnails() -> Vec<(PathBuf, windows::core::GUID)> {
 /// The thumbnail handler that the packaged app `aumid` ("family!app") names in its manifest instead of the registry (issue 7306:
 /// UniFi Drive).
 fn package_thumbnails(aumid: &str) -> Option<windows::core::GUID> {
-    let dir = crate::dock::iconload::package_dir(crate::plm::family_of_aumid(aumid)?)?;
+    let dir = crate::programs::iconload::package_dir(crate::plm::family_of_aumid(aumid)?)?;
     manifest_thumbnails(&std::fs::read_to_string(dir.join("AppxManifest.xml")).ok()?)
 }
 

@@ -146,10 +146,10 @@ mod pin_label_tests {
     #[test]
     fn user_folders_are_in_the_order_of_their_names() {
         let mut fr = ["Bureau", "Téléchargements", "Documents", "Images", "Musique", "Vidéos"];
-        fr.sort_by(|a, b| rf_win::dock::startlist::compare(a, b, false));
+        fr.sort_by(|a, b| rf_win::programs::alphabet::compare(a, b, false));
         assert_eq!(fr, ["Bureau", "Documents", "Images", "Musique", "Téléchargements", "Vidéos"]);
         let mut tr = ["Masaüstü", "İndirilenler", "Belgeler", "Resimler", "Müzik", "Videolar"];
-        tr.sort_by(|a, b| rf_win::dock::startlist::compare(a, b, true));
+        tr.sort_by(|a, b| rf_win::programs::alphabet::compare(a, b, true));
         assert_eq!(tr, ["Belgeler", "İndirilenler", "Masaüstü", "Müzik", "Resimler", "Videolar"]);
     }
 }
@@ -1274,7 +1274,7 @@ impl Places {
     /// shortcut is written there. The list was read at the start and on F5 only, and the app stays open for days: Home showed the
     /// files of the morning in the evening (issue 341: "a gap of up to 10 hours between entries").
     fn watch_recent(&mut self, cx: &mut Context<Self>) {
-        let Some(dir) = rf_win::dock::startrecent::recent_dir() else { return };
+        let Some(dir) = rf_win::programs::recent::recent_dir() else { return };
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         self.recent_again = Some(tx.clone());
         // Downloads too: what arrives there is in the list, but writes nothing in Windows' Recent folder, so Home left open did not show it
@@ -1321,7 +1321,7 @@ impl Places {
                 let read = cx.background_spawn(async move {
                     let recent = recent_without(load_recent(RECENT_SHOWN, &filter), &removed);
                     rf_win::localized::warm(recent.iter().filter(|r| r.is_dir).flat_map(|r| crate::nav_touch::label_paths(&r.target)));
-                    (recent, rf_win::dock::startrecent::recent_tracking_on())
+                    (recent, rf_win::programs::recent::recent_tracking_on())
                 });
                 let (recent, tracking) = read.await;
                 let alive = this.update(cx, |p, cx| {
@@ -1372,7 +1372,7 @@ impl Places {
                 .background_spawn(async move {
                     let recent = recent_without(load_recent(RECENT_SHOWN, &filter), &removed);
                     rf_win::localized::warm(recent.iter().filter(|r| r.is_dir).flat_map(|r| crate::nav_touch::label_paths(&r.target)));
-                    (recent, rf_win::dock::startrecent::recent_tracking_on())
+                    (recent, rf_win::programs::recent::recent_tracking_on())
                 })
                 .await;
             let _ = this.update(cx, |p, cx| {
@@ -1470,7 +1470,7 @@ impl Places {
                 // the localized names the jump list and the Home view show for these folders are read here, on this thread: the
                 // drawing only looks in the cache (see rf_win::localized::label_if_known)
                 rf_win::localized::warm(recent.iter().filter(|r| r.is_dir).flat_map(|r| crate::nav_touch::label_paths(&r.target)));
-                Some((recent, rf_win::dock::startrecent::recent_tracking_on()))
+                Some((recent, rf_win::programs::recent::recent_tracking_on()))
             };
             let r = (recent, load_cloud_and_wsl());
             log::debug!("places: recent, cloud and WSL read in {} ms", began.elapsed().as_millis());
@@ -2344,7 +2344,7 @@ mod pins_follow_tests {
             ..Default::default()
         };
         let before = s.clone();
-        let mut delete = |s: &mut crate::settings::Settings, name: &str| {
+        let delete = |s: &mut crate::settings::Settings, name: &str| {
             let dropped = super::dropped_pins(s, &p(name)).expect("it is pinned");
             assert!(super::follow_in(s, &p(name), None));
             dropped

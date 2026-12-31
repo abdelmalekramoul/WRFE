@@ -7,7 +7,7 @@
 #![allow(dead_code)]
 
 use crate::t;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -76,10 +76,6 @@ impl HashPanel {
         };
         this.set_path(path, cx);
         this
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
     }
 
     /// Cancels the running computation (if any) and starts hashing `path`.

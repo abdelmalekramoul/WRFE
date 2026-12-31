@@ -20,7 +20,7 @@ type Vars = HashMap<String, (String, String)>;
 pub fn follow() {
     let Some(start) = fresh() else { return };
     let last = Mutex::new(start);
-    let watch = crate::desktop::regnotify::watch_hive_keys(
+    let watch = crate::regnotify::watch_hive_keys(
         &[(HKEY_CURRENT_USER, "Environment"), (HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")],
         false,
         Arc::new(move |_| {

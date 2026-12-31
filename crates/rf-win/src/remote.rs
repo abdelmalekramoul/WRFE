@@ -105,16 +105,6 @@ pub fn download_checked(url: &str, is_dir: bool, dest_dir: &Path, stop: &dyn Fn(
     }
 }
 
-/// Uploads a local file into the remote folder `dir_url`.
-pub fn upload(local: &Path, dir_url: &str) -> std::io::Result<()> {
-    if is_sftp(dir_url) { sftp::upload(local, dir_url) } else { ftp::upload(local, dir_url) }
-}
-
-/// Uploads a local file or folder, with all it holds, into the remote folder `dir_url`.
-pub fn upload_tree(local: &Path, dir_url: &str) -> std::io::Result<()> {
-    if is_sftp(dir_url) { sftp::upload_tree(local, dir_url) } else { ftp::upload_tree(local, dir_url) }
-}
-
 /// [`upload_tree`] under the name `name`, a plain name in `dir_url`: a copy kept beside an item of the same name there.
 pub fn upload_tree_as(local: &Path, dir_url: &str, name: &str) -> std::io::Result<()> {
     if is_sftp(dir_url) { sftp::upload_tree_as(local, dir_url, name) } else { ftp::upload_tree_as(local, dir_url, name) }

@@ -94,11 +94,6 @@ impl View {
         self.at(self.w / 2. + (x - PREVIEW_W / 2.) * self.k, y, w, h, color)
     }
 
-    /// `x` as it is in the narrow preview, kept as far from the right edge.
-    fn right(self, x: f32, y: f32, w: f32, h: f32, color: Hsla) -> AnyElement {
-        self.at(self.w - (PREVIEW_W - x) * self.k, y, w, h, color)
-    }
-
     /// From one edge to the other, `inset` away from both.
     fn wide(self, inset: f32, y: f32, h: f32, color: Hsla) -> AnyElement {
         let i = inset * self.k;
@@ -222,11 +217,6 @@ fn bar(left: f32, top: f32, w: f32, h: f32, color: Hsla) -> AnyElement {
     div().absolute().left(px(left)).top(px(top)).w(px(w)).h(px(h)).rounded(px(2.)).bg(color).into_any_element()
 }
 
-/// The screen behind the Dock's previews: the theme's own background, a window in it.
-fn screen(p: &Palette) -> gpui::Div {
-    frame(p.hover, p.border)
-}
-
 /// Theme: a window in each look; "Same as Windows" half light, half dark.
 pub(crate) fn theme_preview(p: &Palette, v: View, theme: crate::settings::ThemePref) -> AnyElement {
     use crate::settings::ThemePref;
@@ -254,9 +244,6 @@ pub(crate) fn theme_preview(p: &Palette, v: View, theme: crate::settings::ThemeP
     };
     frame(light, p.border).child(body).into_any_element()
 }
-
-
-
 
 /// A preview that is the choice's icon (Space opens: three programs, nothing to draw of them).
 pub(crate) fn icon_preview(p: &Palette, ic: L) -> AnyElement {

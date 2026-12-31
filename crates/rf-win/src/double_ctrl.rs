@@ -30,7 +30,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_HOTKEY, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER,
 };
 
-use crate::switcher::hook::{Handshake, post_quit};
+use crate::hook_thread::{Handshake, post_quit};
 
 /// A press held longer than this is no tap: Ctrl held while deciding what to click, or while the wheel zooms.
 const HOLD_MS: u32 = 300;
@@ -153,7 +153,7 @@ impl Listener {
             .name("rf-double-ctrl".into())
             .spawn(move || {
                 // (a hook that answers late holds up the keys of every hook after it in the chain)
-                crate::switcher::hook::hook_thread_priority();
+                crate::hook_thread::hook_thread_priority();
                 let install = || unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), None, 0) };
                 let Ok(mut hook) = install() else { return };
                 // the thread's queue exists before its id is handed out: a WM_QUIT posted at once is not lost

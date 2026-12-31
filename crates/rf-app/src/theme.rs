@@ -127,7 +127,7 @@ pub fn follow_system_accent(cx: &mut App) {
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
     #[cfg(target_os = "linux")]
     let wal_tx = tx.clone();
-    let watch = rf_win::desktop::regnotify::watch_keys_with(
+    let watch = rf_win::regnotify::watch_keys_with(
         &[r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent"],
         false,
         std::sync::Arc::new(move |_| {

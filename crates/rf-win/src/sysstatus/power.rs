@@ -110,10 +110,6 @@ fn energy_saver_from(setting: &GUID, data: &[u8]) -> Option<bool> {
 
 static HUB: OnceLock<Hub<BatterySnapshot>> = OnceLock::new();
 
-fn hub() -> &'static Hub<BatterySnapshot> {
-    HUB.get_or_init(Hub::new)
-}
-
 struct Reg {
     count: usize,
     handles: Vec<isize>,
@@ -176,21 +172,6 @@ const SETTINGS: [GUID; 4] = [
 
 /// The notification flag for "the recipient is a callback" (`DEVICE_NOTIFY_CALLBACK`).
 const DEVICE_NOTIFY_CALLBACK: u32 = 2;
-
-/// Follows the battery: `callback` is told the reading when the percentage, the power source or battery saver changes (from a thread
-/// of Windows'). Not called at once unless another follower already started it: [`read`] is cheap, the caller reads first.
-/// Registers nothing on a machine without a battery. Multiple callers share one set of Windows notifications.
-pub fn subscribe(callback: impl Fn(BatterySnapshot) + Send + Sync + 'static) -> Subscription {
-    if !read().present {
-        return Subscription::new(|| {});
-    }
-    let sub = hub().subscribe(move |b| callback(*b));
-    let watch = watch_energy_saver();
-    Subscription::new(move || {
-        drop(sub);
-        drop(watch);
-    })
-}
 
 /// Windows 11 can save energy even on a desktop with no battery. Share the dock's notifications.
 pub fn watch_energy_saver() -> Subscription {
@@ -317,37 +298,6 @@ mod tests {
         assert_eq!(energy_saver_from(&ENERGY_SAVER_STATUS, &0u32.to_le_bytes()), Some(false));
         assert_eq!(energy_saver_from(&ENERGY_SAVER_STATUS, &[1]), None, "too short to read");
         assert_eq!(energy_saver_from(&SETTINGS[0], &1u32.to_le_bytes()), None, "the percentage, not energy saver");
-    }
-
-    #[test]
-    fn multiple_followers_receive_updates_until_their_own_subscription_drops() {
-        use std::sync::Arc;
-        use std::sync::atomic::{AtomicUsize, Ordering};
-
-        let hub = Hub::<BatterySnapshot>::new();
-        let first_hits = Arc::new(AtomicUsize::new(0));
-        let second_hits = Arc::new(AtomicUsize::new(0));
-        let f1 = first_hits.clone();
-        let f2 = second_hits.clone();
-
-        let s1 = hub.subscribe(move |_| {
-            f1.fetch_add(1, Ordering::SeqCst);
-        });
-        let s2 = hub.subscribe(move |_| {
-            f2.fetch_add(1, Ordering::SeqCst);
-        });
-        hub.publish(from_status(1, 9, 80, 0, u32::MAX));
-        assert_eq!(first_hits.load(Ordering::SeqCst), 1);
-        assert_eq!(second_hits.load(Ordering::SeqCst), 1);
-
-        drop(s2);
-        hub.publish(from_status(0, 1, 79, 0, 7200));
-        assert_eq!(first_hits.load(Ordering::SeqCst), 2, "the remaining follower still hears changes");
-        assert_eq!(second_hits.load(Ordering::SeqCst), 1);
-        drop(s1);
-
-        hub.clear();
-        assert_eq!(hub.latest(), None, "clearing drops stale cached snapshots once nobody listens");
     }
 
     #[test]

@@ -181,9 +181,6 @@ impl Theme {
         !self.dark.is_empty() && !self.light.is_empty()
     }
 
-    pub fn has_overrides(&self) -> bool {
-        !self.dark.is_empty() || !self.light.is_empty() || self.font.is_some() || self.text_percent.is_some() || self.file_colors.len() > 0
-    }
 }
 
 /// Invalid overrides are independent: keep the rest of the theme.
@@ -312,11 +309,6 @@ pub fn parse_hex(s: &str) -> Option<Hsla> {
     }
 }
 
-#[cfg(windows)]
-pub fn popup_card(dark: bool) -> Option<Hsla> {
-    CURRENT.read().ok()?.as_ref()?.cards[usize::from(dark)]
-}
-
 /// Puts the theme's colours over a palette (its dark or light set, as the palette is).
 pub fn apply(p: &mut Palette) {
     let Some(t) = current() else { return };
@@ -425,38 +417,6 @@ fn pick_icon(icons: &HashMap<String, PathBuf>, is_dir: bool, ext: &str, own_pict
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn font_and_size_are_independent_of_the_palette() {
-        let t = parse("font = '  Inal Sans  '\ntext_percent = 112\n[dark]\ntext = '#FFFFFF'").unwrap();
-        assert_eq!(t.font.as_deref(), Some("Inal Sans"));
-        assert_eq!(t.text_percent, Some(112));
-        assert_eq!(t.dark.len(), 1);
-        assert!(parse("font = 'Segoe UI'").unwrap().has_overrides());
-        for size in [75, 100, 125] {
-            let t = parse(&format!("text_percent = {size}")).unwrap();
-            assert_eq!(t.text_percent, Some(size));
-            assert!(t.font.is_none() && t.has_overrides());
-        }
-    }
-
-    #[test]
-    fn invalid_type_settings_do_not_discard_valid_overrides() {
-        for size in ["74", "126", "-1", "65536", "100.5", "'112'"] {
-            let t = parse(&format!("font = 'Arial'\ntext_percent = {size}")).unwrap();
-            assert_eq!(t.font.as_deref(), Some("Arial"));
-            assert_eq!(t.text_percent, None);
-        }
-        for font in ["'  '", "false", "42", r#""a\nb""#] {
-            let t = parse(&format!("font = {font}\ntext_percent = 93\n[light]\ntext = '#101010'")).unwrap();
-            assert!(t.font.is_none());
-            assert_eq!(t.text_percent, Some(93));
-            assert_eq!(t.light.len(), 1);
-        }
-        assert!(!parse("font = ''\ntext_percent = 0").unwrap().has_overrides());
-        let plain = parse("[dark]\ntext = '#FFFFFF'").unwrap();
-        assert!(plain.font.is_none() && plain.text_percent.is_none());
-    }
 
     #[test]
     fn a_missing_theme_font_leaves_the_personal_font_in_use() {

@@ -49,7 +49,7 @@ pub fn grant_read(dir: &Path) -> Outcome {
     use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
     use windows::core::{PCWSTR, w};
 
-    let Some(sid) = crate::dock::startuser::current_sid() else { return Outcome::Failed };
+    let Some(sid) = crate::sid::current_sid() else { return Outcome::Failed };
     let Some(args) = icacls_args(dir, &sid) else { return Outcome::Failed };
     let mut sys = [0u16; 260];
     let n = unsafe { GetSystemDirectoryW(Some(&mut sys)) } as usize;

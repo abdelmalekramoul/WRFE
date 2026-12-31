@@ -186,7 +186,7 @@ fn read_packages() -> Vec<Declared> {
         // classic menu until 1.1.5 asked it with CMF_ASYNCVERBSTATE, as Explorer does, which leaves them out of it.
         let manifest = std::fs::read_to_string(Path::new(&root).join("AppxManifest.xml"))
             .ok()
-            .or_else(|| crate::dock::iconload::package_path(&full).and_then(|p| std::fs::read_to_string(p.join("AppxManifest.xml")).ok()));
+            .or_else(|| crate::programs::iconload::package_path(&full).and_then(|p| std::fs::read_to_string(p.join("AppxManifest.xml")).ok()));
         let Some(xml) = manifest else { continue };
         if !xml.contains("windows.fileExplorerContextMenus") {
             continue;
@@ -290,12 +290,12 @@ fn resolve_mrt_asset(path: &Path, want_px: u32) -> Option<PathBuf> {
     for entry in entries.flatten() {
         let p = entry.path();
         let Some(name) = p.file_name().and_then(|n| n.to_str()) else { continue };
-        if let Some(v) = crate::dock::iconpick::parse_asset(name, stem, ext, 44) {
+        if let Some(v) = crate::programs::iconpick::parse_asset(name, stem, ext, 44) {
             files.push(p);
             variants.push(v);
         }
     }
-    let best = crate::dock::iconpick::choose_asset(&variants, want_px)?;
+    let best = crate::programs::iconpick::choose_asset(&variants, want_px)?;
     files.into_iter().nth(best)
 }
 
@@ -358,7 +358,7 @@ fn decode_raster(path: &Path, size: u32) -> Option<crate::thumbs::Bgra> {
     for px in data.chunks_exact_mut(4) {
         px.swap(0, 2);
     }
-    Some(crate::dock::icons::fit_square(&crate::thumbs::Bgra { width, height, data }, size))
+    Some(crate::programs::icons::fit_square(&crate::thumbs::Bgra { width, height, data }, size))
 }
 
 fn decode_svg(path: &Path, size: u32) -> Option<crate::thumbs::Bgra> {
@@ -383,7 +383,7 @@ fn decode_svg(path: &Path, size: u32) -> Option<crate::thumbs::Bgra> {
         }
         px.swap(0, 2);
     }
-    Some(crate::dock::icons::fit_square(&crate::thumbs::Bgra { width: pw, height: ph, data }, size))
+    Some(crate::programs::icons::fit_square(&crate::thumbs::Bgra { width: pw, height: ph, data }, size))
 }
 
 /// Loads a packaged command's icon as a `size` x `size` straight-alpha BGRA image (issue 397).
@@ -397,12 +397,12 @@ pub fn load_icon(spec: &IconSpec, size: u32) -> Option<crate::thumbs::Bgra> {
     let size = size.clamp(16, 256);
     let ext = spec.path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if let Some(index) = spec.index {
-        if let Some(bgra) = crate::dock::icons::extract_resource(&spec.path, index, size) {
-            return Some(crate::dock::icons::fit_square(&bgra, size));
+        if let Some(bgra) = crate::programs::icons::extract_resource(&spec.path, index, size) {
+            return Some(crate::programs::icons::fit_square(&bgra, size));
         }
         if matches!(ext.as_str(), "exe" | "ico") {
-            if let Some(bgra) = crate::dock::icons::extract_resource(&spec.path, 0, size) {
-                return Some(crate::dock::icons::fit_square(&bgra, size));
+            if let Some(bgra) = crate::programs::icons::extract_resource(&spec.path, 0, size) {
+                return Some(crate::programs::icons::fit_square(&bgra, size));
             }
         }
         return None;
@@ -410,13 +410,13 @@ pub fn load_icon(spec: &IconSpec, size: u32) -> Option<crate::thumbs::Bgra> {
     match ext.as_str() {
         "svg" => decode_svg(&spec.path, size),
         "png" | "jpg" | "jpeg" | "bmp" | "webp" | "gif" | "tif" | "tiff" => decode_raster(&spec.path, size),
-        "ico" => crate::dock::icons::extract_resource(&spec.path, 0, size)
-            .map(|b| crate::dock::icons::fit_square(&b, size))
+        "ico" => crate::programs::icons::extract_resource(&spec.path, 0, size)
+            .map(|b| crate::programs::icons::fit_square(&b, size))
             .or_else(|| decode_raster(&spec.path, size)),
-        "dll" | "mun" => crate::dock::icons::extract_resource(&spec.path, 0, size)
-            .map(|b| crate::dock::icons::fit_square(&b, size)),
-        "exe" => crate::dock::icons::extract_resource(&spec.path, 0, size)
-            .map(|b| crate::dock::icons::fit_square(&b, size))
+        "dll" | "mun" => crate::programs::icons::extract_resource(&spec.path, 0, size)
+            .map(|b| crate::programs::icons::fit_square(&b, size)),
+        "exe" => crate::programs::icons::extract_resource(&spec.path, 0, size)
+            .map(|b| crate::programs::icons::fit_square(&b, size))
             .or_else(|| crate::thumbs::get_image(&spec.path, size, crate::thumbs::Kind::Icon).ok()),
         _ => crate::thumbs::get_image(&spec.path, size, crate::thumbs::Kind::Icon).ok(),
     }

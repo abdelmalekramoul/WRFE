@@ -697,11 +697,6 @@ fn collect_cached(p: &Palette, s: &Settings, cx: &mut App) -> Vec<Found> {
 
 const COLLECTED_FOR: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// Something a page looked up in the background arrived (which add-ons are installed): the search lists the rows again.
-pub(crate) fn pages_changed(cx: &mut App) {
-    ui(cx).collected_cache = None;
-}
-
 /// Every setting of every page: the pages are built once with the builders noting their texts.
 fn collect(p: &Palette, s: &Settings, cx: &mut App) -> Vec<Found> {
     COLLECT.with(|c| *c.borrow_mut() = Some(Vec::new()));
@@ -854,7 +849,6 @@ pub fn page_from_arg(name: &str) -> Page {
     }
 }
 
-
 /// Opens what a `--settings=<address>#<id>` argument names (design 4.13): the row's own page when the id names a known row (its
 /// title is marked at the next draw), else the address's page; `--settings=` alone leaves Settings where it was last (4.2).
 pub fn open_link(arg: &str, cx: &mut App) {
@@ -906,7 +900,6 @@ fn mark_link(p: &Palette, window: &mut Window, cx: &mut App) {
 pub fn open_page(page: Page, cx: &mut App) {
     open_place(nav::from_old(page), cx);
 }
-
 
 /// Opens a place of Settings. A category opens its first sub-page (there is no list of cards, design 6.5).
 /// Puts a filter chip on or takes it off (M29); `page`: the Changed view of that page alone.
@@ -994,7 +987,6 @@ fn address_of(sub: Sub) -> String {
         .find(|p| nav::drawn_on(**p) == sub)
         .map_or_else(|| format!("{}/{}", nav::arg_of_cat(nav::cat_of(sub)), nav::arg_of(sub)), |p| p.address().to_string())
 }
-
 
 /// Whether Settings shows a page (else the search's results): no query, or a result picked for this very query.
 fn shows_page(query: &str, result_for: Option<&str>) -> bool {
@@ -1449,18 +1441,6 @@ pub(crate) fn shell(p: &Palette) -> Div {
 pub(crate) fn card(p: &Palette, icon: L, title: &str, desc: Option<&str>, control: AnyElement) -> AnyElement {
     shell(p)
         .child(card_body(p, icon, title.to_string().into(), desc.map(|d| d.to_string().into()), Some(control)))
-        .into_any_element()
-}
-
-/// A [`card`] whose text is steps to follow: all of it stands under the row, none of it behind "More" (Discord 2026-12-28: someone
-/// pressed the browser's button and never saw what to do next). A line break begins a new line.
-pub(crate) fn steps_card(p: &Palette, icon: L, title: &str, steps: &str, control: AnyElement) -> AnyElement {
-    note_setting(title, Some(steps));
-    let title = SharedString::from(title.to_string());
-    let lines = steps.lines().map(|l| div().whitespace_normal().child(l.to_string()));
-    shell(p)
-        .child(card_body_linked(p, icon, title.clone(), title, Vec::new(), false, None, Some(control)))
-        .child(v_flex().px(space::LG).pb(space::MD).gap(space::XXS).text_sm().text_color(p.text_secondary).children(lines))
         .into_any_element()
 }
 
@@ -1992,7 +1972,6 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
     use rf_ui::input::InputState;
     mark_link(p, window, cx);
     let at = ui(cx).at;
-    let page = at.sub.and_then(old_page_of);
     PAGE_SCROLL.with(|h| *h.borrow_mut() = Some(scroll.clone()));
     if at.sub == Some(Sub::Shortcuts) && ui(cx).shortcut_box.is_none() {
         // (the shortcut list's filter box is an input too)
@@ -2596,17 +2575,6 @@ fn confirm_reset_all(window: &mut Window, cx: &mut App) {
     );
 }
 
-/// The Turkish sources of where a sub-page is: its category and, when the category has more than one page, the page's name (as
-/// [`path_text`] shows them), for a row's "Copy path", which also gives them in English.
-pub(crate) fn path_sources(sub: Sub) -> Vec<&'static str> {
-    let info = nav::info(sub);
-    let mut out: Vec<&'static str> = nav::CATS.iter().find(|c| c.0 == info.cat).map(|c| c.2).into_iter().collect();
-    if nav::subs(info.cat).len() > 1 {
-        out.push(info.shown_name());
-    }
-    out
-}
-
 /// "Dosyalar › Arşivler": where a sub-page is, for a search result.
 pub(crate) fn path_text(sub: Sub) -> String {
     let info = nav::info(sub);
@@ -2860,9 +2828,6 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
     cards
 }
 
-
-
-
 /// Where a folder opened from outside goes (`launch_in_new_window`), first on Tabs and windows › Opening folders and windows (design
 /// 1.5.1). It was a switch in the Tabs part ("Open folders from other programs in a new window") that people asking on Discord and
 /// GitHub could not find, then a card at the top of General.
@@ -2896,11 +2861,6 @@ fn reuse_window_card(p: &Palette, s: &Settings) -> AnyElement {
         sw("reuse-window", p, s.reuse_window_on_launch, |s, v| s.reuse_window_on_launch = v),
     )
 }
-
-
-
-
-
 
 fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     #[cfg(not(target_os = "linux"))]
@@ -3588,9 +3548,6 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         ));
     v
 }
-
-
-
 
 /// Background tint presets (Files' "Background color").
 const TINTS: [(&str, u32); 15] = [
@@ -4400,44 +4357,6 @@ pub(crate) fn slider_with_default(spec: SliderSpec, default: Option<SliderDefaul
     .into_any_element()
 }
 
-/// A non-interactive visual-only slider (same track & thumb as [`slider_with_default`], dimmed and frozen so it cannot be dragged or focused).
-#[cfg(windows)]
-pub(crate) fn slider_frozen(p: &Palette, value: u8, max: u8) -> AnyElement {
-    let frac = if max == 0 { 0.0 } else { (value.min(max) as f32) / (max as f32) };
-    div()
-        .relative()
-        .w(px(SLIDER_W))
-        .h(px(24.))
-        .flex_shrink_0()
-        .opacity(0.42)
-        .child(
-            div()
-                .absolute()
-                .left(px(THUMB / 2.0))
-                .right(px(THUMB / 2.0))
-                .top(px(10.))
-                .h(px(4.))
-                .rounded_full()
-                .bg(p.pressed)
-                .child(crate::rtl::from_the_left(div()).h_full().rounded_full().bg(p.text_secondary).w(relative(frac))),
-        )
-        .child(
-            div().absolute().top(px(3.)).left_0().right(px(THUMB)).h(px(THUMB)).child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left(relative(frac))
-                    .size(px(THUMB))
-                    .rounded_full()
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .child(div().m(px(4.)).size(px(8.)).rounded_full().bg(p.text_secondary)),
-            ),
-        )
-        .into_any_element()
-}
-
 /// Whether the slider `id` is the one being dragged right now (for the lens thumb). A flag left by a drag that ended without its mouse-up
 /// is cleared here.
 pub(crate) fn slider_dragged(cx: &App, id: usize) -> bool {
@@ -4514,9 +4433,6 @@ fn hyperglass_card(p: &Palette, s: &Settings, unused: Option<&'static str>, cx: 
         cx,
     )
 }
-
-
-
 
 /// "Desktop selection fade": how long the desktop selection rectangle takes to fade after the button comes up.
 /// The default is KDE Kirigami's short duration (100 ms), as Plasma's rubber band uses; 0 is gone at once.
@@ -7493,7 +7409,7 @@ fn shortcut_group(action: &str) -> Option<usize> {
 #[cfg(test)]
 mod input_tests {
     // (explicit names: a glob would bring in the toolkit's `test` attribute)
-    use super::{CtrlWheel, SHORTCUT_GROUPS, Settings, shortcut_group};
+    use super::{SHORTCUT_GROUPS, shortcut_group};
 
     /// A speed written in settings.toml by hand has a name in the list too, in its place by size; the others stay as they are.
     #[test]
@@ -7514,8 +7430,6 @@ mod input_tests {
     }
 
 }
-
-
 
 /// Keyboard and mouse › Shortcuts in WRFE, and Shortcuts everywhere (design 1.9.1 and 1.9.2, M20). WHY two pages: the keys that
 /// work only in a WRFE window were one grid with the system-wide ones (Win+V, Win+., the USB key) beside it, and the
@@ -7609,7 +7523,6 @@ fn actions(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     ));
     v
 }
-
 
 fn tags(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     let defs = cx.global::<crate::tags::Tags>().0.defs.clone();
@@ -8385,8 +8298,6 @@ impl SpaceOpens {
     }
 }
 
-
-
 /// DirectLook (Hızlı Bakış, ayrı program) ayarları.
 fn look(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     use crate::settings::{LookBackdrop, LookImageTheme};
@@ -8764,7 +8675,6 @@ mod ext_tests {
         assert_eq!(&shown[..at], "Üç… ");
         assert_eq!(&shown[at..], "Devamı");
     }
-
 
     #[test]
     fn extension_lists_are_normalized() {
@@ -9384,21 +9294,6 @@ pub(crate) fn open_url(url: &'static str) {
         let _ = rf_win::shell::open(std::path::Path::new(url));
     });
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /// Shows or hides a section of the Home page (`Settings::home_hidden`).
 fn show_home_section(s: &mut Settings, key: &str, show: bool) {
@@ -10048,8 +9943,6 @@ mod hyperglass_tests {
         assert!(crate::tags::own_tag_color(0xF7630C));
     }
 
-
-
     #[test]
     fn a_narrow_pane_gets_the_strip_of_icons_and_a_readable_column() {
         assert!(!super::nav_is_strip(0.0), "a pane that was not measured yet gets the full list");
@@ -10092,28 +9985,6 @@ mod hyperglass_tests {
         }
         // a box too small to hold the thumb does not divide by zero
         assert_eq!(slider_value_at(5.0, 0.0, 0.0, THUMB), 0);
-    }
-
-    /// A double click on a slider puts the default back wherever the pointer is; a slider that knows none, and one click, keep to the
-    /// pointer. And each slider's default is one of its own steps, so what comes back is the default and not the step beside it.
-    #[test]
-    fn a_double_click_puts_a_slider_back_to_its_default() {
-        use super::{BlurKnob, SnowKnob, slider_press};
-        assert_eq!(slider_press(70, 1, Some(4)), (70, false));
-        assert_eq!(slider_press(70, 2, Some(4)), (4, true));
-        assert_eq!(slider_press(70, 3, Some(4)), (4, true));
-        assert_eq!(slider_press(70, 2, None), (70, false));
-        let d = crate::settings::Settings::default();
-        for knob in SnowKnob::ALL {
-            let (lo, hi, step) = knob.range();
-            let v = knob.get(&d);
-            assert!((lo..=hi).contains(&v) && (v - lo) % step == 0, "{}: {v} is between two steps", knob.title());
-        }
-        for knob in BlurKnob::ALL {
-            let (lo, hi) = knob.range();
-            assert!((lo..=hi).contains(&knob.get(&d)));
-        }
-        assert_eq!(crate::settings::selection_fade_ms(&d) % 25, 0);
     }
 
     #[test]

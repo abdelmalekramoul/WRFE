@@ -343,9 +343,9 @@ pub(crate) fn open_saved_window(saved: restart_windows::SavedWindow, cx: &mut Ap
 /// nothing (issue 367: "when an instance is already open, pressing Win + E spawns an additional window without giving it focus").
 /// A second process started by Explorer does not have this trouble: it hands its right to come forward to the first
 /// (`rf_win::handover`). Here the window is taken to the front with the sequence the Dock's window switcher uses
-/// (`rf_win::switcher::activate`): the plain call, then the thread-input route, and a flash of its taskbar button when Windows
+/// (`rf_win::programs::activate`): the plain call, then the thread-input route, and a flash of its taskbar button when Windows
 /// still refuses. No key is sent.
-pub fn open_main_window_in_front(start: Option<Location>, cx: &mut App) -> Option<rf_win::switcher::activate::Outcome> {
+pub fn open_main_window_in_front(start: Option<Location>, cx: &mut App) -> Option<rf_win::programs::activate::Outcome> {
     open_main_window_in_front_at(start, None, cx)
 }
 
@@ -355,7 +355,7 @@ pub fn open_main_window_in_front_at(
     start: Option<Location>,
     bounds: Option<WindowBounds>,
     cx: &mut App,
-) -> Option<rf_win::switcher::activate::Outcome> {
+) -> Option<rf_win::programs::activate::Outcome> {
     open_main_window_in_front_with_start(start.into(), bounds, cx)
 }
 
@@ -363,7 +363,7 @@ fn open_main_window_in_front_with_start(
     start: workspace::WindowStart,
     bounds: Option<WindowBounds>,
     cx: &mut App,
-) -> Option<rf_win::switcher::activate::Outcome> {
+) -> Option<rf_win::programs::activate::Outcome> {
     let (handle, ws) = open_main_window_handle(start, None, bounds, cx)?;
     if cfg!(target_os = "linux") {
         // Linux has no Win32 HWND (hwnd_of is 0): returning None here made the second launch's hand-over
@@ -373,10 +373,10 @@ fn open_main_window_in_front_with_start(
             window.activate_window();
             window.on_next_frame(move |window, cx| ws.update(cx, |ws, cx| ws.focus_active(window, cx)));
         });
-        return Some(rf_win::switcher::activate::Outcome::Gone);
+        return Some(rf_win::programs::activate::Outcome::Gone);
     }
     let hwnd = handle.update(cx, |_, window, _| look::window::hwnd_of(window)).ok().filter(|h| *h != 0)?;
-    let outcome = rf_win::switcher::activate::activate(&mut rf_win::switcher::activate::Win32Ops, hwnd);
+    let outcome = rf_win::programs::activate::activate(&mut rf_win::programs::activate::Win32Ops, hwnd);
     let _ = handle.update(cx, |_, window, _| {
         let ws = ws.clone();
         // Once the first frame draws (and any closing context-menu popup finishes destroying on the
@@ -385,7 +385,7 @@ fn open_main_window_in_front_with_start(
         window.on_next_frame(move |window, cx| {
             let hwnd = look::window::hwnd_of(window);
             if hwnd != 0 && !rf_win::window::is_foreground(hwnd) && rf_win::window::app_in_front() {
-                rf_win::switcher::activate::activate(&mut rf_win::switcher::activate::Win32Ops, hwnd);
+                rf_win::programs::activate::activate(&mut rf_win::programs::activate::Win32Ops, hwnd);
             }
             ws.update(cx, |ws, cx| ws.focus_active(window, cx));
         });
@@ -433,7 +433,6 @@ fn open_main_window_handle(
     }
     #[cfg(target_os = "linux")]
     let again = ipc.is_none().then(|| (start.clone(), bounds));
-    let no_session = matches!(start, workspace::WindowStart::WithoutSession);
     // (the glass's graphics device is made while the window is: it is most of what a window with the glass waits for)
     if settings::glass_available() && cx.global::<settings::Settings>().backdrop_in_use() == settings::BackdropPref::Glass {
         rf_win::glass::warm();
@@ -1165,12 +1164,6 @@ pub fn main() {
         look::app::main();
         return;
     }
-    // `--delete-shared-desktop <path>...`: the elevated copy that deletes items of the Public Desktop after Windows' administrator
-    // prompt, and nothing else: before the wait for an older copy and every other start-up step (see rf_win::desktop::shared_delete)
-    if std::env::args().nth(1).as_deref() == Some(rf_win::desktop::shared_delete::ARG) {
-        let rest: Vec<String> = std::env::args().skip(2).collect();
-        std::process::exit(rf_win::desktop::shared_delete::helper_main(&rest));
-    }
     // `--dialog-jump <window> <folder>`: takes another program's Open / Save window to a folder and ends (rf_win::dialog_jump::go).
     // Before the wait for an older copy: the window is on the screen and the user looks at it
     #[cfg(windows)]
@@ -1423,12 +1416,6 @@ pub fn main() {
         }
     }
     // Cache the registry state for the settings page (read once, off the hot path).
-    // A picker started for another app's Open/Save (--pick) only reads: whichever WRFE.exe
-    // the dialog DLL started (a test build too) must not re-point the user's registrations.
-    // (nor from a portable copy while the installed one is there: those registrations are the installed copy's, discussion 1208)
-    let portable_beside_installed = rf_win::portable::data_dir().is_some()
-        && std::env::var_os("LOCALAPPDATA").is_some_and(|d| std::path::Path::new(&d).join(r"WRFE\current\WRFE.exe").is_file());
-    let registers = pick.is_none() && std::env::var_os("WRFE_CONFIG_DIR").is_none() && !portable_beside_installed;
     let _ = std::thread::Builder::new().name("rf-start-checks".into()).spawn(move || {
         // copies opened/copied out of archives days ago, and drops from archivers a transfer never finished with
         crate::archive_view::clean_temp();

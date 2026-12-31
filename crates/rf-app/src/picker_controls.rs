@@ -51,10 +51,6 @@ impl Values {
         self.done.borrow_mut().insert(c.id, Done { rev: c.rev, on, chosen });
     }
 
-    /// Whether the keyboard is in one of the app's edit boxes.
-    pub fn focused(&self, window: &Window, cx: &App) -> bool {
-        self.edits.borrow().values().any(|e| e.input.read(cx).focus_handle(cx).is_focused(window))
-    }
 }
 
 /// A label without the marks of its access key: "&Read only" is "Read only", "Save && close" is "Save & close".
@@ -340,7 +336,9 @@ pub fn beside(s: &Rc<PickSession>, p: &Palette, cx: &mut Context<Workspace>) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    // (not `super::*`: gpui's `test` macro would shadow the built-in one)
+    use super::{Values, arrow, plain};
+    use wrfe_dialog::proto::{Control, Item, Kind};
 
     #[test]
     fn a_label_loses_only_its_access_key() {

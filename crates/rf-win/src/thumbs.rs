@@ -500,7 +500,7 @@ fn sourced_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<SourcedIm
         let file = if file.is_relative() { path.join(file) } else { file };
         // (never from another computer than the folder's own: `folder_custom::icon_on_another_computer`)
         if !crate::folder_custom::icon_on_another_computer(&file, Some(path))
-            && let Some(b) = crate::dock::icons::extract_resource(&file, index, size)
+            && let Some(b) = crate::programs::icons::extract_resource(&file, index, size)
         {
             return Ok((b, None));
         }
@@ -1213,7 +1213,7 @@ fn url_icon(path: &Path, size: u32) -> Option<Bgra> {
     if is_online_only_path(&icon_path) {
         return None;
     }
-    crate::dock::iconload::extract_icon_file(&icon_path, index, icon_step(size))
+    crate::programs::iconload::extract_icon_file(&icon_path, index, icon_step(size))
 }
 
 /// Extensions whose icon differs per file. They must not be cached by extension. CorelDRAW gives each CDR file a picture of its own design as its icon (issue 1966). Cached by extension the first design stood for every CDR file.
@@ -1479,7 +1479,7 @@ fn fallback_type_icon(path: &Path, size: u32) -> Option<Bgra> {
         return None;
     }
     let (icon_path, index) = fallback_icon_location(&ext)?;
-    crate::dock::iconload::extract_icon_file(&icon_path, index, icon_step(size)).map(|b| fit_to(b, size))
+    crate::programs::iconload::extract_icon_file(&icon_path, index, icon_step(size)).map(|b| fit_to(b, size))
 }
 
 /// Whether the text of a `DefaultIcon` value says that the icon is in the file itself: `%1`, with or without quotes or an icon index.
@@ -1787,7 +1787,7 @@ fn remade(req: &Request) -> Option<Arc<Bgra>> {
     unsafe { SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, Some(w.as_ptr().cast()), None) };
     let ext = req.path.extension().and_then(|e| e.to_str()).unwrap_or_default();
     let from_file = (ext.eq_ignore_ascii_case("exe") || ext.eq_ignore_ascii_case("ico"))
-        .then(|| crate::dock::icons::extract_resource(&req.path, 0, req.size))
+        .then(|| crate::programs::icons::extract_resource(&req.path, 0, req.size))
         .flatten();
     let made = from_file.or_else(|| get_image(&req.path, req.size, req.kind).ok())?;
     let made = Arc::new(fit_to(made, kept_px(req.size, req.fit)));
@@ -3418,7 +3418,7 @@ mod tests {
     fn fallback_extracts_system_icon_at_multiple_sizes_and_forget_clears_cache() {
         let (path, idx) = parse_default_icon("shell32.dll,3").expect("shell32.dll,3 should parse");
         for size in [16u32, 32, 64] {
-            let bgra = crate::dock::iconload::extract_icon_file(&path, idx, icon_step(size))
+            let bgra = crate::programs::iconload::extract_icon_file(&path, idx, icon_step(size))
                 .map(|b| fit_to(b, size))
                 .expect("system icon should extract");
             assert!(bgra.width > 0 && bgra.height > 0 && bgra.width.max(bgra.height) <= size, "size={size}, got {}x{}", bgra.width, bgra.height);

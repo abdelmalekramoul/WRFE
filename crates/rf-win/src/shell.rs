@@ -176,10 +176,10 @@ pub fn note_recent(path: &Path) {
     // Without Explorer as the shell the call above leaves nothing in the recent items (measured in shell mode: no shortcut was
     // written for a file that exists), so the shortcut is written here. Windows' own rules stay: nothing when the user switched the
     // recent items off, and nothing for a file in the temporary folder.
-    if crate::shell_switch::explorer_is_shell() || !crate::dock::startrecent::recent_tracking_on() || path.starts_with(std::env::temp_dir()) {
+    if crate::shell_switch::explorer_is_shell() || !crate::programs::recent::recent_tracking_on() || path.starts_with(std::env::temp_dir()) {
         return;
     }
-    if let Some(dir) = crate::dock::startrecent::recent_dir()
+    if let Some(dir) = crate::programs::recent::recent_dir()
         && let Err(e) = write_recent_link(&dir, path)
     {
         log::warn!("recent items: a shortcut could not be written: {e:#}");
@@ -1705,7 +1705,7 @@ mod recent_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("rf-recent-probe-341.txt");
         std::fs::write(&file, "probe").unwrap();
-        let link = crate::dock::startrecent::recent_dir().unwrap().join("rf-recent-probe-341.txt.lnk");
+        let link = crate::programs::recent::recent_dir().unwrap().join("rf-recent-probe-341.txt.lnk");
         let _ = std::fs::remove_file(&link);
         super::note_recent(&file);
         let t = std::time::Instant::now();

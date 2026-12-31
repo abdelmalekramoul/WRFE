@@ -1037,13 +1037,6 @@ pub fn begin_show(owner: isize) -> u64 {
     GEN.fetch_add(1, Ordering::SeqCst).wrapping_add(1)
 }
 
-/// Shows `path` over `rect` (screen pixels). Returns false if no handler could preview it.
-/// Call on the preview STA thread.
-pub fn show(owner: isize, path: &Path, rect: RECT, colors: &Colors) -> bool {
-    let epoch = GEN.load(Ordering::SeqCst);
-    show_gen(epoch, owner, path, rect, colors)
-}
-
 /// Like [`show`], cancelling without attaching if [`begin_show`], [`detach_for_hide`], or
 /// [`detach_from`] advanced the generation while the handler was loading (issue 471).
 pub fn show_gen(epoch: u64, owner: isize, path: &Path, rect: RECT, colors: &Colors) -> bool {

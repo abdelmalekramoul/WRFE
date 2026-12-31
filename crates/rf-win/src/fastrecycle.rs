@@ -18,7 +18,6 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use windows::Win32::Storage::FileSystem::{GetVolumeInformationW, MOVE_FILE_FLAGS, MoveFileExW};
@@ -336,7 +335,7 @@ pub fn recycle(paths: &[PathBuf], tracker: &Arc<Tracker>) -> Vec<PathBuf> {
     if paths.iter().any(|p| drive_root(p).as_deref() != Some(root.as_str())) || !crate::organize::on_fixed_drive(Path::new(&root)) || !is_ntfs(&root) {
         return all();
     }
-    let Some(sid) = crate::dock::startuser::current_sid() else { return all() };
+    let Some(sid) = crate::sid::current_sid() else { return all() };
     let bin = PathBuf::from(format!(r"{root}$Recycle.Bin\{sid}"));
     if !bin.is_dir() {
         // (Windows makes it, with its own permissions, the first time something is recycled: that time the engine does it)
@@ -643,7 +642,7 @@ mod tests {
     /// This user's own bin on the system drive passes the checks (when it exists).
     #[test]
     fn this_users_own_bin_passes() {
-        let Some(sid) = crate::dock::startuser::current_sid() else { return };
+        let Some(sid) = crate::sid::current_sid() else { return };
         let bin = std::path::PathBuf::from(format!(r"C:\$Recycle.Bin\{sid}"));
         if !bin.is_dir() {
             return;

@@ -181,13 +181,13 @@ fn is_file_dialog(h: HWND) -> bool {
         return false;
     }
     let children = children(h);
-    (address_box(&children).is_some() || up_button(&children).is_some()) && !crate::cliphist::paste::target_is_higher_integrity(h.0 as isize)
+    (address_box(&children).is_some() || up_button(&children).is_some()) && !crate::integrity::target_is_higher_integrity(h.0 as isize)
 }
 
 /// Whether WRFE itself opened it (Settings ask for a file here and there, DirectLook saves a picture from a process of its own): it
 /// starts where it was told to.
 fn is_ours(h: isize) -> bool {
-    let theirs = crate::shellhost::mode::owner_of(h);
+    let theirs = crate::window_owner::owner_of(h);
     // (the path alone would miss this process where it was started through a linked folder)
     theirs.own_process || theirs.path.zip(std::env::current_exe().ok()).is_some_and(|(a, b)| a.eq_ignore_ascii_case(&b.to_string_lossy()))
 }

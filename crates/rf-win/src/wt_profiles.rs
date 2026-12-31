@@ -45,7 +45,7 @@ const WSL_SOURCES: &[&str] = &["Windows.Terminal.Wsl", "Microsoft.WSL"];
 /// Terminal has no settings to read.
 pub fn profiles(px: u32) -> Vec<Profile> {
     let Some((text, family)) = settings_text() else { return Vec::new() };
-    let package = family.and_then(crate::dock::iconload::package_dir).or_else(|| crate::dock::iconload::package_dir(FAMILIES[0]));
+    let package = family.and_then(crate::programs::iconload::package_dir).or_else(|| crate::programs::iconload::package_dir(FAMILIES[0]));
     let defaults = package.as_ref().and_then(|d| std::fs::read_to_string(d.join("defaults.json")).ok()).map(|t| parse_list(&t).0).unwrap_or_default();
     let (mut list, disabled) = parse_list(&text);
     merge_fragments(&mut list, &fragments());
@@ -382,7 +382,7 @@ fn icon_picture(icon: &str, package: Option<&Path>, px: u32) -> Option<Bgra> {
     let (path, index) = icon_location(icon, package)?;
     let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
     match ext.as_str() {
-        "ico" | "exe" | "dll" => crate::dock::icons::extract_resource(&path, index, px).map(|b| crate::dock::resample::square(&b, px)),
+        "ico" | "exe" | "dll" => crate::programs::icons::extract_resource(&path, index, px).map(|b| crate::programs::resample::square(&b, px)),
         _ => scaled_files(&path, px).into_iter().find_map(|p| picture_file(&p, px)),
     }
 }
@@ -405,7 +405,7 @@ fn picture_file(path: &Path, px: u32) -> Option<Bgra> {
     let (width, height) = img.dimensions();
     let mut data = img.into_raw();
     data.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p.swap(0, 2));
-    Some(crate::dock::resample::square(&Bgra { width, height, data }, px))
+    Some(crate::programs::resample::square(&Bgra { width, height, data }, px))
 }
 
 /// The icon of the program a profile's command line starts (when it names it by a path that is there).
@@ -416,7 +416,7 @@ fn program_icon(commandline: &str, px: u32) -> Option<Bgra> {
         None => line.split_whitespace().next()?.to_string(),
     };
     let path = PathBuf::from(program.replace('/', "\\"));
-    (path.is_absolute() && path.is_file()).then(|| crate::dock::icons::extract_resource(&path, 0, px).map(|b| crate::dock::resample::square(&b, px)))?
+    (path.is_absolute() && path.is_file()).then(|| crate::programs::icons::extract_resource(&path, 0, px).map(|b| crate::programs::resample::square(&b, px)))?
 }
 
 #[cfg(test)]

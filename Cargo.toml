@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/rf-core", "crates/rf-win", "crates/rf-startup", "crates/rf-glass", "crates/rf-app", "crates/rf-ui", "crates/rf-i18n", "crates/rf-settings", "crates/rf-archive", "crates/rf-dialog", "crates/rf-shellguard", "crates/rf-player", "crates/rustdecoder", "crates/rf-jxl", "crates/rf-convert", "crates/wrfe-reg", "crates/wrfe-probe", "crates/wrfe-guard"]
+members = ["crates/rf-core", "crates/rf-win", "crates/rf-glass", "crates/rf-app", "crates/rf-ui", "crates/rf-i18n", "crates/rf-settings", "crates/rf-archive", "crates/rf-dialog", "crates/rf-player", "crates/rustdecoder", "crates/rf-jxl", "crates/rf-convert", "crates/wrfe-reg", "crates/wrfe-probe", "crates/wrfe-guard"]
 exclude = ["vendor/symphonia-codec-aac"]
 
 [workspace.package]
@@ -19,7 +19,6 @@ rf-ui = { path = "crates/rf-ui" }
 rf-win = { path = "crates/rf-win" }
 wrfe-reg = { path = "crates/wrfe-reg" }
 rf-dialog = { path = "crates/rf-dialog" }
-rf-startup = { path = "crates/rf-startup" }
 rf-glass = { path = "crates/rf-glass" }
 rf-player = { path = "crates/rf-player" }
 rustdecoder = { path = "crates/rustdecoder" }

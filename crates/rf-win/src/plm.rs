@@ -56,7 +56,7 @@ pub fn resume_family(family: &str) -> usize {
     let Ok(settings) = (unsafe { CoCreateInstance::<_, IPackageDebugSettings>(&PackageDebugSettings, None, CLSCTX_INPROC_SERVER) }) else {
         return 0;
     };
-    crate::dock::iconload::package_full_names(family)
+    crate::programs::iconload::package_full_names(family)
         .iter()
         .filter(|full| {
             let w = crate::wide::wide(full);

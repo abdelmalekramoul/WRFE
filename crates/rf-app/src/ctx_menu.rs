@@ -63,20 +63,13 @@ static BRIDGE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 /// so opening the menu never waits for the registry or for the executable on disk.
 #[cfg(windows)]
 pub(crate) fn find_bridge() {
-    use rf_win::dock::pins::{Disk, RealDisk};
+    use rf_win::programs::app_paths::{Disk, RealDisk};
     if let Some(exe) = RealDisk.registered("Adobe Bridge.exe")
         && exe.is_absolute() && exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case("Adobe Bridge.exe")) && exe.is_file()
     {
         let _ = BRIDGE.set(exe);
     }
 }
-
-
-
-
-
-
-
 
 #[cfg(windows)]
 fn bridge_file(items: &[PathBuf], single_dir: bool, in_archive: bool) -> Option<&PathBuf> {
@@ -108,7 +101,6 @@ fn bridge_row(me: &Me, exe: &'static PathBuf, path: PathBuf) -> Item {
         .detach();
     }))
 }
-
 
 /// A menu action that runs on the folder view.
 fn act(me: &Me, f: impl Fn(&mut FolderView, &mut Window, &mut Context<FolderView>) + 'static) -> impl Fn(&mut Window, &mut App) + 'static {
@@ -1306,11 +1298,8 @@ fn with_admin_terminal(row: Item, dir: &std::path::Path) -> Item {
 /// had two rows of their own, always named for Windows Terminal (the user, 2026-12-23).
 pub(crate) fn terminal_rows(dir: &std::path::Path) -> Vec<Item> {
     let d = dir.to_path_buf();
-    let mut rows = vec![with_admin_terminal(Item::action(terminal_labels().0, icon(L::SquareTerminal), move |_, _| open_terminal(d.clone())), dir)];
-    rows
+    vec![with_admin_terminal(Item::action(terminal_labels().0, icon(L::SquareTerminal), move |_, _| open_terminal(d.clone())), dir)]
 }
-
-
 
 /// The terminal rows' names (open, as administrator).
 pub(crate) fn terminal_labels() -> (&'static str, &'static str) {
@@ -2033,7 +2022,6 @@ fn audio_options_dialog(items: Vec<PathBuf>, format: rf_convert::AudioFormat, wi
     crate::prompt::show_with_checks(title, Some(message), choices, vec![check], vec![go, cancel], reset, window, cx);
 }
 
-
 /// The document family's rows (PDF, DOCX, and text from a DOCX / EPUB / ODT): one conversion of each selected file, beside it.
 fn document_menu(items: &[PathBuf], targets: &[rf_convert::DocFormat]) -> Vec<Item> {
     targets
@@ -2090,7 +2078,6 @@ fn pdf_pages_menu(items: &[PathBuf]) -> Vec<Item> {
     rows.push(Item::action(t!("Shift+tık: seçenekler"), MenuIcon::None, |_, _| {}).enabled(false));
     rows
 }
-
 
 /// The table formats the selection `items` can be turned into (`rf_convert::table_targets`); empty when one of them is no table file.
 fn table_convert_targets(items: &[PathBuf]) -> Vec<rf_convert::TableFormat> {
@@ -2502,10 +2489,6 @@ pub(crate) fn open_terminal(d: PathBuf) {
         }
     });
 }
-
-
-
-
 
 /// "Open in Terminal as administrator" (Windows asks for permission). Off the UI thread, as [`open_terminal`].
 pub(crate) fn open_terminal_admin(d: PathBuf) {
@@ -3105,7 +3088,6 @@ mod terminal_tests {
         assert!(!can_open_terminal(Path::new(r"\\server")), "a server's list of shares");
         let _ = std::fs::remove_dir_all(&root);
     }
-
 
     #[test]
     fn only_ctrl_shift_click_opens_the_terminal_as_administrator() {
@@ -4064,8 +4046,6 @@ mod move_to_tests {
 
 #[cfg(test)]
 mod shell_group_menu_tests {
-
-
 
     #[test]
     fn several_items_at_a_root_get_a_real_archive_name() {

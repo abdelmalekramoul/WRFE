@@ -199,11 +199,10 @@ pub fn has_drop_handler(p: &Path) -> bool {
 ///
 /// WHY THE REGISTRY VALUE (issue 6482): with a plain colour as the background Windows keeps `BackgroundType` at 1, and only Explorer
 /// takes it back when a picture is set. With no Explorer it stayed, and the desktop went on drawing the colour over every picture chosen.
-/// Before the call, as the call is what tells the desktop to read again. Slideshow and Spotlight keep theirs: those show pictures anyway,
-/// and a theme's slideshow sets its own through here (`desktop::themewall`).
+/// Before the call, as the call is what tells the desktop to read again. Slideshow and Spotlight keep theirs: those show pictures anyway.
 pub fn set_wallpaper(path: &Path) -> anyhow::Result<()> {
     let mut w = wide(path);
-    let kind = windows_registry::CURRENT_USER.options().read().write().open(rf_core::desktop::wallpaper::KEY_WALLPAPERS).ok();
+    let kind = windows_registry::CURRENT_USER.options().read().write().open(WALLPAPERS).ok();
     let was_colour = kind.as_ref().filter(|k| plain_colour(k.get_u32(BACKGROUND_TYPE).ok()));
     if let Some(k) = was_colour {
         let _ = k.set_u32(BACKGROUND_TYPE, 0);
@@ -215,12 +214,12 @@ pub fn set_wallpaper(path: &Path) -> anyhow::Result<()> {
     Ok(set?)
 }
 
+const WALLPAPERS: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers";
 const BACKGROUND_TYPE: &str = "BackgroundType";
 
-/// Whether this `BackgroundType` is a plain colour.
+/// Whether this `BackgroundType` is a plain colour (0: a picture, 2: a slideshow, 3: Spotlight).
 fn plain_colour(background_type: Option<u32>) -> bool {
-    use rf_core::desktop::wallpaper::BackgroundKind;
-    BackgroundKind::from_registry(background_type) == BackgroundKind::SolidColor
+    background_type == Some(1)
 }
 
 /// Installs a font for the current user: copies it into

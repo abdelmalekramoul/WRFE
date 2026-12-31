@@ -2,12 +2,6 @@
 //! `wrfe-reg`). Then WRFE is also asked for things that are no folders, shell places such as Control Panel, and hands those back to
 //! Explorer.
 
-/// True when the argument should be handed back to Explorer (shell namespaces, non-folders).
-pub fn should_forward_to_explorer(arg: &str) -> bool {
-    let a = arg.trim().trim_matches('"');
-    !a.is_empty() && (a.starts_with("::") || a.starts_with("shell:") || !std::path::Path::new(a).is_dir())
-}
-
 /// Opens a place of the shell (`::{CLSID}`, `shell:...`: Control Panel, Fonts, Credential Manager) in File Explorer through
 /// Explorer's own "open in new window" verb, whose handler is Explorer's and never ours. True when Windows took it.
 ///

@@ -62,13 +62,6 @@ pub fn own_handles_on(letter: char) -> Vec<String> {
     handles_of(&processes(true), &prefix, volume_device(letter).as_deref()).0
 }
 
-/// The same for EVERY process this one may look into, for a measurement by hand (`examples/holders_probe`): the lines, and the
-/// names of the processes that could not be looked into (another user's, the system's, an elevated one).
-pub fn all_handles_on(letter: char) -> (Vec<String>, Vec<String>) {
-    let prefix = format!(r"\\?\{}:", letter.to_ascii_uppercase());
-    handles_of(&processes(false), &prefix, volume_device(letter).as_deref())
-}
-
 /// The kernel's name of drive `letter`'s volume (`\Device\HarddiskVolume7`).
 fn volume_device(letter: char) -> Option<String> {
     let name = crate::wide::wide(format!("{}:", letter.to_ascii_uppercase()));

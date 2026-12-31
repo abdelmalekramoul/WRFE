@@ -9394,14 +9394,14 @@ impl FolderView {
                 .display(cx)
                 .map(|d| {
                     let b = d.bounds();
-                    rf_win::dock::layout::Rect {
+                    rf_win::popups::Rect {
                         left: (f32::from(b.origin.x) * scale).round() as i32,
                         top: (f32::from(b.origin.y) * scale).round() as i32,
                         right: ((f32::from(b.origin.x) + f32::from(b.size.width)) * scale).round() as i32,
                         bottom: ((f32::from(b.origin.y) + f32::from(b.size.height)) * scale).round() as i32,
                     }
                 })
-                .unwrap_or_else(|| rf_win::dock::layout::Rect { left: 0, top: 0, right: 1920, bottom: 1080 });
+                .unwrap_or_else(|| rf_win::popups::Rect { left: 0, top: 0, right: 1920, bottom: 1080 });
             let dark = Palette::for_window(window).dark;
             let key_name = path.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|| entry.name.to_string());
             let key = (owner_hwnd, key_name);

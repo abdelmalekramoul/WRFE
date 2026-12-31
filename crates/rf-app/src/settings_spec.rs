@@ -9,16 +9,9 @@
 //! It also holds what a row needs before it does anything and how a row that does nothing is drawn (design 4.5). They were the
 //! Dock page's own and moved here unchanged (step M1), so every page can use them as it moves onto the registry.
 
-use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, ClickEvent, ClipboardItem, Div, ElementId, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement, Pixels, Point, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
-};
-use rf_ui::{FluentBuilder as _, h_flex};
 
 use crate::settings::Settings;
-use crate::settings_view::switch;
 use crate::t;
-use crate::theme::Palette;
 
 /// The pages of the new layout (design section 1, "Categories and pages"), in the order of the left list. The old
 /// `settings_nav::Sub` keeps drawing the window until each page moves over (design 5.1).
@@ -651,42 +644,13 @@ pub(crate) const PLACEMENT: &[Place] = {
     ]
 };
 
-
-
-
-
-
-
-
-
-
 // ---------------------------------------------------------------- the Modified bar and the row's menu (design 4.3, step M9)
-
-
 
 /// `Settings::default()` as a table, made once: the defaults do not change while the program runs, and every page drawn compares
 /// each of its rows with them.
 fn default_table() -> &'static toml::Table {
     static DEFAULTS: std::sync::OnceLock<toml::Table> = std::sync::OnceLock::new();
     DEFAULTS.get_or_init(|| toml::Table::try_from(Settings::default()).unwrap_or_default())
-}
-
-
-
-
-
-
-
-
-
-/// A row's path as one line ("Ayarlar › Dock ve kabuk › Dock › Dock'u otomatik gizle"): the parts as shown (`RowMenu::path`), or
-/// in English (`english`) through the table from shown text back to English the Settings search uses (issue 381); a part with no
-/// English, or already English, stays as it is.
-pub(crate) fn path_words(path: &[&'static str], english: bool) -> String {
-    path.iter()
-        .map(|part| if english { crate::i18n::english_of(part).unwrap_or(*part) } else { *part })
-        .collect::<Vec<_>>()
-        .join(" › ")
 }
 
 // ---------------------------------------------------------------- the page reset's list of what changes (design 4.6, step M10)
@@ -1082,7 +1046,7 @@ pub(crate) fn reset_lines(s: &Settings, changed: &[&'static str], page: &str) ->
     // (each line with the number of changed fields it stands for, so what is left out is counted in one unit, settings, and not
     // rows for the lines past the limit plus fields for the unlabelled)
     let mut lines: Vec<(String, usize)> = Vec::new();
-    let mut left: Vec<&'static str> = changed.to_vec();
+    let left: Vec<&'static str> = changed.to_vec();
     let mine = toml::Table::try_from(s).unwrap_or_default();
     let switch = |f: &str| mine.get(f).and_then(|v| v.as_bool()).zip(default_table().get(f).and_then(|v| v.as_bool()));
     let mut named: Vec<(&str, usize)> = Vec::new();
@@ -1379,13 +1343,6 @@ fn change_line(title: &str, values: Option<(String, String)>) -> String {
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn place_of(field: &str) -> Option<&'static Place> {
     PLACEMENT.iter().find(|p| p.field == field)
-}
-
-/// What the row's "Copy link" copies (design 4.13, M31): the command line that opens the setting's page at its row,
-/// `WRFE.exe --settings=dock/dock#dock_autohide`. `None` for a field with no page.
-pub(crate) fn link_of(field: &str) -> Option<String> {
-    let page = place_of(field)?.page?;
-    Some(format!("WRFE.exe --settings={}#{field}", page.address()))
 }
 
 // ---------------------------------------------------------------- the trail of the redesign's renames and moves (design 4.14, M31)

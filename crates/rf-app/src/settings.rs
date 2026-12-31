@@ -277,7 +277,6 @@ pub(crate) fn refresh_interface_font(cx: &mut App) -> SharedString {
     family
 }
 
-
 /// Rasterize the common pack icons before the next paint. A new pack (or a new light/dark variant)
 /// would otherwise make the first folder render parse every SVG on the UI thread.
 pub fn prewarm_icon_pack(cx: &mut App) {
@@ -550,22 +549,6 @@ mod tests {
         assert_eq!(restored.quick_search_file_limit(), 60);
     }
 
-    /// The USB stop hotkey (#3065) is off and unbound until the user turns it on: force-stopping a drive is not a
-    /// default anybody should get by accident.
-    #[test]
-    fn usb_stop_hotkey_is_off_by_default_and_survives_save_and_load() {
-        let mut settings = super::Settings::parse_lenient("").unwrap();
-        assert!(!settings.usb_stop_hotkey);
-        assert!(settings.usb_stop_hotkey_keys.is_empty());
-
-        settings.usb_stop_hotkey = true;
-        settings.usb_stop_hotkey_keys = "ctrl-alt-u".into();
-        let text = toml::to_string_pretty(&settings).unwrap();
-        let restored = super::Settings::parse_migrated(&text).unwrap();
-        assert!(restored.usb_stop_hotkey);
-        assert_eq!(restored.usb_stop_hotkey_keys, "ctrl-alt-u");
-    }
-
     /// Issue 3226: the columns after the first in the default sort are kept with their own
     /// directions, and a file written before them reads as a single column.
     #[test]
@@ -606,42 +589,6 @@ mod tests {
         assert_eq!(back.quicklook_path, s.quicklook_path);
     }
 
-    /// The emoji panel (Win+.) and its stay-open switch (issue 5761) are off unless asked for, and survive a save and load either way.
-    #[test]
-    fn emoji_panel_is_independent_and_off_for_old_settings() {
-        assert!(!Settings::default().emoji_panel);
-        assert!(!Settings::default().emoji_panel_stay_open);
-        let old = Settings::parse_lenient("").unwrap();
-        assert!(!old.emoji_panel && !old.emoji_panel_stay_open);
-        let bad = Settings::parse_lenient("emoji_panel_stay_open = \"yes\"\n").unwrap();
-        assert!(!bad.emoji_panel_stay_open);
-        let s = Settings { emoji_panel: true, emoji_panel_stay_open: true, ..Default::default() };
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&s).unwrap()).unwrap();
-        assert!(back.emoji_panel && back.emoji_panel_stay_open && !back.shell_clip_panel);
-    }
-
-
-    #[test]
-    fn clip_keep_pins_is_off_by_default_also_with_the_history_on() {
-        assert!(!Settings::default().clip_keep_pins);
-        assert!(!Settings::parse_lenient("shell_clip_panel = true\n").unwrap().clip_keep_pins);
-        let custom = Settings { clip_keep_pins: true, ..Default::default() };
-        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().clip_keep_pins);
-    }
-
-    #[test]
-    fn shell_clip_panel_is_off_by_default() {
-        assert!(!Settings::default().shell_clip_panel);
-        assert!(!Settings::parse_lenient("").unwrap().shell_clip_panel, "a file from before the switch reads it as off");
-        let mut s = Settings::default();
-        s.shell_clip_panel = true;
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&s).unwrap()).unwrap();
-        assert!(back.shell_clip_panel);
-        s.shell_clip_panel = false;
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&s).unwrap()).unwrap();
-        assert!(!back.shell_clip_panel);
-    }
-
     /// Issue 1800: an FTP folder pinned to the sidebar came back as `ftp:\...`. The settings file keeps it as it was.
     #[test]
     fn an_ftp_pin_survives_a_save_and_a_load() {
@@ -663,72 +610,6 @@ mod tests {
         assert_eq!(text_renderer_pref("not toml {{{"), P::Auto);
     }
 
-
-    #[test]
-    fn the_snow_density_preset_becomes_the_amount_slider_once() {
-        // a file that chose a preset keeps that amount; the preset itself goes back to Normal
-        let light = super::Settings::parse_migrated("seasonal_snow_density = \"light\"\n").unwrap();
-        assert_eq!(light.snow().amount, 60);
-        assert_eq!(light.seasonal_snow_density, super::SnowDensity::Normal);
-        let heavy = super::Settings::parse_migrated("seasonal_snow_density = \"heavy\"\n").unwrap();
-        assert_eq!(heavy.snow().amount, 220);
-        // Normal, or no preset at all, gets the new default snow
-        let plain = super::Settings::parse_migrated("seasonal_snow_density = \"normal\"\n").unwrap();
-        assert_eq!(plain.snow(), super::SnowConfig::default());
-        assert_eq!(super::Settings::parse_migrated("").unwrap().snow(), super::SnowConfig::default());
-        // a slider choice already in the file wins over the preset, and survives a save and a load
-        let set = super::Settings::parse_migrated("seasonal_snow_density = \"light\"\nseasonal_snow_amount = 250\nseasonal_snow_size = 150\n").unwrap();
-        assert_eq!((set.snow().amount, set.snow().size), (250, 150));
-        let back = super::Settings::parse_migrated(&toml::to_string_pretty(&set).unwrap()).unwrap();
-        assert_eq!(back.snow(), set.snow());
-        // values past the ranges are cut when read, not when saved
-        let wild = super::Settings::parse_migrated("seasonal_snow_amount = 9000\nseasonal_snow_speed = 9000\n").unwrap();
-        assert_eq!((wild.snow().amount, wild.snow().speed), (320, 250));
-    }
-
-
-    #[test]
-    fn keeping_the_decorations_off_the_dock_is_read_from_the_file_and_off_by_default() {
-        // a file from before the switch: the Dock stays decorated, as it was
-        let mut s = super::Settings::parse_lenient("seasonal_decor = true\nseasonal_reset_done = true\n").unwrap();
-        s.migrate();
-        assert!(s.seasonal_decor && !s.seasonal_decor_no_dock);
-        // the switch on survives the migration and leaves the decorations themselves on
-        let mut s = super::Settings::parse_lenient("seasonal_decor = true\nseasonal_reset_done = true\nseasonal_decor_no_dock = true\n").unwrap();
-        s.migrate();
-        assert!(s.seasonal_decor && s.seasonal_decor_no_dock);
-    }
-
-
-    #[test]
-    fn background_is_turned_on_once_where_off_was_the_old_default() {
-        let before = "first_start_ms = 1795000000000\nrun_in_background = false\n";
-        // an install from before 1.2.0: off was the old default, so it is turned on and the notice is due
-        let mut s = super::Settings::parse_lenient(before).unwrap();
-        s.migrate();
-        assert!(s.run_in_background && s.background_notice_due && s.background_offered);
-        // once only: turned off afterwards, it stays off
-        let mut s = super::Settings::parse_lenient(&format!("{before}background_offered = true\n")).unwrap();
-        s.migrate();
-        assert!(!s.run_in_background && !s.background_notice_due);
-        // the tip that offers it was answered: a choice
-        let mut s = super::Settings::parse_lenient(&format!("{before}tips_done = [\"background\"]\n")).unwrap();
-        s.migrate();
-        assert!(!s.run_in_background && !s.background_notice_due);
-        // an install that began with 1.2.0 or later had it on by default: off is a choice
-        let mut s = super::Settings::parse_lenient("first_start_ms = 1797000000000\nrun_in_background = false\n").unwrap();
-        s.migrate();
-        assert!(!s.run_in_background && !s.background_notice_due);
-        // a test copy never stamps a first start (the speed test's cold copy must stay off)
-        let mut s = super::Settings::parse_lenient("run_in_background = false\n").unwrap();
-        s.migrate();
-        assert!(!s.run_in_background && !s.background_notice_due);
-        // on already: nothing to say
-        let mut s = super::Settings::parse_lenient("first_start_ms = 1795000000000\n").unwrap();
-        s.migrate();
-        assert!(s.run_in_background && !s.background_notice_due);
-    }
-
     #[test]
     fn a_built_in_switch_off_list_starts_empty_and_is_kept_as_written() {
         // issue 3325: every built-in starts on Windows' dialog; the list holds only what the user switched off
@@ -737,25 +618,8 @@ mod tests {
         s.migrate();
         assert_eq!(s.dialog_windows_off, vec!["firefox.exe".to_string()]);
     }
-    #[test]
-    fn details_moves_to_adaptive_once() {
-        // a file from before the move: details becomes adaptive
-        let mut s = super::Settings::parse_lenient("default_view = \"details\"\n").unwrap();
-        s.migrate();
-        assert_eq!(s.default_view, super::DefaultView::Adaptive);
-        assert!(s.adaptive_offered);
-        // chosen afterwards: stays
-        let mut s = super::Settings::parse_lenient("default_view = \"details\"\nadaptive_offered = true\n").unwrap();
-        s.migrate();
-        assert_eq!(s.default_view, super::DefaultView::Details);
-        // grid was a real choice
-        let mut s = super::Settings::parse_lenient("default_view = \"grid\"\n").unwrap();
-        s.migrate();
-        assert_eq!(s.default_view, super::DefaultView::Grid);
-    }
 
     use super::{ArchiveOpen, Settings, SidebarRecyclePlace, ThemePref};
-
 
     /// Issue 4976: the devices got a switch of their own; an update shows them to nobody who had hidden them with the drives.
     #[test]
@@ -837,7 +701,6 @@ mod tests {
         let explicit_off = Settings::parse_migrated("hide_tray_icon = false\n").unwrap();
         assert!(!explicit_off.hide_tray_icon);
     }
-
 
     #[test]
     fn roundtrip_and_defaults() {
@@ -966,7 +829,6 @@ show_hidden = true").unwrap();
         }
     }
 }
-
 
 /// Arguments typed as one text, as the list a program gets (the toolbar commands' reading). An empty list for a text Windows cannot read.
 pub(crate) fn argument_list(text: &str) -> Vec<String> {
@@ -1435,175 +1297,6 @@ mod index_drive_tests {
 mod dock_tests {
     use super::Settings;
 
-
-    #[test]
-    fn the_dock_opens_our_own_control_centre_unless_told_not_to() {
-        assert!(Settings::default().dock_own_control_centre);
-        assert!(Settings::parse_lenient("theme = \"dark\"
-").unwrap().dock_own_control_centre, "a file from before it: on");
-        let off = Settings { dock_own_control_centre: false, ..Default::default() };
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&off).unwrap()).unwrap();
-        assert!(!back.dock_own_control_centre);
-        assert!(Settings::parse_lenient("dock_own_control_centre = 3
-").unwrap().dock_own_control_centre, "a wrong value falls back to the default");
-    }
-
-
-
-    #[test]
-    fn hyperisland_is_off_unless_turned_on() {
-        assert!(!Settings::default().dock_hyperisland);
-        assert!(!Settings::default().dock_hyperisland_lock_keys);
-        assert!(!Settings::default().dock_hyperisland_hide_music_fullscreen);
-        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_hyperisland_hide_music_fullscreen, "a file from before it: off");
-        let on = Settings { dock_hyperisland: true, dock_hyperisland_hide_music_fullscreen: true, ..Default::default() };
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&on).unwrap()).unwrap();
-        assert!(back.dock_hyperisland, "on survives a save and a load");
-        assert!(back.dock_hyperisland_hide_music_fullscreen, "hide music in full screen survives a save and a load");
-        assert!(!Settings::parse_lenient("dock_hyperisland = 3\n").unwrap().dock_hyperisland, "a wrong value falls back to off");
-        assert!(!Settings::parse_lenient("dock_hyperisland_hide_music_fullscreen = 3\n").unwrap().dock_hyperisland_hide_music_fullscreen, "a wrong value falls back to off");
-    }
-
-
-    #[test]
-    fn the_dock_opens_our_own_calendar_and_notification_panels_unless_told_not_to() {
-        let d = Settings::default();
-        assert!(d.dock_own_calendar && d.dock_own_notifications);
-        // a settings file from before them has neither key: both on
-        let old = Settings::parse_lenient("theme = \"dark\"
-").unwrap();
-        assert!(old.dock_own_calendar && old.dock_own_notifications, "a file from before them: on");
-        let off = Settings { dock_own_calendar: false, dock_own_notifications: false, ..Default::default() };
-        let back = Settings::parse_lenient(&toml::to_string_pretty(&off).unwrap()).unwrap();
-        assert!(!back.dock_own_calendar && !back.dock_own_notifications, "off survives a save and a load");
-        let wrong = Settings::parse_lenient("dock_own_calendar = \"nein\"
-dock_own_notifications = 3
-").unwrap();
-        assert!(wrong.dock_own_calendar && wrong.dock_own_notifications, "wrong values fall back to the default");
-    }
-
-
-
-    /// The shadow under the icons is off by default and for a file from before it; a wrong value costs nothing.
-    #[test]
-    fn the_icon_shadow_is_off_unless_asked_for() {
-        assert!(!Settings::default().dock_icon_shadow);
-        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_icon_shadow, "a file from before it: off");
-        let on = Settings { dock_icon_shadow: true, ..Default::default() };
-        assert!(Settings::parse_lenient(&toml::to_string_pretty(&on).unwrap()).unwrap().dock_icon_shadow);
-        assert!(!Settings::parse_lenient("dock_icon_shadow = \"yes\"\n").unwrap().dock_icon_shadow, "a wrong value falls back to off");
-    }
-
-
-    #[test]
-    fn the_dock_settings_round_trip() {
-        use super::DockPosition;
-        assert_eq!(Settings::default().dock_position, DockPosition::Bottom);
-        assert!(Settings::default().dock_start_icon.is_empty());
-        assert!(Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_start_icon.is_empty());
-        let s = Settings { dock_enabled: true, dock_reserve: false, dock_show_task_manager: true, dock_window_titles: true, dock_bar_app_theme: true, dock_position: DockPosition::Right, dock_weather_city: "Erzincan".into(), dock_start_icon: "custom-start.png".into(), ..Default::default() };
-        let text = toml::to_string_pretty(&s).unwrap();
-        let back = Settings::parse_lenient(&text).unwrap();
-        assert!(back.dock_enabled);
-        assert!(!back.dock_reserve);
-        assert!(back.dock_show_task_manager);
-        assert!(!Settings::default().dock_show_task_manager);
-        assert!(back.dock_window_titles);
-        assert!(back.dock_bar_app_theme);
-        assert_eq!(back.dock_weather_city, "Erzincan");
-        assert_eq!(back.dock_start_icon, "custom-start.png");
-        assert_eq!(back.dock_position, DockPosition::Right);
-        assert_eq!(back.dock_position.edge(), rf_win::dock::layout::DockEdge::Right);
-        // (issue 1996: the two newer edges round-trip the same way, and an unknown value still falls back to the bottom)
-        for pos in [DockPosition::Left, DockPosition::Top] {
-            let s = Settings { dock_position: pos, ..Default::default() };
-            let back = Settings::parse_lenient(&toml::to_string_pretty(&s).unwrap()).unwrap();
-            assert_eq!(back.dock_position, pos);
-            assert_eq!(pos.is_vertical(), pos == DockPosition::Left);
-        }
-        assert_eq!(Settings::parse_lenient("dock_position = \"diagonal\"\n").unwrap().dock_position, DockPosition::Bottom, "a wrong value falls back to the bottom");
-        assert_eq!(Settings::default().dock_maximized_backdrop, super::DockMaximizedBackdrop::Off);
-        assert!(!Settings::default().dock_backdrop_always);
-        assert!(!Settings::default().dock_unified);
-        let unified = Settings { dock_unified: true, ..Default::default() };
-        assert!(Settings::parse_lenient(&toml::to_string_pretty(&unified).unwrap()).unwrap().dock_unified);
-        assert!(!super::DockMaximizedBackdrop::Off.is_on());
-        assert!(!super::DockMaximizedBackdrop::Off.needs_maximized_watch(false, false));
-        assert!(!super::DockMaximizedBackdrop::Off.needs_maximized_watch(true, false));
-        assert!(!super::DockMaximizedBackdrop::Off.needs_maximized_watch(true, true));
-        for mode in [
-            super::DockMaximizedBackdrop::MergeBar,
-            super::DockMaximizedBackdrop::Blur,
-            super::DockMaximizedBackdrop::Solid,
-        ] {
-            assert!(mode.is_on());
-            assert!(mode.needs_maximized_watch(false, false));
-            assert!(!mode.needs_maximized_watch(true, false));
-            assert!(mode.needs_maximized_watch(true, true), "stepping the bar back needs the maximised state even with the bar always on");
-            for always in [false, true] {
-                let m = Settings { dock_maximized_backdrop: mode, dock_backdrop_always: always, ..Default::default() };
-                let back_m = Settings::parse_lenient(&toml::to_string_pretty(&m).unwrap()).unwrap();
-                assert_eq!(back_m.dock_maximized_backdrop, mode);
-                assert_eq!(back_m.dock_backdrop_always, always);
-            }
-        }
-        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_backdrop_always);
-        assert!(!Settings::parse_lenient("dock_backdrop_always = \"yes\"\n").unwrap().dock_backdrop_always);
-        let removed = Settings::parse_lenient("dock_maximized_backdrop = \"always_bar\"\nshow_hidden = true\n").unwrap();
-        assert_eq!(removed.dock_maximized_backdrop, super::DockMaximizedBackdrop::Off);
-        assert!(removed.show_hidden);
-    }
-
-
-    #[test]
-    fn dock_backdrop_always_activates_merge_bar_and_blocks_off() {
-        use super::DockMaximizedBackdrop::{Blur, MergeBar, Off, Solid};
-
-        assert!(Off.allowed_when_always(false));
-        assert!(!Off.allowed_when_always(true));
-        for mode in [MergeBar, Blur, Solid] {
-            assert!(mode.allowed_when_always(false));
-            assert!(mode.allowed_when_always(true));
-        }
-
-        let mut s = Settings::default();
-        assert_eq!((s.dock_maximized_backdrop, s.dock_backdrop_always), (Off, false));
-        s.set_dock_backdrop_always(true);
-        assert_eq!((s.dock_maximized_backdrop, s.dock_backdrop_always), (MergeBar, true));
-
-        for mode in [Blur, Solid] {
-            let mut s = Settings { dock_maximized_backdrop: mode, dock_backdrop_always: false, ..Default::default() };
-            s.set_dock_backdrop_always(true);
-            assert_eq!((s.dock_maximized_backdrop, s.dock_backdrop_always), (mode, true));
-            s.set_dock_backdrop_always(false);
-            assert_eq!((s.dock_maximized_backdrop, s.dock_backdrop_always), (mode, false));
-        }
-
-        let mut s = Settings { dock_maximized_backdrop: MergeBar, dock_backdrop_always: true, ..Default::default() };
-        s.set_dock_maximized_backdrop(Off);
-        assert_eq!(s.dock_maximized_backdrop, MergeBar);
-        for mode in [Blur, Solid, MergeBar] {
-            s.set_dock_maximized_backdrop(mode);
-            assert_eq!(s.dock_maximized_backdrop, mode);
-        }
-        s.set_dock_backdrop_always(false);
-        assert_eq!(s.dock_maximized_backdrop, MergeBar);
-        s.set_dock_maximized_backdrop(Off);
-        assert_eq!(s.dock_maximized_backdrop, Off);
-    }
-
-
-    #[test]
-    fn performance_mode_shows_a_plate_instead_of_magnifying() {
-        use super::DockMagnify::{self, Full, Highlight, Off, Subtle};
-        let hover = |dock_magnify: DockMagnify, dock_performance| Settings { dock_magnify, dock_performance, ..Default::default() }.dock_hover();
-        for (chosen, in_performance) in [(Off, Off), (Highlight, Highlight), (Subtle, Highlight), (Full, Highlight)] {
-            assert_eq!(hover(chosen, false), chosen);
-            assert_eq!(hover(chosen, true), in_performance);
-        }
-    }
-
-
     /// It changes what Tab does in a split tab: off until the user turns it on.
     #[test]
     fn tab_switches_panes_defaults_off_and_round_trips() {
@@ -1833,8 +1526,6 @@ mod hidden_recent_tests {
         assert!(!h.hides(r"C:\a.txt", 110), "used again later: shown again");
         assert!(!h.hides(r"C:\b.txt", 100), "another path");
     }
-
-
 
     /// Measurement for the perf review (finding 3): `cargo test -p rf-app --lib settings_parse_timing --release -- --ignored --nocapture`
     #[test]

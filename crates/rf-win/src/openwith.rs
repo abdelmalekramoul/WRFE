@@ -129,7 +129,7 @@ fn take_pwstr(p: windows::core::PWSTR) -> String {
 fn app_icon(location: &str, _index: i32) -> Option<ShellIcon> {
     let px = (16 * unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() }.max(96)).div_ceil(96);
     let bgra = if let Some((family, file)) = package_icon_file(location) {
-        crate::dock::iconload::package_unplated_file(&family, &file, px)
+        crate::programs::iconload::package_unplated_file(&family, &file, px)
     } else {
         let (path, idx) = split_location(location)?;
         let path = PathBuf::from(crate::localized::expand_env(path.trim().trim_matches('"')));
@@ -137,10 +137,10 @@ fn app_icon(location: &str, _index: i32) -> Option<ShellIcon> {
         match ext.as_str() {
             "svg" => crate::pkgverbs::load_icon(&crate::pkgverbs::IconSpec { path, index: None }, px),
             "png" | "jpg" | "jpeg" | "bmp" | "webp" | "gif" | "tif" | "tiff" => crate::pkgverbs::load_icon(&crate::pkgverbs::IconSpec { path, index: None }, px),
-            _ => crate::dock::icons::extract_resource(&path, idx, px),
+            _ => crate::programs::icons::extract_resource(&path, idx, px),
         }
     }?;
-    let fitted = crate::dock::icons::fit_square(&bgra, px);
+    let fitted = crate::programs::icons::fit_square(&bgra, px);
     Some(ShellIcon { width: fitted.width, height: fitted.height, bgra: fitted.data, monochrome: false })
 }
 

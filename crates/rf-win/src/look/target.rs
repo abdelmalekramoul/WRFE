@@ -184,7 +184,7 @@ fn is_explorer_home_parsing(s: &str) -> bool {
 /// for a place that is no folder on a disk (This PC, the inside of a zip). Asks the shell: run off the UI thread.
 pub fn folder_of(kind: TargetKind, hwnd: isize) -> Option<PathBuf> {
     match kind {
-        TargetKind::Desktop => crate::desktop::items::user_desktop_dir(),
+        TargetKind::Desktop => crate::desktop_dir::user_desktop_dir(),
         TargetKind::Explorer => {
             crate::shell::ensure_com();
             explorer_place(hwnd).map(|c| c.folder)

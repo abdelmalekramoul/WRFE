@@ -48,14 +48,6 @@ pub(crate) fn remember(cx: &mut App) {
     }
 }
 
-/// The restart did not happen: the windows are still open, and a later start must not open them once more.
-#[cfg(windows)]
-pub(crate) fn forget() {
-    if let Some(path) = file() {
-        let _ = std::fs::remove_file(path);
-    }
-}
-
 /// Opens the windows of the restart that led to this start, and says how many there were.
 pub(crate) fn reopen(cx: &mut App) -> usize {
     let windows = file().map(|p| take(&p, chrono::Utc::now().timestamp_millis())).unwrap_or_default();

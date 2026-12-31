@@ -87,8 +87,8 @@ pub fn opens_in_old_photos(path: &Path) -> bool {
     if !family.to_ascii_lowercase().starts_with("microsoft.windows.photos_") {
         return false;
     }
-    let full = crate::dock::iconload::package_full_names(family);
-    crate::dock::iconpick::newest_package(&full).is_some_and(|i| is_old_photos(&full[i]))
+    let full = crate::programs::iconload::package_full_names(family);
+    crate::programs::iconpick::newest_package(&full).is_some_and(|i| is_old_photos(&full[i]))
 }
 
 /// By the version in a package's full name: Photos counts by the year up to `2026.…`, then as `2608.…`. Pure.
@@ -344,7 +344,7 @@ fn wait_for_app(family: &str) {
             let mut more = Process32FirstW(snap, &mut e).is_ok();
             while more {
                 let pid = e.th32ProcessID;
-                if crate::dock::identity::process_aumid(pid).is_some_and(|id| id.to_ascii_lowercase().starts_with(family)) {
+                if crate::programs::identity::process_aumid(pid).is_some_and(|id| id.to_ascii_lowercase().starts_with(family)) {
                     found = Some(pid);
                     break;
                 }

@@ -1,5 +1,5 @@
 //! A store bundle is data only. Never extract paths supplied by a general-purpose archive.
-use std::{fs, io::{Read, Seek}, path::{Path, PathBuf}};
+use std::{fs, io::{Read, Seek}, path::Path};
 use anyhow::{ensure, Result};
 use serde::Deserialize;
 use crate::settings::{self, Settings};
@@ -123,28 +123,6 @@ pub(crate) fn unpack<R: Read + Seek>(zip: &mut rf_archive::ZipArchive<R>, prefix
     Ok(names.len())
 }
 
-pub(crate) fn install(path: &Path, root: &Path, id: &str, cancelled: &dyn Fn() -> bool) -> Result<PathBuf> {
-    let target = root.join(id);
-    ensure!(!target.try_exists()?, "theme folder already exists");
-    let mut zip = rf_archive::ZipArchive::new(std::io::BufReader::new(fs::File::open(path)?))?;
-    ensure!(zip.len() <= THEME_MEMBERS, "too many entries");
-    let stage = root.join(format!(".{id}.{}.install", std::process::id()));
-    fs::create_dir(&stage)?;
-    let result = (|| -> Result<()> {
-        unpack(&mut zip, "", &stage, cancelled)?;
-        let bytes = fs::read(stage.join("theme.toml"))?;
-        let text = crate::themes::toml_text(&bytes).ok_or_else(|| anyhow::anyhow!("invalid theme text"))?;
-        let theme = crate::themes::parse(&text).map_err(anyhow::Error::msg)?;
-        ensure!(theme.has_overrides(), "the theme changes nothing");
-        appearance(&stage)?;
-        ensure!(!cancelled(), "cancelled");
-        fs::rename(&stage, &target)?;
-        Ok(())
-    })();
-    if result.is_err() { let _ = fs::remove_dir_all(&stage); }
-    result.map(|_| target)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,37 +134,6 @@ mod tests {
             assert!(member_limit(bad).is_none(), "{bad}");
         }
         assert!(member_limit("icons/pdf.ico").is_some());
-    }
-
-    #[test]
-    fn bundle_install_is_atomic_and_restores_preferences() {
-        let root = std::env::temp_dir().join(format!("bundle-test-{}", std::process::id()));
-        fs::create_dir(&root).unwrap();
-        let src = root.join("theme.toml");
-        let zip = root.join("sample.zip");
-        let pack = |text| {
-            fs::write(&src, text).unwrap();
-            rf_archive::compress(std::slice::from_ref(&src), &zip, rf_archive::Format::Zip, 1, &mut |_| {}, &|| false).unwrap();
-        };
-        pack("[dark]\naccent='#abcdef'\n[appearance]\nbackground_image='../x.png'");
-        assert!(install(&zip, &root, "sample", &|| false).is_err());
-        assert!(!root.join("sample").exists());
-        fs::remove_file(&zip).unwrap();
-        pack("[dark]\naccent='#abcdef'\n[appearance]\nbackdrop='acrylic'\nmenu_material='glass'");
-        let folder = install(&zip, &root, "sample", &|| false).unwrap();
-        assert!(install(&zip, &root, "sample", &|| false).is_err());
-        let mut s = Settings::default();
-        s.background_image = Some("old.png".into());
-        s.backdrop = BackdropPref::Solid;
-        switch(&mut s, "sample".into(), appearance(&folder).unwrap());
-        assert_eq!(s.backdrop, BackdropPref::Acrylic);
-        assert_eq!(s.menu_material, MenuMaterial::Glass);
-        assert_eq!(s.background_image, None);
-        let mut restored: Settings = toml::from_str(&toml::to_string(&s).unwrap()).unwrap();
-        switch(&mut restored, "classic".into(), None);
-        assert_eq!(restored.background_image, Some("old.png".into()));
-        assert_eq!(restored.backdrop, BackdropPref::Solid);
-        fs::remove_dir_all(root).unwrap();
     }
 
 }

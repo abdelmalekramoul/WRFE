@@ -103,7 +103,7 @@ fn on_off(on: bool) -> &'static str {
 }
 
 /// A tile's value in words and its live control (`None`: the tile only goes to its home).
-fn value_and_control(id: &'static str, p: &Palette, s: &Settings, cx: &mut App) -> (String, Option<AnyElement>) {
+fn value_and_control(id: &'static str, p: &Palette, s: &Settings) -> (String, Option<AnyElement>) {
     use crate::settings_view::{glass_preset_name, glass_preset_select, launch_window_choices, launch_window_control, sw};
     match id {
         "preset:dialogs" => (on_off(crate::wrfe_link::state().dialogs64).to_string(), None),
@@ -186,7 +186,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             if !crate::settings_nav::on_this_system(sub) {
                 return None;
             }
-            let (value, control) = value_and_control(t.id, p, s, cx);
+            let (value, control) = value_and_control(t.id, p, s);
             let mut right: Vec<AnyElement> = control.into_iter().map(|c| div().min_w_0().child(c).into_any_element()).collect();
             right.push(go_button(p, ("ov-go", i), sub, mark));
             Some(row(p, title, value, right))

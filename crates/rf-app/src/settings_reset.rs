@@ -67,11 +67,6 @@ pub(crate) const LOOK_FIELDS_ON: &[(Sub, &[&str])] = &[
     (Sub::LookContent, &["look_ext_allow_mode", "look_ext_allowlist", "look_ext_blocklist", "look_f3d", "look_image_theme", "look_loop", "look_muted", "look_pdf_borderless", "look_text_font", "look_text_font_size", "look_text_line_numbers", "look_text_wrap"]),
 ];
 
-/// DirectLook's bookkeeping, which no reset touches: `look_topmost_settled`, the one-time turn of "Always on top" off was made
-/// (`LookSettings::load`); a reset would make it again. And `look_volume`, the volume its player was left at. (Named for the coverage test, which holds the lists against the struct.)
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) const LOOK_KEEP: &[&str] = &["look_topmost_settled", "look_volume"];
-
 /// The DirectLook fields a reset of `sub` puts back (none for a page that is not DirectLook's).
 pub fn look_fields_on(sub: Sub) -> Vec<&'static str> {
     LOOK_FIELDS_ON.iter().find(|(s, _)| *s == sub).map(|(_, fields)| fields.to_vec()).unwrap_or_default()

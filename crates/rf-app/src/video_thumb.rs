@@ -406,11 +406,6 @@ impl Drop for Pool {
 /// The exe that is started as the helper: this program's own, unless a tool (the thumbnail probe) names the real one.
 static HELPER_EXE: OnceLock<PathBuf> = OnceLock::new();
 
-/// For a program that is not WRFE.exe itself (an example): the WRFE.exe to start as the helper.
-pub fn set_helper_exe(path: PathBuf) {
-    let _ = HELPER_EXE.set(path);
-}
-
 /// Starts `WRFE.exe --thumb-helper` with its input and output piped to us.
 fn spawn_helper() -> io::Result<Conn> {
     use std::os::windows::process::CommandExt;

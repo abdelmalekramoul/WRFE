@@ -57,10 +57,6 @@ impl Guest {
         *self.0.area.lock().unwrap_or_else(|e| e.into_inner()) = Some(area);
     }
 
-    pub fn is_shown(&self) -> bool {
-        self.0.shown.load(Ordering::Relaxed)
-    }
-
     /// The program ended by itself or could not be started.
     pub fn has_ended(&self) -> bool {
         self.0.ended.load(Ordering::Relaxed)

@@ -501,7 +501,7 @@ pub fn net_command_line(c: NetCmd) -> (&'static str, &'static [&'static str]) {
 pub fn run_net_command(c: NetCmd) {
     let (program, args) = net_command_line(c);
     // (by its full path: by the name alone a program of that name beside ours would be started. Explorer is not in System32)
-    let system = crate::dock::taskmgr::system_dir();
+    let system = crate::system_dir::system_dir();
     let path = if program == "explorer.exe" { system.parent().unwrap_or(&system).join(program) } else { system.join(program) };
     std::thread::spawn(move || match std::process::Command::new(path).args(args).spawn() {
         Ok(mut child) => {

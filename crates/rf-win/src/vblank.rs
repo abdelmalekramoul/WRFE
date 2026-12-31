@@ -34,3 +34,11 @@ mod tests {
         }
     }
 }
+
+/// Waits for one hardware DWM display VBlank (`DwmFlush`) so animations run locked to the monitor's exact refresh rate (60/120/144/240 Hz)
+/// instead of Windows' jittery 15.6 ms timer granularity. Falls back to an 8 ms sleep if DWM is unavailable.
+pub fn wait_vsync() {
+    if unsafe { windows::Win32::Graphics::Dwm::DwmFlush() }.is_err() {
+        std::thread::sleep(std::time::Duration::from_millis(8));
+    }
+}

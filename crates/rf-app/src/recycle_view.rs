@@ -362,7 +362,7 @@ impl RecycleView {
         let (tx, mut pokes) = futures::channel::mpsc::unbounded::<()>();
         self._bin_task = Some(cx.spawn(async move |this, cx| {
             // (looking at the drives is not for the interface thread)
-            let dirs = cx.background_spawn(async { rf_win::desktop::binwatch::existing_bin_dirs() }).await;
+            let dirs = cx.background_spawn(async { rf_win::bin_dirs::existing_bin_dirs() }).await;
             let watches: Vec<rf_win::watch::DirWatch> = dirs
                 .iter()
                 .filter_map(|dir| {

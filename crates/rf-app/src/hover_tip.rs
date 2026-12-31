@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 use gpui::*;
 use rf_ui::look::Popup;
 use rf_core::Entry;
-use rf_win::dock::island;
-use rf_win::dock::layout::Rect;
-use rf_win::dock::panel as geo;
+use rf_win::popups::bare;
+use rf_win::popups::Rect;
+use rf_win::popups::panel as geo;
 use rf_win::git::FileState;
 
 use crate::glass_watch::{self, PopupGlass};
@@ -590,7 +590,7 @@ fn ensure_window(data: &ItemTipData, cx: &mut App) -> Option<(WindowHandle<Hover
         .update(cx, |_, window, _| crate::look::window::hwnd_of(window))
         .ok()
         .filter(|h| *h != 0)?;
-    if let Err(e) = island::make_popup(hwnd) {
+    if let Err(e) = bare::make_popup(hwnd) {
         log::warn!("hover_tip: could not style popup window: {e:#}");
     }
     rf_win::window::set_click_through(hwnd);
@@ -705,7 +705,7 @@ fn show_now(key: ItemTipKey, is_swap: bool, cx: &mut App) {
     else {
         return;
     };
-    if data.owner_hwnd == 0 || rf_win::dock::foreground_root() != data.owner_hwnd {
+    if data.owner_hwnd == 0 || rf_win::popups::foreground_root() != data.owner_hwnd {
         dismiss(cx);
         return;
     }
@@ -742,7 +742,7 @@ fn show_now(key: ItemTipKey, is_swap: bool, cx: &mut App) {
             let host = cx.try_global::<HoverTipHost>().map(|h| (h.generation, h.shown));
             !should_apply_shown(host, generation)
                 || crate::fluent_menu::is_open(cx)
-                || rf_win::dock::foreground_root() != owner_hwnd
+                || rf_win::popups::foreground_root() != owner_hwnd
         }) {
             return;
         }
@@ -833,7 +833,7 @@ fn look_once(generation: u64, owner_hwnd: isize, cx: &mut App) -> bool {
     if !h.shown || h.generation != generation {
         return false;
     }
-    if crate::fluent_menu::is_open(cx) || rf_win::dock::foreground_root() != owner_hwnd {
+    if crate::fluent_menu::is_open(cx) || rf_win::popups::foreground_root() != owner_hwnd {
         dismiss(cx);
         return false;
     }

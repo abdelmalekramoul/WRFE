@@ -35,20 +35,6 @@ fn filter_from(text: &str) -> Option<String> {
     text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')).filter(|l| l.len() <= 500).map(str::to_string)
 }
 
-/// Writes the filter (`off` or an empty one removes the file).
-pub fn set_filter_override(filter: &str) -> std::io::Result<()> {
-    let dir = crate::settings::app_dir().ok_or_else(|| std::io::Error::other("no settings folder"))?;
-    let file = dir.join(FILTER_FILE);
-    let filter = filter.trim();
-    if filter.is_empty() || filter == "off" {
-        return match std::fs::remove_file(&file) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-            _ => Ok(()),
-        };
-    }
-    std::fs::write(file, format!("{filter}\n"))
-}
-
 /// Lines waiting for the disk, in bytes at most. Past it new ones are left out and counted: a log never makes anybody wait.
 const MOST_WAITING: usize = 1 << 20;
 /// How long the end of the process waits for the last lines. A disk that stands still does not keep the process for longer.

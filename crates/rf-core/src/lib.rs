@@ -1,7 +1,5 @@
 //! rf-core: platform-independent model for WRFE (entries, sorting, filtering, navigation).
 
-pub mod cliphist;
-pub mod ical;
 pub mod addrcmd;
 pub mod elf;
 pub mod entry;
@@ -12,14 +10,12 @@ pub mod hotkey;
 pub mod media_duration;
 pub mod tr;
 pub mod namefilter;
-pub mod emoji;
 pub mod navtree;
 pub mod openrules;
 pub mod organize;
 pub mod panecompare;
 pub mod treecompare;
 pub mod previewpane;
-pub mod freedesktop_trash;
 pub mod recycle_bin;
 pub mod hyperdrive;
 pub mod launchguard;
@@ -68,9 +64,6 @@ pub fn read_config(path: &std::path::Path) -> std::io::Result<String> {
     }
     Err(last.unwrap_or_else(|| std::io::Error::other("read failed")))
 }
-pub mod desktop;
 pub mod textload;
 pub mod legacynames;
 pub mod wintags;
-#[cfg(kani)]
-mod proofs;

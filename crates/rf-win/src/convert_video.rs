@@ -17,7 +17,7 @@ use std::sync::{Once, OnceLock};
 
 use anyhow::{Context, Result, anyhow, ensure};
 use rf_convert::audio::{Mp3Sink, PcmSink};
-use rf_convert::video::{self, GifWriter, VideoJob, VideoOptions, VideoTarget};
+use rf_convert::video::{self, GifWriter, VideoJob, VideoTarget};
 use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoTaskMemFree};

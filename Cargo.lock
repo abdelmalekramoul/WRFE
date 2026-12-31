@@ -6476,18 +6476,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rf-shellguard"
-version = "1.0.0"
-dependencies = [
- "embed-resource",
- "windows",
-]
-
-[[package]]
-name = "rf-startup"
-version = "1.0.0"
-
-[[package]]
 name = "rf-ui"
 version = "1.0.0"
 dependencies = [
@@ -6523,8 +6511,6 @@ dependencies = [
  "rf-convert",
  "rf-core",
  "rf-glass",
- "rf-shellguard",
- "rf-startup",
  "roxmltree 0.20.0",
  "russh",
  "russh-sftp",

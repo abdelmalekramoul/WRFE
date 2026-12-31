@@ -153,13 +153,6 @@ pub fn show_with(
     show_inner(title, message, input, false, false, choices, Vec::new(), buttons, None, None, None, None, window, cx)
 }
 
-/// Like [`show`], with a multiline text box instead of a single-line one (several addresses, one per line). Enter adds a line; the
-/// main button saves.
-#[cfg(windows)]
-pub fn show_multiline(title: impl Into<SharedString>, message: Option<String>, input: Option<(String, String)>, buttons: Vec<Button>, window: &mut Window, cx: &mut App) {
-    show_inner(title, message, input, false, true, Vec::new(), Vec::new(), buttons, None, None, None, None, window, cx)
-}
-
 /// `show_with` plus check boxes under the option rows and a side button left of the buttons (a conversion dialog's "keep these as
 /// the defaults" and "reset the defaults").
 #[allow(clippy::too_many_arguments)]
@@ -239,20 +232,6 @@ pub fn pick_rich(
     pick_rich_inner(title, message, rich, labels, None, window, cx)
 }
 
-/// [`pick_rich`] with an explicit default button (the one Enter presses and "Snap To" points at), for a question whose
-/// destructive button must not be the default: `pick_rich` makes the first `Danger` button the default.
-pub fn pick_rich_with_default(
-    title: impl Into<SharedString>,
-    message: String,
-    rich: Option<Rich>,
-    labels: Vec<(SharedString, Kind)>,
-    default_ix: usize,
-    window: &mut Window,
-    cx: &mut App,
-) -> futures::channel::oneshot::Receiver<usize> {
-    pick_rich_inner(title, message, rich, labels, Some(default_ix), window, cx)
-}
-
 #[allow(clippy::too_many_arguments)]
 fn pick_rich_inner(
     title: impl Into<SharedString>,
@@ -309,13 +288,11 @@ fn show_inner(
     let restore = gives_back(waiting, window.focused(cx));
     let parts = Parts { title: title.into(), message, input, masked, multiline, choices, checks, buttons, rich, side, body, default };
     // on HyperGlass the dialog is a window of its own on the same glass: a dialog drawn inside the window can
-    // only be a plain card over it. The same when the window could not hold a card above other programs' windows:
-    // the desktop's cover window is below every one of them, so a delete asked there would sink under whatever
-    // was opened over the desktop (issue 1026); and a card over a window that is itself always-on-top would go
-    // under a normal window brought forward. Both ask as a window of their own, topmost while it is up. A window whose
-    // middle is past the screen's edge or behind the taskbar asks that way too (see `card_out_of_sight`).
+    // only be a plain card over it. The same over a window that is itself always-on-top: a card there would go under a normal
+    // window brought forward (issue 1026). Both ask as a window of their own, topmost while it is up. A window whose middle is
+    // past the screen's edge or behind the taskbar asks that way too (see `card_out_of_sight`).
     let owner_hwnd = crate::look::window::hwnd_of(window);
-    let buried = rf_win::desktop::cover::is_cover(owner_hwnd) || rf_win::window::is_topmost(owner_hwnd);
+    let buried = rf_win::window::is_topmost(owner_hwnd);
     if (crate::settings::glass_available() && crate::glass::shown(owner_hwnd)) || buried || card_out_of_sight(RICH_W, window, cx) {
         show_windowed(parts, restore, owner_hwnd, buried, window, cx);
         return;
@@ -386,7 +363,7 @@ struct Parts {
 /// the edge of the screen's free area, on
 /// the popup material chosen in Settings (issue 3660), as tall as its content. The owner shows a dim veil that takes the clicks meanwhile (`current`). `topmost` keeps the
 /// window above every other program's window until the question is answered, for an owner that could not hold a card above them
-/// (the desktop's cover window, or a window that is itself always-on-top, issue 1026).
+/// (a window that is itself always-on-top, issue 1026).
 fn show_windowed(parts: Parts, restore: Option<FocusHandle>, owner_hwnd: isize, topmost: bool, window: &mut Window, cx: &mut App) {
     let owner = window.window_handle();
     let width = if parts.rich.is_some() { RICH_W } else { PLAIN_W };
@@ -604,12 +581,6 @@ pub(crate) fn veil(popup: AnyWindowHandle) -> AnyElement {
             let _ = popup.update(cx, |_, w, _| w.activate_window());
         })
         .into_any_element()
-}
-
-/// A provider can ask its next question after another window has opened a dialog.
-#[cfg(windows)]
-pub(crate) fn active_id(cx: &App) -> Option<EntityId> {
-    Some(cx.try_global::<Host>()?.0.as_ref()?.1.entity_id())
 }
 
 pub fn close(window: &mut Window, cx: &mut App) {

@@ -317,11 +317,11 @@ pub fn draw_now(hwnd: isize) {
 /// click-through panel (`WS_EX_TRANSPARENT`) is not one while it draws. WHY: Windows sends such a window no `WM_PAINT`, not even for
 /// `RDW_UPDATENOW`, as long as a window of this thread under it waits to be drawn, and the window a tab is dragged in always does.
 /// The window draws inside this call, so not while the app is borrowed.
-pub fn draw_cloaked_at(hwnd: isize, r: crate::dock::layout::Rect) {
+pub fn draw_cloaked_at(hwnd: isize, r: crate::popups::Rect) {
     use windows::Win32::Graphics::Gdi::{RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow};
     use windows::Win32::UI::WindowsAndMessaging::{SetWindowLongPtrW, WS_EX_TRANSPARENT};
     set_cloaked(hwnd, true);
-    crate::dock::panel::show_at(hwnd, r);
+    crate::popups::panel::show_at(hwnd, r);
     let h = HWND(hwnd as *mut _);
     unsafe {
         let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
@@ -333,7 +333,7 @@ pub fn draw_cloaked_at(hwnd: isize, r: crate::dock::layout::Rect) {
 
 /// Waits until DWM has put the screen together with everything drawn before the call: at most about a refresh. Not on the interface thread.
 pub fn wait_until_composed() {
-    crate::dock::band_backdrop::wait_vsync();
+    crate::vblank::wait_vsync();
 }
 
 /// Gives a window the system's own corners back (`DWMWCP_DEFAULT`: what Windows rounds every window to). The Acrylic material asks
@@ -924,7 +924,7 @@ fn popup_frame_follows_the_client_without_changing_activation() {
                 GetWindowRect(h, &mut outer).unwrap();
                 assert_eq!((outer.left, outer.top), (origin.x, origin.y));
                 assert_eq!((outer.right - outer.left, outer.bottom - outer.top), (width, height));
-                assert_eq!(crate::dock::panel::frame_insets(h.0 as isize), [0; 4]);
+                assert_eq!(crate::popups::panel::frame_insets(h.0 as isize), [0; 4]);
                 let region = CreateRectRgn(0, 0, 0, 0);
                 GetWindowRgn(h, region);
                 assert!(!PtInRegion(region, 0, 0).as_bool());
@@ -1048,7 +1048,7 @@ mod draw_cloaked_tests {
             let _ = InvalidateRect(Some(under), None, false);
         }
         PAINTED.store(0, Ordering::SeqCst);
-        super::draw_cloaked_at(label.0 as isize, crate::dock::layout::Rect::new(-30000, -30000, -29940, -29960));
+        super::draw_cloaked_at(label.0 as isize, crate::popups::Rect::new(-30000, -30000, -29940, -29960));
         let painted = PAINTED.load(Ordering::SeqCst);
         let ex = unsafe { GetWindowLongPtrW(label, GWL_EXSTYLE) } as u32;
         unsafe {

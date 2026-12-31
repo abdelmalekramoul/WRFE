@@ -186,18 +186,6 @@ pub fn exe() -> Option<PathBuf> {
     Some(if p.exists() { p } else { me })
 }
 
-/// What the "Start with Windows" entry of DirectLook starts: rf-launcher's directlook.exe stub next to the program when it is
-/// there (Task Manager's startup list then says "DirectLook", not a second "WRFE", and older entries already point at it),
-/// else the program itself with `--directlook` (Linux, a build without the stub).
-pub fn start_with_windows_command() -> Option<(PathBuf, Vec<&'static str>)> {
-    let me = std::env::current_exe().ok()?;
-    let stub = me.with_file_name(format!("directlook{}", std::env::consts::EXE_SUFFIX));
-    if cfg!(windows) && stub.exists() {
-        return Some((stub, vec!["--background"]));
-    }
-    Some((exe()?, vec![super::app::DISPATCH_ARG, "--background"]))
-}
-
 /// How long after it was asked to start DirectLook may still not listen (a few hundredths of a second, longer on a busy PC).
 const START_TIME: Duration = Duration::from_secs(10);
 /// When DirectLook was last asked for by a message that starts it.

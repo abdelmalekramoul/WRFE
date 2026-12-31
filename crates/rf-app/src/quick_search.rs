@@ -334,14 +334,6 @@ fn apps_from_last_run() -> Option<Arc<Vec<rf_win::apps::App>>> {
 /// Who wants to hear that "All apps" changed after a change in the Start menu's folders (an open Start panel).
 static APPS_LISTENERS: Mutex<Vec<futures::channel::mpsc::UnboundedSender<()>>> = Mutex::new(Vec::new());
 
-/// Told each time "All apps" was read again and differs, because a program's shortcut came or went.
-#[cfg(windows)]
-pub(crate) fn apps_changed() -> futures::channel::mpsc::UnboundedReceiver<()> {
-    let (tx, rx) = futures::channel::mpsc::unbounded();
-    APPS_LISTENERS.lock().unwrap().push(tx);
-    rx
-}
-
 fn tell_apps_changed() {
     log::info!("quick search: the Start menu changed, All apps read again ({} apps)", apps_if_read().map_or(0, |l| l.len()));
     APPS_LISTENERS.lock().unwrap().retain(|tx| tx.unbounded_send(()).is_ok());
@@ -575,13 +567,6 @@ fn now_secs() -> u64 {
     SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// Reads the use counts from the file again at the next search. The dock calls it when its panel opens: the main app writes the same
-/// file, and a process that loaded it once would otherwise rank by what it saw at its own start.
-#[cfg(windows)]
-pub(crate) fn reload_usage() {
-    USAGE.lock().unwrap().loaded = false;
-}
-
 fn file_stamp(path: Option<PathBuf>) -> Option<SystemTime> {
     path.and_then(|p| std::fs::metadata(p).ok()).and_then(|m| m.modified().ok())
 }
@@ -771,23 +756,10 @@ pub(crate) fn pick_points(weight: f64) -> i32 {
     (weight.max(0.0).ln_1p() * 400.0).min(800.0) as i32
 }
 
-/// The key of the item that would be the best match for these weights, if any is: the heaviest from [`BEST_MIN`] on.
-#[cfg(any(windows, test))]
-fn best_key(weights: &HashMap<String, f64>) -> Option<&String> {
-    weights.iter().filter(|(_, w)| **w >= BEST_MIN).max_by(|a, b| a.1.partial_cmp(b.1).unwrap_or(std::cmp::Ordering::Equal).then_with(|| b.0.cmp(a.0))).map(|(k, _)| k)
-}
-
 /// What the picks say for a query as typed (read from the store).
 fn weights_for(query: &str) -> HashMap<String, f64> {
     let q = pick_query(query);
     with_store(|u| pick_weights(&u.picks, &q, now_secs()))
-}
-
-/// Whether the item the picks speak for most, for this query, is a file or a folder: the dock's search gets its files a moment after
-/// the rest, and Enter in that moment must wait for them (the first row is about to change).
-#[cfg(windows)]
-pub(crate) fn best_is_a_file(query: &str) -> bool {
-    best_key(&weights_for(query)).is_some_and(|k| k.starts_with("path:"))
 }
 
 /// Keeps the choice of `target` for the typed `query` (not a web search, not without a query). The use count is another matter
@@ -1242,15 +1214,6 @@ fn still_installed(id: &str, installed: &[rf_win::apps::App]) -> bool {
     installed.is_empty() || installed.iter().any(|a| a.id.eq_ignore_ascii_case(id))
 }
 
-/// IDs and last use only. The Dock resolves these against its current list of installed apps.
-#[cfg(windows)]
-pub(crate) fn recent_app_ids() -> Vec<(u64, String)> {
-    with_usage(|m| m.values().filter_map(|u| match &u.target {
-        Target::App { id, .. } => Some((u.last, id.clone())),
-        _ => None,
-    }).collect())
-}
-
 /// What was opened most lately, for an empty query.
 pub(crate) fn recent() -> Vec<Item> {
     let used: HashMap<String, Use> = with_usage(|m| m.clone());
@@ -1315,16 +1278,6 @@ fn app_items(listed: &[rf_win::apps::App], pinned: &[rf_win::apps::App], q: &str
 /// order. The dock's search shows these on every keystroke and the files when they arrive. `query` must not be blank.
 pub(crate) fn search_local(query: &str, engine: WebSearch, with_bookmarks: bool) -> Vec<Item> {
     search_local_with(query, engine, with_bookmarks, &[])
-}
-
-/// What Start's search shows before the files come: the place a typed path names (`C:\Tools`, `%appdata%`), as HyperSearch has it, or
-/// [`search_local_with`]. WHY: the path was looked up by HyperSearch alone, and Start offered to search the web for `%appdata%`
-/// (Discord, 2026-12-30).
-pub(crate) fn search_start(query: &str, engine: WebSearch, with_bookmarks: bool, pinned: &[rf_win::apps::App]) -> Vec<Item> {
-    if let Some(item) = direct_file_path(query) {
-        return vec![item];
-    }
-    near_paths(query).into_iter().chain(search_local_with(query, engine, with_bookmarks, pinned)).collect()
 }
 
 /// [`search_local`] with the shortcuts pinned to Start among the apps.
@@ -1667,7 +1620,7 @@ pub fn toggle(cx: &mut App) {
     // A full screen game or video keeps the screen unless the user opts in (issues 4248, 5667). Closing an open
     // window above still works. A maximised window is not full screen and still opens the search.
     let allow_over_fullscreen = cx.try_global::<Settings>().is_some_and(|s| s.quick_search_allow_fullscreen);
-    if blocked_by_fullscreen(allow_over_fullscreen, rf_win::dock::fullscreen::foreground_is_fullscreen()) {
+    if blocked_by_fullscreen(allow_over_fullscreen, rf_win::popups::fullscreen::foreground_is_fullscreen()) {
         log::info!("quick search: a full screen program is in front and the window stays closed");
         return;
     }
@@ -1752,9 +1705,6 @@ pub fn toggle(cx: &mut App) {
             }
         }
         crate::glass::keep_out_of_capture(hwnd);
-        // (the dock is another process: it finds the open search by this, issue 5321)
-        #[cfg(windows)]
-        rf_win::dock::searchmark::mark(hwnd);
         // summoned from another app: take the keyboard (the hotkey press allows it)
         if drawn_first {
             // A hidden window draws its first frame as it is shown, before it is on the screen, but only while the app is free. From
@@ -2127,7 +2077,7 @@ impl QuickSearch {
                 // is found on the shell thread; a Store app has none to show, and is not started instead
                 let app = rf_win::apps::App { id: id.clone(), name: name.clone() };
                 cx.spawn(async move |_, cx| {
-                    let loc = cx.background_executor().spawn(async move { rf_win::dock::startapps::location(&app) }).await;
+                    let loc = cx.background_executor().spawn(async move { rf_win::programs::start::location(&app) }).await;
                     match loc {
                         Some(p) => {
                             let msg = format!("{}{}", crate::workspace::SELECT_HERE_PREFIX, p.display());
@@ -2144,7 +2094,7 @@ impl QuickSearch {
                     // through the shell thread, ahead of its queue, as Start starts an app (issue 3234: picks were not started for
                     // minutes while the shell thread was busy, then all at once; a worker thread asking the shell itself is what the
                     // shell thread's own comment warns about)
-                    if let Err(e) = rf_win::dock::startapps::launch(&app) {
+                    if let Err(e) = rf_win::programs::start::launch(&app) {
                         log::warn!("quick search: start {}: {e:#}", app.name);
                     }
                 });
@@ -2346,7 +2296,7 @@ impl How {
 fn runs_as_admin(target: &Target) -> bool {
     match target {
         Target::App { .. } => true,
-        Target::Path { path, dir: false } => path.extension().and_then(|e| e.to_str()).is_some_and(|e| rf_win::dock::startpane::is_program_ext(&e.to_ascii_lowercase())),
+        Target::Path { path, dir: false } => path.extension().and_then(|e| e.to_str()).is_some_and(|e| rf_win::programs::start::is_program_ext(&e.to_ascii_lowercase())),
         _ => false,
     }
 }
@@ -2359,7 +2309,7 @@ fn runs_as_admin(_target: &Target) -> bool {
 /// Windows shows its own consent prompt: the user asked for it with the keys. "No" there is not an error.
 #[cfg(windows)]
 fn run_as_admin(target: Target) {
-    use rf_win::dock::startapps;
+    use rf_win::programs::start as startapps;
     launch(move || {
         let started = match target {
             Target::App { id, name } => startapps::launch_as_admin(&rf_win::apps::App { id, name }),
@@ -2432,7 +2382,7 @@ fn window_owner(hwnd: isize) -> String {
     let class = String::from_utf16_lossy(&buf[..n.min(buf.len())]);
     let mut pid = 0u32;
     unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-    let exe = rf_win::switcher::source::exe_of(pid).and_then(|p| p.file_name().map(|f| f.to_string_lossy().into_owned())).unwrap_or_else(|| format!("pid {pid}"));
+    let exe = rf_win::programs::source::exe_of(pid).and_then(|p| p.file_name().map(|f| f.to_string_lossy().into_owned())).unwrap_or_else(|| format!("pid {pid}"));
     format!("{class} of {exe}")
 }
 
@@ -3334,21 +3284,6 @@ mod tests {
         }
     }
 
-    /// Start had only the web search for a path (Discord, 2026-12-30).
-    #[test]
-    fn start_opens_a_typed_path_too() {
-        let start = |q: &str| super::search_start(q, crate::settings::WebSearch::Google, false, &[]);
-        let root = std::path::PathBuf::from(std::env::var("SystemRoot").unwrap());
-        let found = start("%systemroot%");
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].target, Target::Path { path: root.clone(), dir: true });
-        // still being typed: the folder it is on the way to, and the web search stays
-        let near = start(r"%systemroot%\System3");
-        assert_eq!(near[0].target, Target::Path { path: root.join("System32"), dir: true });
-        assert!(near.iter().any(|i| matches!(i.target, Target::Web { .. })));
-        assert!(start("50% off").iter().all(|i| !matches!(i.target, Target::Path { .. })));
-    }
-
     #[test]
     fn a_path_written_with_an_environment_variable_is_found() {
         let root = std::env::var("SystemRoot").unwrap();
@@ -3469,7 +3404,7 @@ mod pick_tests {
     use std::collections::HashMap;
     use std::path::PathBuf;
 
-    use super::{BEST_MIN, Item, MAX_PICK_QUERIES, MAX_PICKS_PER_QUERY, Pick, Picks, Section, Target, best_key, merge_with, note_pick, parse_picks, pick_points, pick_query, pick_weights, score_with};
+    use super::{BEST_MIN, Item, MAX_PICK_QUERIES, MAX_PICKS_PER_QUERY, Pick, Picks, Section, Target, merge_with, note_pick, parse_picks, pick_points, pick_query, pick_weights, score_with};
 
     const DAY: u64 = 86_400;
     const NOW: u64 = 1_800_000_000;
@@ -3573,17 +3508,6 @@ mod pick_tests {
         w.insert("web:ra".to_string(), 9.0);
         let got = merge_with(&w, vec![app("Radyo", 830), web("ra")], Vec::new());
         assert!(got.iter().all(|i| i.section != Section::Best));
-    }
-
-    #[test]
-    fn the_best_key_is_the_heaviest_from_the_threshold_on() {
-        let mut w = HashMap::new();
-        assert_eq!(best_key(&w), None);
-        w.insert("app:a".to_string(), BEST_MIN - 0.01);
-        assert_eq!(best_key(&w), None);
-        w.insert("path:c:\\x".to_string(), 2.0);
-        w.insert("app:b".to_string(), 1.0);
-        assert_eq!(best_key(&w).map(String::as_str), Some("path:c:\\x"));
     }
 
     #[test]

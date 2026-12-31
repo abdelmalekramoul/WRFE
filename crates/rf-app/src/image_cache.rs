@@ -425,11 +425,6 @@ impl ImageCache {
         Self::make(false, cx)
     }
 
-    /// The cache of the desktop of WRFE as the shell: its workers at normal priority (see `ThumbPool::with_priority`).
-    pub fn new_foreground(cx: &mut Context<Self>) -> Self {
-        Self::make(true, cx)
-    }
-
     fn make(foreground: bool, cx: &mut Context<Self>) -> Self {
         let (tx, mut rx) = mpsc::unbounded::<Response>();
         let workers = std::thread::available_parallelism().map(|n| (n.get() / 4).clamp(2, 4)).unwrap_or(2);

@@ -721,7 +721,7 @@ fn user_dir_on(l: char, sid: &str) -> (Option<PathBuf>, bool) {
 /// The bin folders of all local drives, for the one-shot reads. The second result says whether all of them could be checked, so a
 /// failed check cannot mean "empty".
 fn user_dirs() -> anyhow::Result<(Vec<PathBuf>, bool)> {
-    let sid = crate::dock::startuser::current_sid().ok_or_else(|| anyhow::anyhow!("missing user SID"))?;
+    let sid = crate::sid::current_sid().ok_or_else(|| anyhow::anyhow!("missing user SID"))?;
     let (mut dirs, mut complete) = (Vec::new(), true);
     for l in bin_letters()? {
         let (dir, checked) = user_dir_on(l, &sid);
@@ -892,7 +892,7 @@ fn read_drives(
 }
 
 pub fn load_records(batch: usize, cancel: &dyn Fn() -> bool, on_batch: &mut dyn FnMut(Vec<RecycleItem>)) -> anyhow::Result<Listing> {
-    let sid = crate::dock::startuser::current_sid().ok_or_else(|| anyhow::anyhow!("missing user SID"))?;
+    let sid = crate::sid::current_sid().ok_or_else(|| anyhow::anyhow!("missing user SID"))?;
     let read = move |l: char, stop: &dyn Fn() -> bool, rows: &mut dyn FnMut(Vec<RecycleItem>)| {
         let started = std::time::Instant::now();
         let (dir, complete) = user_dir_on(l, &sid);

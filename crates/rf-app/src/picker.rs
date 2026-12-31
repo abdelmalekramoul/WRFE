@@ -460,7 +460,7 @@ fn owner_display(owner: isize, cx: &App) -> Option<DisplayId> {
     if owner == 0 {
         return None;
     }
-    let id = DisplayId::new(rf_win::dock::monitors::monitor_of_window(owner)? as u64);
+    let id = DisplayId::new(rf_win::popups::monitors::monitor_of_window(owner)? as u64);
     cx.displays().into_iter().any(|d| d.id() == id).then_some(id)
 }
 

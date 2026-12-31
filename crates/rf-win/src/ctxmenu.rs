@@ -755,7 +755,7 @@ fn unplate_app_icons(items: &mut [ShellItem], ext: &str) {
         for it in items.iter_mut().filter(|it| it.icon.as_ref().is_some_and(is_opaque)) {
             let Some((family, file)) = locations.get(&it.label).and_then(|l| package_icon_file(l)) else { continue };
             // (straight alpha, as the PNG has it: what the menu's renderer blends)
-            if let Some(b) = crate::dock::iconload::package_unplated_file(&family, &file, px) {
+            if let Some(b) = crate::programs::iconload::package_unplated_file(&family, &file, px) {
                 it.icon = Some(ShellIcon { width: b.width, height: b.height, bgra: b.data, monochrome: false });
             }
         }
@@ -1274,7 +1274,7 @@ fn invoke_offset(owner: HWND, cm: &IContextMenu, dir: Option<&Path>, items: &[Pa
     // Windows' "Set as desktop background" asks Explorer's desktop to take the picture: with WRFE as the shell nobody does, and
     // the old picture stayed (Discord, 1.3.5-beta.2). Ours is set directly.
     if let Some(picture) = wallpaper_is_ours(&verb, items)
-        && !crate::desktop::showdesktop::explorer_running()
+        && !crate::shell_switch::explorer_is_shell()
     {
         crate::fileactions::set_wallpaper(picture)?;
         return Ok(MenuOutcome::Invoked(verb));
