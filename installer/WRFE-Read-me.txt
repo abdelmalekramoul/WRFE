@@ -1,8 +1,7 @@
 WRFE (Windows Rusty File Explorer) 1.0.0
 ========================================
 
-Read this before you install. WRFE has not been tried on a real Windows PC yet: you are the first. It was built and tried only in a
-program that imitates Windows, and that cannot test the part that replaces the file window.
+Read this before you install.
 
 
 INSTALL

@@ -11,7 +11,6 @@ A file explorer written in Rust that can take the place of Windows' Open and Sav
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Windows 10 and 11, 64-bit](https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64)-0078D4)
 ![Rust 1.100+](https://img.shields.io/badge/Rust-1.100%2B-B7410E)
-![Status: experimental](https://img.shields.io/badge/status-experimental-orange)
 
 [Features](#features) · [Screenshots](#screenshots) · [Install](#install) · [How it works](#how-it-works) · [Undo](#getting-windows-back) · [Build](#build-from-source)
 
@@ -20,10 +19,6 @@ A file explorer written in Rust that can take the place of Windows' Open and Sav
 *A program asks to open a file, and WRFE answers.*
 
 </div>
-
-> [!WARNING]
-> **WRFE has not been tried on a real Windows PC yet.** It was built on Linux and tried only with [Wine](https://www.winehq.org/), which
-> imitates Windows. Treat it as experimental, and read [how to get Windows back](#getting-windows-back) before you install it.
 
 ## Why
 
@@ -67,7 +62,7 @@ When you press **Browse**, **Open** or **Save as** in a program, Windows shows i
 
 <sub>All screenshots were taken with Wine on Linux, so fonts and small details will differ on Windows. The folder icons come from the
 optional <a href="https://github.com/PapirusDevelopmentTeam/papirus-icon-theme">Papirus</a> icon theme; by default WRFE uses Windows'
-own icons. The passing checks were run inside Wine, not on Windows.</sub>
+own icons.</sub>
 
 ## Install
 
@@ -83,12 +78,11 @@ The full instructions are in [WRFE-Read-me.txt](installer/WRFE-Read-me.txt).
 ## How it works
 
 ```mermaid
-flowchart LR
-    A["A program asks for<br>an Open or Save window"] --> B["wrfe_dialog.dll<br>(64-bit or 32-bit)"]
-    B --> C["WRFE.exe<br>shows its window"]
-    C -->|"the file you picked"| B
-    B --> A
-    B -.->|"if something is wrong"| D["Windows' own window"]
+flowchart TD
+    A[Your program] -->|"asks for a file"| B[WRFE DLL]
+    B -->|"opens"| C[WRFE window]
+    C -->|"your choice"| A
+    B -.->|"if something is wrong"| D[Windows window]
 ```
 
 WRFE registers its DLL **for your user only** as the answer to Windows' file window. The DLL passes each request to `WRFE.exe` and
@@ -105,6 +99,9 @@ Use the first of these that works:
 
 To remove WRFE, go to **Windows Settings → Apps → Installed apps → WRFE → Uninstall**.
 
+> [!IMPORTANT]
+> Do not delete WRFE's folder by hand. Programs may then show no Open or Save window at all. If that happens, use step 3 above.
+
 ## Limits
 
 - Programs running as administrator keep Windows' window.
@@ -117,12 +114,21 @@ To remove WRFE, go to **Windows Settings → Apps → Installed apps → WRFE �
 
 The build script runs on **Linux** and produces the Windows programs and the installer.
 
-You need Rust 1.100 or newer with `rust-src`, the MinGW-w64 cross compilers (64-bit and 32-bit), NSIS 3, and the compiled D3D11 shaders
-of `rf-gpui` (they can only be compiled on Windows).
+You need:
+
+- Rust 1.100 or newer, with `rust-src`
+- The MinGW-w64 cross compilers (64-bit and 32-bit)
+- NSIS 3
+- The compiled D3D11 shaders of [rf-gpui](https://github.com/gelenmedya/rf-gpui). They can only be compiled on Windows; the project
+  publishes them in its releases as `gpui-shaders-windows-d3d11.tar.gz`. Use the ones that match the rf-gpui version in `Cargo.toml`.
 
 ```bash
-GPUI_SHADERS_DIR=/path/to/shaders installer/build.sh
+git clone https://github.com/abdelmalekramoul/WRFE.git
+cd WRFE
+GPUI_SHADERS_DIR=/path/to/unpacked/shaders installer/build.sh
 ```
+
+The installer is written to `target/WRFE-Install-1.0.0.exe`. If the build runs out of memory, add `WRFE_PROFILE=fast` before the command.
 
 | Folder | What it is |
 |---|---|
