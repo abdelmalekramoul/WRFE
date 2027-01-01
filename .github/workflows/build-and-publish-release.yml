@@ -1,0 +1,138 @@
+# Builds the WRFE installer and publishes it as a GitHub release.
+#
+#  - Push a tag such as v1.0.0 (the same number as "version" in Cargo.toml): build, then publish the release.
+#  - Or start it by hand (Actions tab > Build and publish release > Run workflow): it only builds, unless "publish" is ticked.
+name: Build and publish release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release after building
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: '1.100.1'
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  # The D3D11 shaders can only be compiled with fxc.exe, which only runs on Windows.
+  shaders:
+    name: Compile shaders (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install $env:RUST_VERSION --profile minimal
+          rustup override set $env:RUST_VERSION
+
+      - name: Compile the shaders
+        shell: bash
+        run: |
+          cargo check --release --locked -p gpui_renderer_d3d11
+          digest=$(find target -path '*gpui_renderer_d3d11-*' -name shaders.sha256 | head -n 1)
+          test -n "$digest"
+          mkdir shaders
+          cp "$(dirname "$digest")"/*.cso "$digest" shaders/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shaders
+          path: shaders/
+
+  build:
+    name: Build the installer (Linux)
+    needs: shaders
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^version/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          test -n "$version"
+          grep -qF "!define VERSION \"$version\"" installer/wrfe.nsi \
+            || { echo "::error::installer/wrfe.nsi has another version than Cargo.toml ($version)"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but Cargo.toml says $version"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Install the Windows cross compilers and NSIS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 nsis
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rust-src \
+            --target x86_64-pc-windows-gnu,i686-pc-windows-gnu
+          rustup override set "$RUST_VERSION"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: shaders
+          path: ${{ runner.temp }}/shaders
+
+      - name: Build
+        env:
+          GPUI_SHADERS_DIR: ${{ runner.temp }}/shaders
+          # the same as "release" without link-time optimisation, which needs very much memory
+          WRFE_PROFILE: fast
+          CARGO_FLAGS: --locked
+        run: bash installer/build.sh
+
+      - name: Collect the files
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir dist
+          cp "target/WRFE-Install-$VERSION.exe" installer/WRFE-Read-me.txt dist/
+          cd dist && sha256sum * > SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: WRFE-${{ steps.version.outputs.version }}
+          path: dist/
+
+  publish:
+    name: Publish the release
+    needs: build
+    if: github.ref_type == 'tag' || inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: WRFE-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.build.outputs.version }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Download the `WRFE-Install` file below and run it. It is not signed, so Windows may warn you:
+          click **More info**, then **Run anyway**. Read `WRFE-Read-me.txt` to learn how to test WRFE and how to put Windows back.
+          NOTES
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "WRFE $TAG" --notes-file notes.md

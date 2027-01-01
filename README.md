@@ -119,8 +119,8 @@ You need:
 - Rust 1.100 or newer, with `rust-src`
 - The MinGW-w64 cross compilers (64-bit and 32-bit)
 - NSIS 3
-- The compiled D3D11 shaders of [rf-gpui](https://github.com/gelenmedya/rf-gpui). They can only be compiled on Windows; the project
-  publishes them in its releases as `gpui-shaders-windows-d3d11.tar.gz`. Use the ones that match the rf-gpui version in `Cargo.toml`.
+- The compiled D3D11 shaders of [rf-gpui](https://github.com/gelenmedya/rf-gpui). They can only be compiled on Windows; the
+  [release workflow](.github/workflows/build-and-publish-release.yml) shows how.
 
 ```bash
 git clone https://github.com/abdelmalekramoul/WRFE.git
