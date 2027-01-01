@@ -14,8 +14,8 @@ No administrator password is needed. It is installed for your user only.
 
 
 TEST
-1. In the setup and test window, press "Check now" (page Start).
-2. Open the page Test and try each button. WRFE's own file window should open.
+1. In the setup and test window, press "Test it now" (page Start), then "Check now".
+2. On the same page (Test), try each button. WRFE's own file window should open.
 3. Then try other programs: Notepad (Open, Save as), Paint, your web browser (upload a file, save a picture).
    Close a program and open it again if it was already running during the installation.
 4. To report what happened, use "Copy the results" and paste them into the chat.
