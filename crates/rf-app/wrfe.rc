@@ -1,0 +1,35 @@
+// App icon: id 1 is what GPUI loads for its windows (platform.rs load_icon).
+1 ICON "assets/wrfe.ico"
+// DirectLook's icon: DirectLook (the Space preview) runs in this program (`--directlook`) and its tray icon must tell apart from
+// WRFE's at a glance (rf_win::tray::set_icon_resource).
+2 ICON "assets/directlook.ico"
+
+// The name Windows shows (Open with, Default apps, Task Manager).
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "WRFE - Windows Rusty File Explorer"
+      VALUE "CompanyName", "WRFE"
+      VALUE "ProductName", "WRFE"
+      VALUE "FileVersion", "0.1.0"
+      VALUE "ProductVersion", "0.1.0"
+      VALUE "LegalCopyright", "MIT licence. Based on rustyfiles, (c) 2026 Ozer Guzel (gelenmedya)"
+      VALUE "OriginalFilename", "WRFE.exe"
+      VALUE "InternalName", "WRFE"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 0x04B0
+  END
+END
+
+// Runs with the user's own rights, never as administrator (24: RT_MANIFEST).
+1 24 "wrfe.manifest"

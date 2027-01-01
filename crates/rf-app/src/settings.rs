@@ -1,0 +1,1555 @@
+//! Persistent user settings: the values live in the rf-settings crate; here is what a change does in the program.
+
+use std::sync::atomic::Ordering;
+
+use gpui::*;
+
+pub use rf_settings::*;
+#[cfg(target_os = "linux")]
+use crate::gpui_platform_windows;
+
+/// What only the program can do with the settings: start them, and carry a change into the program's parts.
+pub(crate) trait SettingsExt {
+    /// The settings file read and brought up to date, and its side effects applied (the program's start).
+    fn load() -> Self;
+    fn apply_side_effects(&self);
+    fn apply_text_size(&self);
+}
+
+impl SettingsExt for Settings {
+    fn load() -> Self {
+        let s = Settings::load_raw();
+        s.apply_side_effects();
+        s
+    }
+
+    fn apply_side_effects(&self) {
+        rf_core::history::HOME_AS_THIS_PC.store(self.home_as_this_pc, Ordering::Relaxed);
+        sync_name_index(self.name_index, &self.index_excluded, &self.index_let_in, self.index_hard_drives, &self.index_drives, &self.index_clouds);
+        crate::folder_history::set_excluded(&self.history_excluded);
+        crate::i18n::set(self.language);
+        crate::i18n::set_layout(self.layout_direction, self.language);
+        crate::aliases::set(self.folder_aliases.clone());
+        crate::quick_search::set_file_search_options(self.show_hidden, self.quick_search_file_limit(), self.quick_search_typos);
+        rf_win::openrules::set(self.open_rules.clone());
+        rf_win::openrules::set_open_alone(self.open_packaged_alone);
+        rf_win::shell::set_terminal(&self.terminal_path, &self.terminal_profile, argument_list(&self.terminal_arguments));
+        rf_win::git_program::set(&self.git_path);
+        rf_win::drives::set_hidden(rf_win::drives::mask_of_letters(&self.hidden_drives));
+        // (a text that is no colour is no colour: Windows' accent)
+        rf_win::accent::set_override(rf_win::accent::parse_hex(&self.accent_color));
+        // (before the tray icon is added at the start, so it is added with the chosen app icon and not swapped a moment later: issue 1721)
+        rf_win::tray::set_icon_file(self.app_icon.as_deref());
+        crate::background::sync_tray(self.run_in_background, self.hide_tray_icon);
+        CATCH_EXPLORER_WINDOWS.store(self.catch_explorer_windows, Ordering::Relaxed);
+        crate::background::sync_explorer_catch(self.catch_explorer_windows);
+        crate::themes::set(&self.theme_folder);
+        rf_win::thumb_disk::configure(
+            local_data_dir().map(|d| d.join("thumbcache")),
+            self.thumb_disk_cache,
+            rf_core::thumbcache::disk_limit_mb(self.thumb_disk_mb) as u64,
+        );
+        crate::quick_search::sync(self);
+        #[cfg(windows)]
+        crate::dialog_jump::sync(self);
+        // (the system's own short date and time for the "System" style and older dates, issue 59; set once)
+        rf_core::format::set_system_format(rf_win::datefmt::short_date_time);
+        rf_core::format::set_system_date(rf_win::datefmt::short_date);
+        rf_core::format::set_date_style(match self.date_format {
+            DatePref::Application => rf_core::format::DateStyle::Relative,
+            DatePref::System => rf_core::format::DateStyle::Local,
+            DatePref::Universal => rf_core::format::DateStyle::Universal,
+        });
+        rf_core::format::set_decimal_sizes(self.decimal_sizes);
+        rf_core::format::set_binary_prefixes(self.binary_prefixes);
+        SOLID.store(self.backdrop == BackdropPref::Solid, Ordering::Relaxed);
+        BACKDROP_KIND.store(match self.backdrop { BackdropPref::Mica => 0, BackdropPref::MicaAlt => 1, BackdropPref::Acrylic => 2, BackdropPref::Solid => 3, BackdropPref::Glass => 4 }, Ordering::Relaxed);
+        HOME_RECENT_OWN_MENU.store(self.menu.home_recent_own_menu, Ordering::Relaxed);
+        WINDOWS_PLACEHOLDER_ICONS.store(self.windows_placeholder_icons.as_u8(), Ordering::Relaxed);
+        rf_ui::set_icon_set(match self.interface_icons {
+            InterfaceIcons::Lucide => rf_ui::IconSet::Lucide,
+            InterfaceIcons::Hugeicons => rf_ui::IconSet::Hugeicons,
+        });
+        SOLID_CLEARTYPE.store(self.solid_cleartype, Ordering::Relaxed);
+        EXPLORER_METRICS.store(self.windows_file_explorer_theme && self.explorer_metrics, Ordering::Relaxed);
+        COMPACT_MENUS.store(self.compact_menus, Ordering::Relaxed);
+        rf_settings::set_menu_close_submenu_on_leave(self.menu_close_submenu_on_leave);
+        HEATMAP_DATE.store(u8::from(self.heatmap_date == HeatDate::Modified), Ordering::Relaxed);
+        self.apply_text_size();
+        COMMAND_BAR_HEIGHT.store(self.command_bar_height, Ordering::Relaxed);
+        MAIN_ONLY.store(main_window_only(self.backdrop), Ordering::Relaxed);
+        ANIM.store(self.animations as u8, Ordering::Relaxed);
+        FOLDER_ANIM.store(self.folder_animations.to_u8(), Ordering::Relaxed);
+        FOLDER_ANIM_SPEED.store(self.folder_animation_speed, Ordering::Relaxed);
+        SCROLLBAR_ALWAYS.store(self.scrollbar_always, Ordering::Relaxed);
+        // HyperGlass: the engine redraws every glass window once when the look changes, and does nothing for the same look again
+        HG_SURFACE.store(self.hg_surface.min(100), Ordering::Relaxed);
+        rf_win::glass::set_look(self.hyperglass_look());
+        rf_win::glass::set_flat_maximized(self.hg_flat_maximized);
+        rf_win::glass::set_freeze_when_behind(self.hg_freeze_behind);
+        gpui_platform_windows::SMOOTH_SCROLL.store(self.smooth_scroll, Ordering::Relaxed);
+        rf_ui::wheel_pan::ON.store(self.middle_drag_scroll, Ordering::Relaxed);
+        WINDOWS_FILE_EXPLORER_THEME.store(self.windows_file_explorer_theme, Ordering::Relaxed);
+        SHORTCUT_ARROWS_HIDDEN.store(self.hide_shortcut_arrows, Ordering::Relaxed);
+        SHORT_SHORTCUT_NAMES.store(self.short_shortcut_names, Ordering::Relaxed);
+        COMPACT_WINDOW.store(self.compact_window, Ordering::Relaxed);
+        COMPACT_ITEMS.store(self.compact_items, Ordering::Relaxed);
+        TILE_NAME_LINES.store(self.tile_name_lines.clamp(2, 4), Ordering::Relaxed);
+        TILE_SIZE_LINE.store(self.tile_size_line, Ordering::Relaxed);
+        rf_core::sort::set_folders_first_by_name_only(self.folders_first_by_name_only);
+        crate::archive_view::set_remember_passwords(self.archive_remember_passwords);
+        crate::places::RECENT_ARRIVALS.store(self.recent_arrivals, Ordering::Relaxed);
+        rf_win::dnd::set_plain_drag(match self.plain_drag {
+            PlainDrag::Auto => 0,
+            PlainDrag::Move => 1,
+            PlainDrag::Copy => 2,
+        });
+        rf_win::embedded_thumb::set_enabled(self.own_thumbnails);
+        let wanted_dark = match self.theme {
+            ThemePref::System => None,
+            ThemePref::Light => Some(false),
+            ThemePref::Dark | ThemePref::Black => Some(true),
+        };
+        // (Windows' own menus shown by this process: the classic context menu, issue 211)
+        rf_win::menu_theme::set_wanted(wanted_dark);
+        // every GPUI window's frame and material from its first frame: a light app on a dark Windows opened its menus black and kept
+        // them dark-tinted
+        gpui_platform_windows::set_frame_dark(wanted_dark);
+        THEME.store(
+            match self.theme {
+                ThemePref::System => 0,
+                ThemePref::Light => 1,
+                ThemePref::Dark => 2,
+                ThemePref::Black => 3,
+            },
+            Ordering::Relaxed,
+        );
+        set_effective_dark(compute_effective_dark());
+        ICON_THEME.store(match self.icon_theme {
+            IconThemePref::Freedesktop => 2,
+            IconThemePref::Windows | IconThemePref::Legacy => 0,
+        }, Ordering::Relaxed);
+        *ICON_PACK.get_or_init(|| parking_lot::RwLock::new(String::new())).write() = self.icon_theme_pack.clone();
+        // the card's busy-then-CPU move of Auto is the window layer's policy, and it is off until asked; a chosen Gpu or Cpu is applied now
+        // (the interface moves within half a second), an explicit WRFE_RENDERER wins (debugging)
+        gpui_platform_windows::hybrid::set_auto_policy(true);
+        if std::env::var_os("WRFE_RENDERER").is_none() {
+            gpui_platform_windows::hybrid::set_mode(renderer_mode(self.renderer));
+        }
+        // HyperGlass is the graphics card's: with the CPU renderer chosen the Glass backdrop shows as Acrylic (`rf_settings::glass_gpu`)
+        let cpu = match env_renderer_pref() {
+            Some(p) => p == RendererPref::Cpu,
+            None => self.renderer == RendererPref::Cpu,
+        };
+        set_glass_cpu_renderer(cpu);
+    }
+
+    fn apply_text_size(&self) {
+        TEXT_PERCENT.store(crate::themes::text_percent().unwrap_or(self.text_percent), Ordering::Relaxed);
+    }
+}
+
+/// The renderer mode a process runs in.
+pub(crate) fn renderer_mode(pref: RendererPref) -> gpui_platform_windows::hybrid::RendererMode {
+    use gpui_platform_windows::hybrid::RendererMode;
+    match pref {
+        RendererPref::Auto => RendererMode::Auto,
+        RendererPref::Gpu => RendererMode::Gpu,
+        RendererPref::Cpu => RendererMode::Cpu,
+    }
+}
+
+/// What `WRFE_RENDERER` (`auto`, `gpu`, `cpu`: a try or a debugging run) says, if it is set to one of them.
+fn env_renderer_pref() -> Option<RendererPref> {
+    match std::env::var("WRFE_RENDERER").ok()?.trim().to_ascii_lowercase().as_str() {
+        "auto" => Some(RendererPref::Auto),
+        "gpu" => Some(RendererPref::Gpu),
+        "cpu" => Some(RendererPref::Cpu),
+        _ => None,
+    }
+}
+
+/// What the settings file text says about the renderer (`renderer = "cpu"`), Auto where it says nothing or something else.
+fn text_renderer_pref(text: &str) -> RendererPref {
+    match toml::from_str::<toml::Table>(text).ok().and_then(|t| t.get("renderer").and_then(|v| v.as_str()).map(str::to_owned)).as_deref() {
+        Some("gpu") => RendererPref::Gpu,
+        Some("cpu") => RendererPref::Cpu,
+        _ => RendererPref::Auto,
+    }
+}
+
+/// The mode to start in: `WRFE_RENDERER`, else the setting. Asked before the platform starts (the first window's device is
+/// made by it), so it reads the file itself, and only for that one key.
+pub fn start_renderer_mode() -> gpui_platform_windows::hybrid::RendererMode {
+    let pref = env_renderer_pref().unwrap_or_else(|| path().and_then(|p| std::fs::read_to_string(p).ok()).map_or(RendererPref::Auto, |t| text_renderer_pref(&t)));
+    renderer_mode(pref)
+}
+
+/// Windows switched between light and dark. With the system's theme the tooltips, menus and inputs must
+/// follow as our palette does: their colours were set once, by [`apply_window_theme`] at start, and a hover tooltip kept the
+/// old background under the new text (issue 954).
+pub fn follow_system_appearance(cx: &mut App) {
+    if matches!(cx.global::<Settings>().theme, ThemePref::System) {
+        apply_window_theme(cx);
+    }
+}
+
+/// GPUI animations also run in windows that never open a tab, including DirectLook.
+#[cfg(windows)]
+pub(crate) fn follow_system_motion(cx: &mut App) {
+    cx.set_reduce_motion(!rf_win::sysparams::client_area_animation());
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn follow_system_motion(cx: &mut App) {
+    use ashpd::desktop::settings::{ReducedMotion, Settings as Portal};
+    use futures::StreamExt as _;
+
+    // The desktop may have no portal. Never hold the first window up for its reply.
+    cx.spawn(async move |cx| {
+        let Ok(portal) = Portal::new().await else { return };
+        let changes = portal.receive_reduced_motion_changed().await;
+        let mut last = false;
+        let mut apply = |value| {
+            let _ = cx.try_update(|cx| {
+                // Leave an explicit change by the application in place.
+                if cx.reduce_motion() == last {
+                    last = value == ReducedMotion::ReducedMotion;
+                    cx.set_reduce_motion(last);
+                }
+            });
+        };
+        if let Ok(value) = portal.reduced_motion().await {
+            apply(value);
+        }
+        if let Ok(mut changes) = changes {
+            while let Some(value) = changes.next().await {
+                apply(value);
+            }
+        }
+    }).detach();
+}
+
+pub(crate) fn popup_material(choice: MenuMaterial) -> rf_ui::look::Material {
+    use rf_ui::look::Material;
+    match choice {
+        MenuMaterial::Automatic => Material::Automatic,
+        MenuMaterial::Solid => Material::Solid,
+        MenuMaterial::Mica => Material::Mica,
+        MenuMaterial::MicaAlt => Material::MicaAlt,
+        MenuMaterial::Acrylic => Material::Acrylic,
+        MenuMaterial::Glass => Material::Glass,
+    }
+}
+
+/// Resolve the same palette as the windows, including the theme folder's accent.
+pub fn apply_window_theme(cx: &mut App) {
+    let family = refresh_interface_font(cx);
+    let mut p = crate::theme::Palette::for_appearance(cx.global::<Settings>().theme, || cx.window_appearance());
+    crate::themes::apply(&mut p);
+    p.install(family, cx);
+}
+
+/// The dock can change the component theme for its own panels. Keep the desktop's copy of the interface font independent of it.
+pub(crate) struct InterfaceFont(pub SharedString);
+impl Global for InterfaceFont {}
+
+/// The interface font as Settings choose it (a theme's own, the chosen family, Explorer's Segoe UI or the system's), kept as the
+/// desktop's own copy too.
+pub(crate) fn refresh_interface_font(cx: &mut App) -> SharedString {
+    // A theme overrides the chosen family only while it is active and the family is available.
+    crate::themes::prepare_font(cx);
+    let s = cx.global::<Settings>();
+    let explorer_font = s.windows_file_explorer_theme && s.explorer_metrics;
+    let chosen = crate::themes::font().or_else(|| s.font.clone());
+    let family: SharedString = if let Some(f) = chosen {
+        // the built-in Inal Sans is loaded only when it is the chosen font
+        crate::ui_font::prepare(&f, cx);
+        f.into()
+    } else if explorer_font {
+        // with Explorer's measures, its typeface too: the classic File Explorer writes in Segoe UI, not in Windows 11's Segoe UI
+        // Variable (other shapes, side by side)
+        "Segoe UI".into()
+    } else {
+        rf_ui::theme::system_font(cx)
+    };
+    cx.set_global(InterfaceFont(family.clone()));
+    family
+}
+
+/// Rasterize the common pack icons before the next paint. A new pack (or a new light/dark variant)
+/// would otherwise make the first folder render parse every SVG on the UI thread.
+pub fn prewarm_icon_pack(cx: &mut App) {
+    let s = cx.global::<Settings>();
+    if s.icon_theme != IconThemePref::Freedesktop || s.icon_theme_pack.is_empty() {
+        return;
+    }
+    // COM known-folder lookups happen once here, before rows ask for their icon names.
+    crate::icon_theme::prewarm_known_folders();
+    let pack = s.icon_theme_pack.clone();
+    cx.spawn(async move |cx| {
+        cx.background_executor().spawn(async move { crate::icon_theme::prewarm(&pack) }).await;
+        cx.update(|cx| cx.refresh_windows());
+    })
+    .detach();
+}
+
+/// DirectLook is a separate process and may already be showing a preview.
+pub(crate) fn window_theme_changed(old: &Settings, new: &Settings) -> bool {
+    old.theme != new.theme || old.theme_folder != new.theme_folder || old.accent_color != new.accent_color
+        || old.menu_material != new.menu_material || old.font != new.font || old.text_percent != new.text_percent
+        || old.windows_file_explorer_theme != new.windows_file_explorer_theme || old.explorer_metrics != new.explorer_metrics
+}
+
+/// Whether the files' icons come from somewhere else now, so that every picture made is a wrong one. Another light or dark theme is not
+/// that: Windows' icons and the thumbnails are the same in both, and an icon pack's pictures are kept per appearance.
+fn icon_source_changed(old: &Settings, new: &Settings) -> bool {
+    new.icon_theme != old.icon_theme || new.icon_theme_pack != old.icon_theme_pack || new.theme_folder != old.theme_folder
+}
+
+/// Cached value of `Settings::catch_explorer_windows` so Dock click actions can check it without reading settings on the worker thread.
+pub(crate) static CATCH_EXPLORER_WINDOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// How many times the settings were changed through [`update`] or [`update_live`] in this process: what Settings compares before it
+/// serialises all of them again at a draw to see what changed (the Overview's "Recently changed", design 4.6), so that a draw with
+/// no change does no work. (The suggestions' card writes only bookkeeping, which nothing there records.)
+static CHANGES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub(crate) fn changes() -> u64 {
+    CHANGES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The patterns of "Hide files by name", folded for `rf_core::entry::Filter::hide_names`: none while it is off (issue 3794).
+pub fn hide_names(s: &Settings) -> Vec<String> {
+    if s.hide_names { rf_core::entry::name_patterns(&s.hide_name_list) } else { Vec::new() }
+}
+
+/// Mutates the global settings, applies side effects, saves in the background and refreshes windows.
+pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
+    let old = cx.global::<Settings>().clone();
+    cx.update_global::<Settings, _>(|s, _| f(s));
+    CHANGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let s = cx.global::<Settings>().clone();
+    let window_changed = window_theme_changed(&old, &s);
+    let directlook_reload = window_changed
+        || s.run_in_background != old.run_in_background
+        || s.hide_tray_icon != old.hide_tray_icon
+        || s.middle_drag_scroll != old.middle_drag_scroll
+        || s.preview_html_page != old.preview_html_page;
+    // the dialog DLL reads its per-app list from a file of its own (issue 371; the built-in switch-offs of issue 3325 ride along)
+    if s.dialog_windows_apps != old.dialog_windows_apps || s.dialog_windows_off != old.dialog_windows_off {
+        crate::picker::mirror_windows_apps(s.dialog_windows_apps.clone(), s.dialog_windows_off.clone());
+    }
+    if s.state_api != old.state_api {
+        crate::state_api::apply(s.state_api, cx);
+    }
+    s.apply_side_effects();
+    // GPUI's own animations (the message windows) ask GPUI, not `animations()`, and it was told only when a tab was opened: until then
+    // a change of Settings > Animations did nothing to them.
+    if s.animations != old.animations {
+        cx.set_reduce_motion(!animations());
+    }
+    if window_changed {
+        apply_window_theme(cx);
+    }
+    let icon_pack_changed = icon_source_changed(&old, &s);
+    let theme_changed = s.theme != old.theme;
+    s.save_in_background(move |s| {
+        // after the save, or DirectLook reads the old value (two tray icons once background mode was turned on)
+        if directlook_reload {
+            crate::look::ipc::send(crate::look::ipc::Msg::Reload, false);
+        }
+        let _ = s;
+    });
+    if icon_pack_changed || theme_changed {
+        // A newly installed pack must be visible without a restart, and a system-theme switch must pick the other variant.
+        crate::icon_theme::clear_caches();
+    }
+    if icon_pack_changed {
+        // (not for another theme alone: every row drew our placeholder icon until its own was made again)
+        crate::image_cache::clear_for_pack_change(cx);
+        crate::icon_theme::refresh_packs();
+        prewarm_icon_pack(cx);
+    }
+    cx.refresh_windows();
+}
+
+/// What a press on a switch does: turns the setting `set` writes the other way round. `on` is what the switch showed when it was
+/// drawn, and `drawn` the [`changes`] of that moment.
+pub(crate) fn flip(cx: &mut App, drawn: u64, on: bool, set: fn(&mut Settings, bool)) {
+    let stale = drawn != changes();
+    update(cx, |s| flip_in(s, stale, on, set));
+}
+
+/// WHY NOT JUST `set(s, !on)`. The window is drawn at its next frame, and until then its switch still carries the value from before
+/// the first press: a second press in that time wrote the same value again and was lost. With a frame that comes late (a busy
+/// computer, a screen that draws seldom) that was every other press of a quick hand on "Merge the left island into the middle
+/// island". So when the settings changed since the switch was drawn and its press would change nothing, it turns the switch back.
+fn flip_in(s: &mut Settings, stale: bool, on: bool, set: fn(&mut Settings, bool)) {
+    let before = stale.then(|| toml::Table::try_from(&*s).ok()).flatten();
+    set(s, !on);
+    if before.is_some() && before == toml::Table::try_from(&*s).ok() {
+        set(s, on);
+    }
+}
+
+/// Like [`update`] for a control that changes on every step of a drag (a slider): the change is applied and drawn at once, the file is
+/// written once the changes have settled (the pane resize does the same), so a drag is not hundreds of writes.
+pub fn update_live(cx: &mut App, f: impl FnOnce(&mut Settings)) {
+    static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let old = cx.global::<Settings>().clone();
+    cx.update_global::<Settings, _>(|s, _| f(s));
+    CHANGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    cx.global::<Settings>().apply_side_effects();
+    let look_changed = old.theme != cx.global::<Settings>().theme;
+    if look_changed {
+        apply_window_theme(cx);
+        crate::icon_theme::clear_caches();
+        prewarm_icon_pack(cx);
+    }
+    cx.refresh_windows();
+    let mine = SERIAL.fetch_add(1, Ordering::Relaxed) + 1;
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(std::time::Duration::from_millis(400)).await;
+        // a later step has its own timer: only the last one writes
+        if SERIAL.load(Ordering::Relaxed) == mine {
+            cx.update(|cx| {
+                let snapshot = cx.global::<Settings>().clone();
+                snapshot.save_in_background(|_| {});
+            });
+        }
+    })
+    .detach();
+}
+
+/// Whether creating a file or folder starts its inline rename box at once (discussion 2907). A named rule so the Settings
+/// switch has one meaning everywhere and can be tested without a window.
+pub fn starts_rename_after_create(s: &Settings) -> bool {
+    s.rename_new_item
+}
+
+#[cfg(test)]
+mod tests {
+
+    #[test]
+    fn duration_column_defaults_off_and_roundtrips_in_settings() {
+        let def = Settings::default();
+        assert!(!def.columns.duration, "the Duration column is opt-in");
+        assert_eq!(def.columns.duration_width, 90);
+        // a file written before the column existed reads as hidden at the stock width
+        let older = Settings::parse_lenient("[columns]\nmodified = true\n").unwrap();
+        assert!(!older.columns.duration && older.columns.duration_width == 90);
+        // shown and resized: both survive the settings file
+        let mut s = Settings::default();
+        s.columns.duration = true;
+        s.columns.duration_width = 124;
+        let text = toml::to_string_pretty(&s).unwrap();
+        let back: Settings = toml::from_str(&text).unwrap();
+        assert!(back.columns.duration);
+        assert_eq!(back.columns.duration_width, 124);
+        // reset all puts the column away again
+        let mut reset = s;
+        crate::settings_reset::reset_all_fields(&mut reset);
+        assert!(!reset.columns.duration && reset.columns.duration_width == 90);
+    }
+
+    #[test]
+    fn theme_updates_include_fonts_and_accents_but_skip_unrelated_switches() {
+        let old = Settings::default();
+        let mut new = old.clone();
+        new.rename_new_item = !new.rename_new_item;
+        assert!(!super::window_theme_changed(&old, &new));
+        new.font = Some("Inal Sans".into());
+        assert!(super::window_theme_changed(&old, &new));
+        new.font = None;
+        new.accent_color = "#348CAB".into();
+        assert!(super::window_theme_changed(&old, &new));
+    }
+
+    /// Light or dark switched: the rows keep the icons they have. An icon pack or a theme folder brings others.
+    #[test]
+    fn another_theme_alone_keeps_the_icons_already_made() {
+        let old = Settings::default();
+        let changed = |set: fn(&mut Settings)| {
+            let mut new = old.clone();
+            set(&mut new);
+            super::icon_source_changed(&old, &new)
+        };
+        assert!(!changed(|s| s.theme = super::ThemePref::Light) && !changed(|s| s.theme = super::ThemePref::Black));
+        assert!(changed(|s| s.icon_theme_pack = "Papirus".into()));
+        assert!(changed(|s| s.icon_theme = crate::settings::IconThemePref::Freedesktop));
+        assert!(changed(|s| s.theme_folder = "Nord".into()));
+    }
+
+    /// Discussion 2907: renaming a new item right away is on by default (matching Explorer), stays on in a file that never
+    /// named it, and survives a save and load once turned off.
+    #[test]
+    fn renaming_a_new_item_is_on_by_default_and_survives_save_and_load() {
+        let def = Settings::default();
+        assert!(def.rename_new_item, "discussion 2907: on by default");
+        assert!(super::starts_rename_after_create(&def), "a new item opens its rename box by default");
+
+        let mut settings = Settings::parse_lenient("").unwrap();
+        assert!(settings.rename_new_item);
+        settings.rename_new_item = false;
+        assert!(!super::starts_rename_after_create(&settings));
+        let text = toml::to_string_pretty(&settings).unwrap();
+        assert!(text.contains("rename_new_item = false"), "{text}");
+        let restored = Settings::parse_migrated(&text).unwrap();
+        assert!(!restored.rename_new_item);
+        assert!(!super::starts_rename_after_create(&restored));
+
+        let explicit_on = Settings::parse_migrated("rename_new_item = true\n").unwrap();
+        assert!(explicit_on.rename_new_item);
+        assert!(super::starts_rename_after_create(&explicit_on));
+    }
+
+    /// Issue 4053: a resize saved the whole column set for the folder and Settings toggles stopped reaching it. The folder
+    /// keeps its widths and follows Settings for which columns are on until it chooses them itself.
+    #[test]
+    fn a_resized_folder_follows_settings_for_which_columns_are_on() {
+        let mut settings = super::ColumnPrefs::default();
+        settings.created = true;
+        settings.git = false;
+        let mut folder = super::ColumnPrefs::default();
+        folder.widths[1] = 220;
+        folder.follow_settings(&settings);
+        assert!(folder.created && !folder.git);
+        assert_eq!(folder.widths[1], 220);
+
+        let before = folder.clone();
+        folder.widths[1] = 240;
+        folder.properties = vec!["System.Media.Duration:180".into()];
+        folder.note_folder_choice(&before);
+        assert!(folder.chosen_in_folder);
+
+        let mut resized = before.clone();
+        resized.widths[1] = 240;
+        resized.note_folder_choice(&before);
+        assert!(!resized.chosen_in_folder);
+
+        folder.created = false;
+        folder.follow_settings(&settings);
+        assert!(!folder.created);
+    }
+
+    #[test]
+    fn hypersearch_file_result_limit_defaults_and_survives_save_and_load() {
+        let mut settings = super::Settings::parse_lenient("quick_search = true\n").unwrap();
+        assert_eq!(settings.quick_search_file_limit(), 7);
+
+        settings.quick_search_file_limit = 30;
+        let text = toml::to_string_pretty(&settings).unwrap();
+        let mut restored = super::Settings::parse_migrated(&text).unwrap();
+        assert_eq!(restored.quick_search_file_limit(), 30);
+
+        restored.quick_search_file_limit = 0;
+        assert_eq!(restored.quick_search_file_limit(), 1);
+        restored.quick_search_file_limit = usize::MAX;
+        assert_eq!(restored.quick_search_file_limit(), 60);
+    }
+
+    /// Issue 3226: the columns after the first in the default sort are kept with their own
+    /// directions, and a file written before them reads as a single column.
+    #[test]
+    fn the_default_sort_columns_after_the_first_survive_save_and_load() {
+        use rf_core::{SortDir, SortKey};
+        let mut s = super::Settings::parse_lenient("").unwrap();
+        assert!(s.default_sort_then.is_empty());
+        s.default_sort = SortKey::Type;
+        s.default_sort_then = vec![(SortKey::Size, SortDir::Desc), (SortKey::Name, SortDir::Asc)];
+        let text = toml::to_string_pretty(&s).unwrap();
+        let back = super::Settings::parse_migrated(&text).unwrap();
+        assert_eq!(back.default_sort, SortKey::Type);
+        assert_eq!(back.default_sort_then, s.default_sort_then, "{text}");
+        // making a single column sort the default again clears the extra columns from the file
+        let mut single = back;
+        single.default_sort_then.clear();
+        assert!(!toml::to_string_pretty(&single).unwrap().contains("default_sort_then"));
+    }
+
+    #[test]
+    fn search_max_results_defaults_and_survives_save_and_load() {
+        let mut settings = super::Settings::parse_lenient("").unwrap();
+        assert_eq!(settings.search_max_results, 50_000);
+        settings.search_max_results = 200_000;
+        let text = toml::to_string_pretty(&settings).unwrap();
+        assert!(text.contains("search_max_results = 200000"), "{text}");
+        let restored = super::Settings::parse_migrated(&text).unwrap();
+        assert_eq!(restored.search_max_results, 200_000);
+    }
+
+    #[test]
+    fn quicklook_path_roundtrips_without_enabling_external_preview() {
+        let mut s = Settings::parse_lenient("").unwrap();
+        assert!(!s.space_quicklook && s.quicklook_path.is_empty());
+        s.quicklook_path = r"C:\Portable Apps\QuickLook\QuickLook.exe".into();
+        let back = Settings::parse_lenient(&toml::to_string_pretty(&s).unwrap()).unwrap();
+        assert!(!back.space_quicklook);
+        assert_eq!(back.quicklook_path, s.quicklook_path);
+    }
+
+    /// Issue 1800: an FTP folder pinned to the sidebar came back as `ftp:\...`. The settings file keeps it as it was.
+    #[test]
+    fn an_ftp_pin_survives_a_save_and_a_load() {
+        let mut s = super::Settings::default();
+        let url = std::path::PathBuf::from("ftp://user:pw@host/enpub/sub");
+        s.pinned = Some(vec![url.clone()]);
+        let text = toml::to_string_pretty(&s).unwrap();
+        let back = super::Settings::parse_migrated(&text).unwrap();
+        assert_eq!(back.pinned, Some(vec![url]), "{text}");
+    }
+
+    #[test]
+    fn the_start_reads_the_renderer_from_the_settings_text() {
+        use super::{RendererPref as P, text_renderer_pref};
+        assert_eq!(text_renderer_pref("renderer = \"cpu\"\nlanguage = \"tr\"\n"), P::Cpu);
+        assert_eq!(text_renderer_pref("renderer = \"gpu\"\n"), P::Gpu);
+        assert_eq!(text_renderer_pref("renderer = \"auto\"\n"), P::Auto);
+        assert_eq!(text_renderer_pref("language = \"tr\"\n"), P::Auto);
+        assert_eq!(text_renderer_pref("not toml {{{"), P::Auto);
+    }
+
+    #[test]
+    fn a_built_in_switch_off_list_starts_empty_and_is_kept_as_written() {
+        // issue 3325: every built-in starts on Windows' dialog; the list holds only what the user switched off
+        assert!(super::Settings::default().dialog_windows_off.is_empty());
+        let mut s = super::Settings::parse_lenient("dialog_windows_off = [\"firefox.exe\"]\n").unwrap();
+        s.migrate();
+        assert_eq!(s.dialog_windows_off, vec!["firefox.exe".to_string()]);
+    }
+
+    use super::{ArchiveOpen, Settings, SidebarRecyclePlace, ThemePref};
+
+    /// Issue 4976: the devices got a switch of their own; an update shows them to nobody who had hidden them with the drives.
+    #[test]
+    fn devices_hidden_with_the_drives_stay_hidden_once() {
+        let mut s = Settings::parse_migrated("sidebar_hidden = [\"drives\", \"cloud\"]\n").unwrap();
+        assert_eq!(s.sidebar_hidden, ["drives", "cloud", "devices"]);
+        // shown again in Settings: they stay shown after a restart, with the drives still hidden
+        s.sidebar_hidden.retain(|h| h != "devices");
+        let back = Settings::parse_migrated(&toml::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.sidebar_hidden, ["drives", "cloud"]);
+        // nothing is hidden where the drives were not, or twice
+        assert!(Settings::parse_migrated("").unwrap().sidebar_hidden.is_empty());
+        assert_eq!(Settings::parse_migrated("sidebar_hidden = [\"network\"]\n").unwrap().sidebar_hidden, ["network"]);
+        assert_eq!(Settings::parse_migrated("sidebar_hidden = [\"devices\", \"drives\"]\n").unwrap().sidebar_hidden, ["devices", "drives"]);
+    }
+
+    #[test]
+    fn recycle_bin_placement_defaults_migrates_and_roundtrips() {
+        let old: Settings = Settings::parse_migrated("sidebar_hidden = [\"recycle\"]\n").unwrap();
+        assert_eq!(old.sidebar_recycle_place, SidebarRecyclePlace::Bottom);
+        assert!(!old.sidebar_bin_in_list);
+        assert_eq!(old.recycle_pin_position, None);
+        let text = toml::to_string(&old).unwrap();
+        assert!(!text.contains("sidebar_recycle_place"));
+        assert!(!text.contains("sidebar_bin_in_list"));
+
+        // Older settings with the former boolean migrate cleanly into List.
+        let migrated = Settings::parse_migrated("sidebar_bin_in_list = true\n").unwrap();
+        assert_eq!(migrated.sidebar_recycle_place, SidebarRecyclePlace::List);
+        assert!(!migrated.sidebar_bin_in_list);
+
+        // An explicit placement wins over a stale boolean left in the file.
+        let explicit = Settings::parse_migrated("sidebar_bin_in_list = true\nsidebar_recycle_place = \"pinned\"\n").unwrap();
+        assert_eq!(explicit.sidebar_recycle_place, SidebarRecyclePlace::Pinned);
+        assert!(!explicit.sidebar_bin_in_list);
+
+        // Pinned placement and custom order survive round-trip.
+        let chosen = Settings {
+            sidebar_recycle_place: SidebarRecyclePlace::Pinned,
+            recycle_pin_position: Some(2),
+            ..old
+        };
+        let back = Settings::parse_migrated(&toml::to_string(&chosen).unwrap()).unwrap();
+        assert_eq!(back.sidebar_recycle_place, SidebarRecyclePlace::Pinned);
+        assert_eq!(back.recycle_pin_position, Some(2));
+        assert_eq!(back.sidebar_hidden, vec!["recycle"]);
+    }
+
+    #[test]
+    fn extra_compact_sidebar_preserves_existing_density_choices() {
+        for old_compact in [false, true] {
+            let old: Settings = toml::from_str(&format!("sidebar_compact = {old_compact}")).unwrap();
+            assert_eq!(old.sidebar_compact, old_compact);
+            assert!(!old.sidebar_extra_compact);
+            let text = toml::to_string(&old).unwrap();
+            assert!(!text.contains("sidebar_extra_compact"));
+            let chosen = Settings { sidebar_extra_compact: true, ..old };
+            let back: Settings = toml::from_str(&toml::to_string(&chosen).unwrap()).unwrap();
+            assert!(back.sidebar_extra_compact);
+            assert_eq!(back.sidebar_compact, old_compact);
+        }
+    }
+
+    #[test]
+    fn hide_tray_icon_defaults_off_and_persists_across_roundtrip() {
+        let def = Settings::default();
+        assert!(!def.hide_tray_icon);
+        assert!(def.run_in_background);
+        let default_toml = toml::to_string_pretty(&def).unwrap();
+        assert!(!default_toml.contains("hide_tray_icon"), "default settings must not gain hide_tray_icon key");
+
+        let hidden = Settings { hide_tray_icon: true, ..def };
+        let text = toml::to_string_pretty(&hidden).unwrap();
+        assert!(text.contains("hide_tray_icon = true"), "{text}");
+        let back = Settings::parse_migrated(&text).unwrap();
+        assert!(back.hide_tray_icon);
+        assert!(back.run_in_background);
+
+        let explicit_off = Settings::parse_migrated("hide_tray_icon = false\n").unwrap();
+        assert!(!explicit_off.hide_tray_icon);
+    }
+
+    #[test]
+    fn roundtrip_and_defaults() {
+        let s = Settings { show_hidden: true, session_tabs: vec!["C:\\".into()], ..Default::default() };
+        let t = toml::to_string_pretty(&s).unwrap();
+        let back: Settings = toml::from_str(&t).unwrap();
+        assert!(back.show_hidden);
+        assert_eq!(back.session_tabs, vec!["C:\\".to_string()]);
+        // unknown/missing keys fall back to defaults
+        let partial: Settings = toml::from_str("theme = \"dark\"").unwrap();
+        assert_eq!(partial.theme, ThemePref::Dark);
+        // a settings file written before icon themes keeps the shell icons
+        assert_eq!(partial.icon_theme, super::IconThemePref::Windows);
+        let legacy: Settings = toml::from_str("icon_theme = \"xp\"").unwrap();
+        assert_eq!(legacy.icon_theme, super::IconThemePref::Legacy);
+        assert!(partial.restore_session);
+    }
+
+    /// The Freedesktop choice and its pack survive the file; an unknown choice is inert, a bad pack is dropped.
+    #[test]
+    fn icon_theme_choice_and_pack_roundtrip() {
+        let s = Settings { icon_theme: super::IconThemePref::Freedesktop, icon_theme_pack: "Papirus".into(), ..Default::default() };
+        let back: Settings = toml::from_str(&toml::to_string_pretty(&s).unwrap()).unwrap();
+        assert_eq!(back.icon_theme, super::IconThemePref::Freedesktop);
+        assert_eq!(back.icon_theme_pack, "Papirus");
+        let modern: Settings = toml::from_str("icon_theme = \"freedesktop\"\nicon_theme_pack = \"Adwaita\"\n").unwrap();
+        assert_eq!(modern.icon_theme, super::IconThemePref::Freedesktop);
+        assert_eq!(modern.icon_theme_pack, "Adwaita");
+        let bad = Settings::parse_lenient("icon_theme = \"nope\"\nicon_theme_pack = 7\n").unwrap();
+        assert_eq!(bad.icon_theme, super::IconThemePref::Legacy, "an unknown older value stays inert");
+        assert!(bad.icon_theme_pack.is_empty(), "a non-string pack is ignored");
+    }
+
+    /// The second panes of the session survive the settings file, and a file from before them has none.
+    #[test]
+    fn the_sessions_second_panes_survive_the_file() {
+        use super::SessionPane;
+        let panes = vec![SessionPane { tab: 0, location: "D:\\Yedek".into(), active: true }, SessionPane { tab: 2, location: String::new(), active: false }];
+        let s = Settings { session_tabs: vec!["C:\\".into(), "E:\\".into(), "F:\\".into()], session_panes: panes.clone(), ..Default::default() };
+        let back: Settings = toml::from_str(&toml::to_string_pretty(&s).unwrap()).unwrap();
+        assert_eq!(back.session_panes, panes);
+        assert_eq!(back.session_tabs.len(), 3);
+        let old: Settings = toml::from_str("session_tabs = [\"C:\\\\\"]").unwrap();
+        assert!(old.session_panes.is_empty());
+        // an entry that names only its tab reads with the rest at their defaults
+        let part: Settings = toml::from_str("[[session_panes]]\ntab = 1").unwrap();
+        assert_eq!(part.session_panes, [SessionPane { tab: 1, location: String::new(), active: false }]);
+    }
+
+    #[test]
+    fn the_preview_position_leaves_no_key_until_it_is_asked_for() {
+        use rf_core::previewpane::{BOTTOM_DEFAULT_H, PreviewPos};
+        let d = Settings::default();
+        assert_eq!((d.preview_position, d.preview_height, d.preview_picture_height), (PreviewPos::Right, BOTTOM_DEFAULT_H, None));
+        let text = toml::to_string_pretty(&d).unwrap();
+        assert!(!text.contains("preview_position") && !text.contains("preview_height") && !text.contains("preview_picture_height"), "default settings must not gain keys");
+        let resized = Settings { preview_picture_height: Some(380.), ..Default::default() };
+        let back: Settings = toml::from_str(&toml::to_string_pretty(&resized).unwrap()).unwrap();
+        assert_eq!(back.preview_picture_height, Some(380.));
+        let bottom = Settings { preview_position: PreviewPos::Bottom, preview_height: 260., ..Default::default() };
+        let text = toml::to_string_pretty(&bottom).unwrap();
+        assert!(text.contains("preview_position = \"bottom\"") && text.contains("preview_height = 260.0"), "{text}");
+        let back: Settings = toml::from_str(&text).unwrap();
+        assert_eq!((back.preview_position, back.preview_height), (PreviewPos::Bottom, 260.));
+        // an unknown word does not break the file
+        let odd: Settings = toml::from_str("preview_position = \"left\"
+show_hidden = true").unwrap();
+        assert_eq!(odd.preview_position, PreviewPos::Right);
+        assert!(odd.show_hidden);
+    }
+
+    /// A click on a sidebar section's heading folds it, a second click opens it; the other sections stay as they were, and the
+    /// state survives the settings file. A file from before folding has every section open and gains no key until one is folded.
+    #[test]
+    fn a_sidebar_section_folds_and_opens_again_and_is_kept() {
+        let mut s = Settings::default();
+        assert!(!s.sidebar_section_folded("drives"), "every section starts open");
+        assert!(!toml::to_string_pretty(&s).unwrap().contains("sidebar_folded"), "default settings must not gain keys");
+        s.toggle_sidebar_section("drives");
+        s.toggle_sidebar_section("tags");
+        assert!(s.sidebar_section_folded("drives") && s.sidebar_section_folded("tags"));
+        assert!(!s.sidebar_section_folded("pinned"), "folding one section leaves the others open");
+        let back: Settings = toml::from_str(&toml::to_string_pretty(&s).unwrap()).unwrap();
+        assert!(back.sidebar_section_folded("drives") && back.sidebar_section_folded("tags"), "kept across a restart");
+        s.toggle_sidebar_section("drives");
+        assert!(!s.sidebar_section_folded("drives"), "a second click opens it again");
+        assert_eq!(s.sidebar_folded, ["tags"], "opened, it leaves nothing behind");
+        let old: Settings = toml::from_str("sidebar_hidden = [\"network\"]").unwrap();
+        assert!(old.sidebar_folded.is_empty());
+    }
+
+    #[test]
+    fn menu_prefs_default_to_true() {
+        use crate::settings::MenuPrefs;
+        let prefs = MenuPrefs::default();
+        assert!(prefs.open, "Open should be visible by default");
+        assert!(prefs.properties, "Properties should be visible by default");
+        assert!(prefs.refresh, "Refresh should be visible by default");
+        assert!(prefs.show_hidden, "Show hidden items should be visible by default");
+        // issue 5203: a settings file from before these switches shows the rows as it did
+        let old: MenuPrefs = toml::from_str("refresh = false").unwrap();
+        assert!(!old.refresh && old.layout && old.sort && old.group_by && old.disk_usage && old.rustytree && old.copy_name);
+        assert!(!prefs.open_in_background_tab, "Open in new tab in background is off by default: \"Open in new tab\" stays a side button");
+    }
+
+    #[test]
+    fn a_double_click_on_a_tab_does_not_close_it_until_asked() {
+        assert!(!Settings::default().double_click_closes_tab, "issue 2906: off by default, a double click is easy to make by accident");
+        // a settings file written before the switch existed reads as off
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!old.double_click_closes_tab);
+    }
+
+    #[test]
+    fn archives_open_here_unless_the_user_chose_otherwise() {
+        assert_eq!(Settings::default().archives_open_in, ArchiveOpen::Here, "a settings file written before the other pane existed opens archives as it did");
+        // every choice survives the file, and the new one reads back from a name an older build never wrote
+        for (json, choice) in [
+            ("\"here\"", ArchiveOpen::Here),
+            ("\"new_tab\"", ArchiveOpen::NewTab),
+            ("\"new_window\"", ArchiveOpen::NewWindow),
+            ("\"other_pane\"", ArchiveOpen::OtherPane),
+        ] {
+            assert_eq!(serde_json::from_str::<ArchiveOpen>(json).unwrap(), choice);
+            assert_eq!(serde_json::to_string(&choice).unwrap(), json);
+        }
+    }
+}
+
+/// Arguments typed as one text, as the list a program gets (the toolbar commands' reading). An empty list for a text Windows cannot read.
+pub(crate) fn argument_list(text: &str) -> Vec<String> {
+    match crate::program_launch::split_arguments(text) {
+        Ok(args) => args.into_iter().map(|arg| arg.to_string_lossy().into_owned()).collect(),
+        Err(e) => {
+            log::warn!("arguments {text:?}: {e:#}");
+            Vec::new()
+        }
+    }
+}
+
+#[cfg(test)]
+mod lenient_tests {
+    use super::{DEFAULT_EXPLORER_SIDEBAR_WIDTH, DEFAULT_SIDEBAR_WIDTH, Settings};
+
+    #[test]
+    fn popup_material_defaults_to_automatic_and_parses_saved_choices() {
+        use super::MenuMaterial;
+        assert_eq!(Settings::parse_lenient("").unwrap().menu_material, MenuMaterial::Automatic);
+        for (stored, expected) in [
+            ("auto", MenuMaterial::Automatic),
+            ("automatic", MenuMaterial::Automatic),
+            ("mica", MenuMaterial::Mica),
+            ("micaalt", MenuMaterial::MicaAlt),
+            ("acrylic", MenuMaterial::Acrylic),
+            ("solid", MenuMaterial::Solid),
+            ("glass", MenuMaterial::Glass),
+        ] {
+            assert_eq!(Settings::parse_lenient(&format!("menu_material = \"{stored}\"")).unwrap().menu_material, expected);
+        }
+    }
+
+    #[test]
+    fn popup_material_automatic_preserves_host_and_explorer_appearance() {
+        use super::MenuMaterial::{Automatic, Glass, Mica, Solid};
+        use rf_ui::look::Popup;
+        let resolve = |choice, owner, explorer, materials, glass| super::popup_material(choice).resolve(owner, explorer, materials, glass);
+        assert_eq!(resolve(Automatic, false, false, true, true), Popup::Acrylic);
+        assert_eq!(resolve(Automatic, true, false, true, true), Popup::Glass);
+        assert_eq!(resolve(Automatic, true, true, true, true), Popup::Card);
+        assert_eq!(resolve(Automatic, false, true, false, true), Popup::Card);
+        assert_eq!(resolve(Automatic, false, false, false, true), Popup::Plain);
+        assert_eq!(resolve(Mica, true, true, true, true), Popup::Mica);
+        assert_eq!(resolve(Mica, true, true, false, true), Popup::Card);
+        assert_eq!(resolve(Solid, true, false, true, true), Popup::Card);
+        assert_eq!(resolve(Glass, false, true, true, true), Popup::Glass);
+        assert_eq!(resolve(Glass, false, true, false, true), Popup::Glass);
+        assert_eq!(resolve(Glass, true, false, false, false), Popup::Card);
+    }
+
+    #[test]
+    fn windows_file_explorer_theme_defaults_off_and_round_trips() {
+        assert!(!Settings::default().windows_file_explorer_theme);
+        assert_eq!(Settings::default().sidebar_width, DEFAULT_SIDEBAR_WIDTH);
+        assert_eq!(Settings::default().explorer_sidebar_width, None);
+        assert_eq!(Settings::default().sidebar_width_for_explorer_look(), DEFAULT_EXPLORER_SIDEBAR_WIDTH);
+        assert_eq!(
+            Settings { sidebar_width: 420., ..Default::default() }.sidebar_width_for_explorer_look(),
+            420.
+        );
+        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().windows_file_explorer_theme, "older settings files omit the new option");
+
+        let enabled = Settings { windows_file_explorer_theme: true, explorer_sidebar_width: Some(410.), ..Default::default() };
+        let text = toml::to_string_pretty(&enabled).unwrap();
+        assert!(text.contains("windows_file_explorer_theme = true"));
+        let back = Settings::parse_lenient(&text).unwrap();
+        assert!(back.windows_file_explorer_theme);
+        assert_eq!(back.explorer_sidebar_width, Some(410.));
+        assert_eq!(back.sidebar_width_for_explorer_look(), 410.);
+    }
+
+    #[test]
+    fn user_folders_section_defaults_off_and_round_trips() {
+        assert!(!Settings::default().sidebar_user_folders);
+        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().sidebar_user_folders, "older settings files omit the new option");
+        let on = Settings { sidebar_user_folders: true, ..Default::default() };
+        let text = toml::to_string_pretty(&on).unwrap();
+        assert!(text.contains("sidebar_user_folders = true"));
+        let back = Settings::parse_lenient(&text).unwrap();
+        assert!(back.sidebar_user_folders);
+        // the section is a switch of its own: the pins are not touched
+        assert_eq!(back.pinned, Settings::default().pinned);
+    }
+
+    #[test]
+    fn folder_groups_default_off_and_round_trip_beside_the_pins() {
+        let s = Settings::parse_lenient("theme = \"dark\"\npinned = ['C:\\Work']\n").unwrap();
+        assert!(!s.sidebar_groups_on && s.sidebar_groups.is_empty(), "older settings files have no groups");
+        let groups = vec![
+            super::SidebarGroup { name: "Projects".into(), folders: vec![r"D:\Projects\website".into(), r"D:\Projects\app".into()], folded: false },
+            super::SidebarGroup { name: "Work".into(), folders: vec![r"C:\Work\clients".into()], folded: true },
+        ];
+        let on = Settings { sidebar_groups_on: true, sidebar_groups: groups.clone(), pinned: s.pinned.clone(), ..Default::default() };
+        let back = Settings::parse_lenient(&toml::to_string_pretty(&on).unwrap()).unwrap();
+        assert!(back.sidebar_groups_on);
+        assert_eq!(back.sidebar_groups, groups);
+        assert_eq!(back.pinned, Some(vec![std::path::PathBuf::from(r"C:\Work")]), "the pins are a list of their own");
+    }
+
+    #[test]
+    fn unknown_values_fall_back_per_field() {
+        let s = Settings::parse_lenient("theme = \"mor\"
+show_hidden = true
+sidebar_width = \"geniş\"
+yeni_alan = 3").unwrap();
+        assert!(s.show_hidden, "valid fields survive");
+        assert_eq!(s.sidebar_width, Settings::default().sidebar_width);
+        assert!(Settings::parse_lenient("[[[bozuk").is_err(), "syntax errors still fail");
+    }
+
+    #[test]
+    fn glass_backdrop_round_trips() {
+        use super::BackdropPref;
+        let s = Settings { backdrop: BackdropPref::Glass, ..Default::default() };
+        let text = toml::to_string_pretty(&s).unwrap();
+        assert!(text.contains("backdrop = \"glass\""), "serialized as \"glass\": {text}");
+        let back: Settings = toml::from_str(&text).unwrap();
+        assert_eq!(back.backdrop, BackdropPref::Glass);
+        // through the loader the app uses
+        assert_eq!(Settings::parse_lenient(&text).unwrap().backdrop, BackdropPref::Glass);
+        // the default stays Mica
+        assert_eq!(Settings::default().backdrop, BackdropPref::Mica);
+    }
+
+    #[test]
+    fn hyperglass_defaults_match_the_engine_and_the_shipped_look() {
+        let d = Settings::default();
+        let engine = rf_win::glass::LookParams::DEFAULT;
+        assert_eq!(d.hyperglass_look(), engine, "the settings default is the engine's default");
+        assert_eq!(super::HG_DEFAULT.map(f32::from)[..4], [engine.frost, engine.tint, engine.refraction, engine.saturation]);
+        assert_eq!(d.hg_surface, 50);
+        assert_eq!(super::hg_surface(), 50, "the palette's atomic starts at the default as well");
+    }
+
+    #[test]
+    fn hyperglass_values_round_trip() {
+        let s = Settings { hg_frost: 0, hg_tint: 100, hg_refraction: 13, hg_flat_maximized: true, hg_saturation: 77, hg_surface: 5, ..Default::default() };
+        let text = toml::to_string_pretty(&s).unwrap();
+        let back = Settings::parse_lenient(&text).unwrap();
+        assert_eq!((back.hg_frost, back.hg_tint, back.hg_refraction, back.hg_saturation, back.hg_surface), (0, 100, 13, 77, 5));
+        assert!(back.hg_flat_maximized);
+        // an old file has none of them: every one is the default
+        let old = Settings::parse_lenient("theme = \"dark\"
+").unwrap();
+        assert_eq!(super::HG_DEFAULT, [old.hg_frost, old.hg_tint, old.hg_refraction, old.hg_saturation, old.hg_surface]);
+        assert!(!old.hg_flat_maximized);
+    }
+
+    #[test]
+    fn a_bad_hyperglass_value_costs_only_that_field() {
+        // a negative number, a word, a float and a number too big for the field: each falls back alone, the neighbours and the other
+        // settings survive
+        let s = Settings::parse_lenient(
+            "hg_frost = -3
+hg_tint = \"cok\"
+hg_refraction = 12.5
+hg_saturation = 9999
+hg_surface = 80
+show_hidden = true
+",
+        )
+        .unwrap();
+        assert_eq!(s.hg_frost, super::HG_DEFAULT[0]);
+        assert_eq!(s.hg_tint, super::HG_DEFAULT[1]);
+        assert_eq!(s.hg_refraction, super::HG_DEFAULT[2]);
+        assert_eq!(s.hg_saturation, super::HG_DEFAULT[3]);
+        assert_eq!(s.hg_surface, 80, "the good value next to the bad ones is kept");
+        assert!(s.show_hidden);
+    }
+
+    #[test]
+    fn a_hyperglass_value_above_100_is_cut_when_used() {
+        let s = Settings::parse_lenient("hg_frost = 200
+hg_tint = 101
+").unwrap();
+        assert_eq!((s.hg_frost, s.hg_tint), (200, 101), "the file's number is kept as it is");
+        let look = s.hyperglass_look();
+        assert_eq!((look.frost, look.tint), (100.0, 100.0));
+    }
+
+    #[test]
+    fn resetting_hyperglass_leaves_the_rest_alone() {
+        let mut s = Settings { hg_frost: 1, hg_tint: 2, hg_refraction: 3, hg_saturation: 4, hg_surface: 5, show_hidden: true, ..Default::default() };
+        s.reset_hyperglass();
+        assert_eq!(super::HG_DEFAULT, [s.hg_frost, s.hg_tint, s.hg_refraction, s.hg_saturation, s.hg_surface]);
+        assert!(s.show_hidden);
+    }
+
+    #[test]
+    fn unknown_backdrop_value_costs_only_that_field() {
+        // what a version without Glass meets after the user picked it and went back: the value
+        // is dropped (Mica), every other setting of the file survives
+        use super::BackdropPref;
+        let s = Settings::parse_lenient("backdrop = \"cam\"
+show_hidden = true
+theme = \"dark\"
+").unwrap();
+        assert_eq!(s.backdrop, BackdropPref::Mica);
+        assert!(s.show_hidden);
+        assert_eq!(s.theme, super::ThemePref::Dark);
+    }
+
+    #[test]
+    fn placeholder_icons_applies_by_item_kind() {
+        use super::PlaceholderIconsPref as P;
+        assert!(!P::Off.applies(true) && !P::Off.applies(false));
+        assert!(P::Folders.applies(true) && !P::Folders.applies(false));
+        assert!(!P::Files.applies(true) && P::Files.applies(false));
+        assert!(P::All.applies(true) && P::All.applies(false));
+        for pref in [P::Off, P::Folders, P::Files, P::All] {
+            assert_eq!(P::from_u8(pref.as_u8()), pref);
+        }
+        assert_eq!(P::from_u8(99), P::Off);
+    }
+
+    #[test]
+    fn placeholder_icons_round_trip_and_legacy_booleans() {
+        use super::PlaceholderIconsPref as P;
+        // legacy booleans still load and save as booleans
+        assert_eq!(Settings::parse_lenient("windows_placeholder_icons = false\n").unwrap().windows_placeholder_icons, P::Off);
+        assert_eq!(Settings::parse_lenient("windows_placeholder_icons = true\n").unwrap().windows_placeholder_icons, P::All);
+        assert!(toml::to_string_pretty(&Settings { windows_placeholder_icons: P::Off, ..Default::default() }).unwrap().contains("windows_placeholder_icons = false"));
+        assert!(toml::to_string_pretty(&Settings { windows_placeholder_icons: P::All, ..Default::default() }).unwrap().contains("windows_placeholder_icons = true"));
+        // string modes round-trip cleanly
+        for (pref, expected) in [(P::Folders, "windows_placeholder_icons = \"folders\""), (P::Files, "windows_placeholder_icons = \"files\"")] {
+            let text = toml::to_string_pretty(&Settings { windows_placeholder_icons: pref, ..Default::default() }).unwrap();
+            assert!(text.contains(expected), "{text}");
+            assert_eq!(Settings::parse_lenient(&text).unwrap().windows_placeholder_icons, pref);
+        }
+        assert_eq!(Settings::parse_lenient("windows_placeholder_icons = \"off\"\n").unwrap().windows_placeholder_icons, P::Off);
+        assert_eq!(Settings::parse_lenient("windows_placeholder_icons = \"all\"\n").unwrap().windows_placeholder_icons, P::All);
+        // unknown value falls back to Off without losing neighbouring fields
+        let bad = Settings::parse_lenient("windows_placeholder_icons = \"bogus\"\nshow_hidden = true\n").unwrap();
+        assert_eq!(bad.windows_placeholder_icons, P::Off);
+        assert!(bad.show_hidden);
+        // preview pane override defaults to following windows_placeholder_icons and leaves no key until set
+        let legacy_on = Settings::parse_lenient("windows_placeholder_icons = true\n").unwrap();
+        assert_eq!(legacy_on.windows_preview_icons, None);
+        assert_eq!(legacy_on.effective_windows_preview_icons(), P::All);
+        assert!(!toml::to_string_pretty(&legacy_on).unwrap().contains("windows_preview_icons"));
+        let split = Settings { windows_placeholder_icons: P::Folders, windows_preview_icons: Some(P::Off), ..Default::default() };
+        assert_eq!(split.effective_windows_preview_icons(), P::Off);
+        let split_text = toml::to_string_pretty(&split).unwrap();
+        assert!(split_text.contains("windows_preview_icons = false"), "{split_text}");
+        let split_back = Settings::parse_lenient(&split_text).unwrap();
+        assert_eq!((split_back.windows_placeholder_icons, split_back.windows_preview_icons), (P::Folders, Some(P::Off)));
+    }
+
+    #[test]
+    fn statusbar_media_duration_defaults_off_and_round_trips() {
+        assert!(!Settings::default().statusbar_media_duration);
+
+        let empty: Settings = toml::from_str("").unwrap();
+        assert!(!empty.statusbar_media_duration);
+
+        let legacy = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
+        assert!(!legacy.statusbar_media_duration);
+
+        let on = Settings { statusbar_media_duration: true, ..Default::default() };
+        let text = toml::to_string_pretty(&on).unwrap();
+        let back: Settings = toml::from_str(&text).unwrap();
+        assert!(back.statusbar_media_duration);
+        let lenient_back = Settings::parse_lenient(&text).unwrap();
+        assert!(lenient_back.statusbar_media_duration);
+    }
+
+    #[test]
+    fn folder_animations_defaults_off_and_round_trips_all_modes() {
+        use super::FolderAnimPref;
+
+        assert_eq!(Settings::default().folder_animations, FolderAnimPref::Off);
+        assert_eq!(toml::from_str::<Settings>("").unwrap().folder_animations, FolderAnimPref::Off);
+
+        for mode in [
+            FolderAnimPref::Off,
+            FolderAnimPref::Auto,
+            FolderAnimPref::BottomToTop,
+            FolderAnimPref::TopToBottom,
+            FolderAnimPref::RightToLeft,
+            FolderAnimPref::LeftToRight,
+        ] {
+            let s = Settings { folder_animations: mode, ..Default::default() };
+            let text = toml::to_string_pretty(&s).unwrap();
+            assert_eq!(toml::from_str::<Settings>(&text).unwrap().folder_animations, mode);
+            assert_eq!(Settings::parse_lenient(&text).unwrap().folder_animations, mode);
+            assert_eq!(FolderAnimPref::from_u8(mode.to_u8()), mode);
+        }
+    }
+
+    #[test]
+    fn folder_transitions_keep_their_speed_until_another_is_chosen() {
+        // a file written before the setting: as they always ran
+        assert_eq!(toml::from_str::<Settings>("folder_animations = \"auto\"").unwrap().folder_animation_speed, 100);
+        let s = Settings { folder_animation_speed: 50, ..Default::default() };
+        let text = toml::to_string_pretty(&s).unwrap();
+        assert_eq!(toml::from_str::<Settings>(&text).unwrap().folder_animation_speed, 50);
+        assert_eq!(Settings::parse_lenient(&text).unwrap().folder_animation_speed, 50);
+    }
+}
+
+/// Starts or stops the name index when the setting changes. The first start waits a few seconds
+/// so it never competes with opening the window.
+fn sync_name_index(on: bool, excluded: &[String], let_in: &[String], hard_drives: bool, drives: &[String], clouds: &[String]) {
+    use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+    // DirectLook reads these settings too, and so does a one-shot window beside another copy: the index is WRFE's (a second
+    // indexer would walk every drive again and write the same index files)
+    if crate::background::side_process() || crate::background::one_shot() {
+        return;
+    }
+    // 0 = not decided yet, 1 = off, 2 = on
+    static STATE: AtomicU8 = AtomicU8::new(0);
+    static EXCLUDED: parking_lot::Mutex<Option<Vec<String>>> = parking_lot::Mutex::new(None);
+    static HARD_DRIVES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    static DRIVES: parking_lot::Mutex<Option<Vec<String>>> = parking_lot::Mutex::new(None);
+    static CLOUDS: parking_lot::Mutex<Option<Vec<String>>> = parking_lot::Mutex::new(None);
+    static LET_IN: parking_lot::Mutex<Option<Vec<String>>> = parking_lot::Mutex::new(None);
+    let list_changed = {
+        let mut e = EXCLUDED.lock();
+        let excluded_changed = e.as_deref() != Some(excluded);
+        let mut c = CLOUDS.lock();
+        let clouds_changed = c.as_deref() != Some(clouds);
+        if clouds_changed {
+            *c = Some(clouds.to_vec());
+        }
+        // the cloud folders not picked for the index are left out of their drive's walk like
+        // folders the user excluded (the walk does enter cloud folders, issue 885); the skip
+        // list is rebuilt only when one of its two sources changed
+        if excluded_changed || clouds_changed {
+            let picked: Vec<String> = clouds.iter().map(|s| s.trim_end_matches('\\').to_lowercase()).collect();
+            let mut skip: Vec<std::path::PathBuf> = excluded.iter().map(std::path::PathBuf::from).collect();
+            for r in rf_win::syncroots::list() {
+                let p = r.path.to_string_lossy().trim_end_matches('\\').to_lowercase();
+                if !picked.iter().any(|k| *k == p) {
+                    skip.push(r.path.clone());
+                }
+            }
+            rf_win::nameindex::set_excluded(&skip);
+        }
+        if excluded_changed {
+            *e = Some(excluded.to_vec());
+        }
+        // (hard drives in or out: another set of roots, started anew like a changed list)
+        let mut changed = HARD_DRIVES.swap(hard_drives, Ordering::Relaxed) != hard_drives || excluded_changed || clouds_changed;
+        let mut d = DRIVES.lock();
+        if d.as_deref() != Some(drives) {
+            *d = Some(drives.to_vec());
+            // a letter taken in or out is another set of roots, started anew like a changed list
+            changed = true;
+        }
+        let mut l = LET_IN.lock();
+        if l.as_deref() != Some(let_in) {
+            rf_win::nameindex::set_let_in(let_in);
+            *l = Some(let_in.to_vec());
+            changed = true;
+        }
+        changed
+    };
+    let want = if on { 2 } else { 1 };
+    let was = STATE.swap(want, Ordering::Relaxed);
+    // a changed exclusion list rebuilds a running index (the fresh walk leaves the folders out); so do hard drives taken in or out
+    if was == want && !(on && list_changed && was != 0) {
+        return;
+    }
+    // One change at a time, and only the newest: two switches in a row started two sets of indexes beside each other, and nothing
+    // ever stopped the first.
+    static NEWEST: AtomicU64 = AtomicU64::new(0);
+    static TURN: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+    let mine = NEWEST.fetch_add(1, Ordering::Relaxed) + 1;
+    if !on {
+        std::thread::spawn(move || {
+            let _turn = TURN.lock();
+            if NEWEST.load(Ordering::Relaxed) == mine {
+                rf_win::indexer::stop();
+            }
+        });
+        return;
+    }
+    let delay = if was == 0 { 5 } else { 0 };
+    // what the user chose to leave out or in: the saved indexes made with other choices are made again (issue 1230)
+    let choices: Vec<String> = excluded.iter().chain(clouds).chain(let_in).cloned().collect();
+    let drives = drives.to_vec();
+    let clouds = clouds.to_vec();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(delay));
+        let turn = TURN.lock();
+        if NEWEST.load(Ordering::Relaxed) != mine {
+            return;
+        }
+        // extra instances (tests, the speed test's) leave it to the main one
+        // (WRFE_INDEX=1 indexes there too, for testing)
+        let extra = (std::env::var_os("WRFE_MULTI_INSTANCE").is_some() || std::env::var_os("WRFE_INSTANCE").is_some()) && std::env::var_os("WRFE_INDEX").is_none();
+        if STATE.load(Ordering::Relaxed) != 2 || std::env::var_os("WRFE_NO_INDEX").is_some() || extra {
+            return;
+        }
+        // a copy with its own settings folder (tests, portable) keeps its index there too
+        let dir = match std::env::var_os("WRFE_CONFIG_DIR").map(std::path::PathBuf::from).or_else(rf_win::portable::data_dir) {
+            Some(cfg) => cfg.join("index"),
+            None => std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, std::path::PathBuf::from).join("WRFE").join("index"),
+        };
+        rf_win::indexer::forget_made_otherwise(&dir, &choices);
+        // WRFE_INDEX_ROOTS="E:\;F:\" picks the roots (testing)
+        let roots = || match std::env::var("WRFE_INDEX_ROOTS") {
+            Ok(v) => v.split(';').filter(|s| !s.is_empty()).map(std::path::PathBuf::from).collect(),
+            // the drives picked one by one (empty: the automatic set — every local fixed
+            // NTFS/ReFS drive, plus hard drives per the setting; network drives only when
+            // picked) and the cloud folders picked on top (issue 885)
+            Err(_) => {
+                let mut roots = if drives.is_empty() { rf_win::indexer::local_roots(HARD_DRIVES.load(Ordering::Relaxed)) } else { rf_win::indexer::roots_for_letters(&drives) };
+                roots.extend(clouds.iter().map(std::path::PathBuf::from));
+                roots
+            }
+        };
+        // (before the drives are listed: one plugged in meanwhile is seen below)
+        let mut present = rf_win::drives::drive_mask();
+        rf_win::indexer::start(roots(), dir.clone());
+        drop(turn);
+        if !cfg!(windows) {
+            return;
+        }
+        // A drive plugged in later is indexed too: the roots were looked up only here, so an external disk that was away at the
+        // start stayed out of the index until the next start.
+        let mut waiting = 0u32;
+        while NEWEST.load(Ordering::Relaxed) == mine {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            let now = rf_win::drives::drive_mask();
+            waiting = letters_waited_for(waiting, present, now);
+            present = now;
+            // (the letter comes before the disk can be read, and long before it when the disk is locked by BitLocker)
+            let ready: Vec<char> = rf_win::drives::letters_of_mask(waiting).into_iter().filter(|l| std::path::Path::new(&format!("{l}:\\")).exists()).collect();
+            if ready.is_empty() {
+                continue;
+            }
+            waiting &= !rf_win::drives::mask_of_letters(&ready.iter().map(char::to_string).collect::<Vec<_>>());
+            let _turn = TURN.lock();
+            if NEWEST.load(Ordering::Relaxed) == mine {
+                rf_win::indexer::drives_arrived(&ready, roots(), &dir);
+            }
+        }
+    });
+}
+
+/// The drive letters still waited for, as a mask: those of `waiting` and those that came between two looks at the drives, without
+/// the ones that are gone again.
+fn letters_waited_for(waiting: u32, before: u32, now: u32) -> u32 {
+    (waiting | !before) & now
+}
+
+#[cfg(test)]
+mod index_drive_tests {
+    use super::letters_waited_for;
+
+    #[test]
+    fn a_drive_plugged_in_later_is_waited_for_until_it_is_read_or_gone() {
+        const C: u32 = 1 << 2;
+        const E: u32 = 1 << 4;
+        assert_eq!(letters_waited_for(0, C, C), 0, "nothing was plugged in");
+        assert_eq!(letters_waited_for(0, C, C | E), E, "E: was plugged in");
+        assert_eq!(letters_waited_for(E, C | E, C | E), E, "E: cannot be read yet");
+        assert_eq!(letters_waited_for(E, C | E, C), 0, "E: is gone again");
+        assert_eq!(letters_waited_for(0, C | E, C), 0, "a drive that leaves is not waited for");
+    }
+}
+
+#[cfg(test)]
+mod dock_tests {
+    use super::Settings;
+
+    /// It changes what Tab does in a split tab: off until the user turns it on.
+    #[test]
+    fn tab_switches_panes_defaults_off_and_round_trips() {
+        assert!(!Settings::default().tab_switches_panes);
+        let custom = Settings { tab_switches_panes: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().tab_switches_panes);
+    }
+
+    /// The round of Tab over the tab bar, the tree and the panes changes what Tab does: off until the user turns it on.
+    #[test]
+    fn tab_focus_cycle_defaults_off_and_round_trips() {
+        assert!(!Settings::default().tab_focus_cycle);
+        let older = Settings::parse_lenient("theme = \"dark\"
+").unwrap();
+        assert!(!older.tab_focus_cycle);
+        let custom = Settings { tab_focus_cycle: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().tab_focus_cycle);
+    }
+
+    #[test]
+    fn backspace_defaults_to_history_and_parent_mode_round_trips() {
+        assert!(!Settings::default().backspace_to_parent);
+        let older = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
+        assert!(!older.backspace_to_parent);
+
+        let custom = Settings { backspace_to_parent: true, ..Default::default() };
+        let text = toml::to_string_pretty(&custom).unwrap();
+        assert!(Settings::parse_lenient(&text).unwrap().backspace_to_parent);
+    }
+
+    /// Opening Home instead of This PC is the default (also for a settings file written before the switch existed), and a user
+    /// who turned it off keeps This PC.
+    #[test]
+    fn this_pc_opens_home_defaults_on_and_round_trips() {
+        assert!(Settings::default().this_pc_opens_home);
+        let older = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
+        assert!(older.this_pc_opens_home);
+        let custom = Settings { this_pc_opens_home: false, ..Default::default() };
+        assert!(!Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().this_pc_opens_home);
+    }
+
+    /// The status bar is the active pane's alone until the user asks for both.
+    #[test]
+    fn dual_pane_status_defaults_off_and_round_trips() {
+        assert!(!Settings::default().dual_pane_status);
+        let custom = Settings { dual_pane_status: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().dual_pane_status);
+    }
+
+    /// The shared address bar is there until the user takes it away.
+    #[test]
+    fn dual_pane_own_address_defaults_off_and_round_trips() {
+        assert!(!Settings::default().dual_pane_own_address);
+        let custom = Settings { dual_pane_own_address: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().dual_pane_own_address);
+    }
+
+    /// The shared command bar is there until the user takes it away.
+    #[test]
+    fn dual_pane_own_toolbar_defaults_off_and_round_trips() {
+        assert!(!Settings::default().dual_pane_own_toolbar);
+        let custom = Settings { dual_pane_own_toolbar: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().dual_pane_own_toolbar);
+    }
+
+    /// The panes' own Back and Up buttons are a new way of the strip: off until the user turns them on, and kept once on.
+    #[test]
+    fn pane_nav_buttons_default_off_and_round_trip() {
+        assert!(!Settings::default().pane_nav_buttons);
+        let older = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
+        assert!(!older.pane_nav_buttons);
+        let custom = Settings { pane_nav_buttons: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().pane_nav_buttons);
+    }
+
+    /// The ".." row is a new way of the list: off until the user turns it on, and kept once on.
+    #[test]
+    fn parent_row_defaults_off_and_round_trips() {
+        assert!(!Settings::default().parent_row);
+        let older = Settings::parse_lenient("theme = \"dark\"
+").unwrap();
+        assert!(!older.parent_row);
+        let custom = Settings { parent_row: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().parent_row);
+    }
+
+    #[test]
+    fn ctrl_number_tab_settings_default_on_and_round_trip() {
+        let d = Settings::default();
+        assert!(d.ctrl_number_tabs);
+        assert!(d.ctrl_9_last_tab);
+
+        let older = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
+        assert!(older.ctrl_number_tabs);
+        assert!(older.ctrl_9_last_tab);
+
+        let custom = Settings { ctrl_number_tabs: false, ctrl_9_last_tab: false, ..Default::default() };
+        let text = toml::to_string_pretty(&custom).unwrap();
+        let parsed = Settings::parse_lenient(&text).unwrap();
+        assert!(!parsed.ctrl_number_tabs);
+        assert!(!parsed.ctrl_9_last_tab);
+    }
+
+    #[test]
+    fn reuse_window_on_launch_default_off_and_round_trips() {
+        assert!(!Settings::default().reuse_window_on_launch);
+        let older = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
+        assert!(!older.reuse_window_on_launch);
+        let custom = Settings { reuse_window_on_launch: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().reuse_window_on_launch);
+    }
+
+    /// The confirmations are off until the user turns them on, and kept once on.
+    #[test]
+    fn tc_confirm_ops_default_off_and_round_trips() {
+        assert!(!Settings::default().tc_confirm_ops);
+        let older = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
+        assert!(!older.tc_confirm_ops);
+        let custom = Settings { tc_confirm_ops: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().tc_confirm_ops);
+    }
+
+    #[test]
+    fn tc_arrows_unmark_default_off_and_round_trip() {
+        assert!(!Settings::default().tc_arrows_unmark);
+        assert!(!Settings::parse_lenient("tc_keys = true\n").unwrap().tc_arrows_unmark);
+        let custom = Settings { tc_arrows_unmark: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().tc_arrows_unmark);
+    }
+
+    #[test]
+    fn tc_keys_default_off_and_round_trip() {
+        assert!(!Settings::default().tc_keys);
+        let older = Settings::parse_lenient("theme = \"dark\"
+").unwrap();
+        assert!(!older.tc_keys);
+        let custom = Settings { tc_keys: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().tc_keys);
+    }
+
+    #[test]
+    fn vertical_tabs_default_off_and_round_trip() {
+        assert!(!Settings::default().vertical_tabs);
+        assert_eq!(Settings::default().vertical_tabs_width, 200.0);
+        assert!(!Settings::default().vertical_tabs_collapsed);
+        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().vertical_tabs);
+
+        let custom = Settings { vertical_tabs: true, vertical_tabs_width: 240.0, vertical_tabs_collapsed: true, ..Default::default() };
+        let text = toml::to_string_pretty(&custom).unwrap();
+        let parsed = Settings::parse_lenient(&text).unwrap();
+        assert!(parsed.vertical_tabs);
+        assert_eq!(parsed.vertical_tabs_width, 240.0);
+        assert!(parsed.vertical_tabs_collapsed);
+    }
+
+    /// The card under a dual-pane tab is a new way of the tab bar: off until the user turns it on, and kept once on.
+    #[test]
+    fn dual_pane_tab_card_defaults_off_and_round_trips() {
+        assert!(!Settings::default().dual_pane_tab_card);
+        let older = Settings::parse_lenient("theme = \"dark\"
+").unwrap();
+        assert!(!older.dual_pane_tab_card);
+        let custom = Settings { dual_pane_tab_card: true, ..Default::default() };
+        assert!(Settings::parse_lenient(&toml::to_string_pretty(&custom).unwrap()).unwrap().dual_pane_tab_card);
+    }
+
+    #[test]
+    fn glass_availability_only_depends_on_the_no_backdrop_override() {
+        assert!(super::glass_available_for(false));
+        assert!(!super::glass_available_for(true));
+    }
+
+    #[test]
+    fn hide_shortcut_extensions_defaults_off_and_round_trips() {
+        assert!(!Settings::default().hide_shortcut_extensions);
+        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().hide_shortcut_extensions);
+        let custom = Settings { hide_shortcut_extensions: true, ..Default::default() };
+        let text = toml::to_string_pretty(&custom).unwrap();
+        assert!(Settings::parse_lenient(&text).unwrap().hide_shortcut_extensions);
+    }
+
+    #[test]
+    fn middle_click_up_defaults_off_and_round_trips() {
+        assert!(!Settings::default().middle_click_up);
+        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().middle_click_up);
+        let custom = Settings { middle_click_up: true, ..Default::default() };
+        let text = toml::to_string_pretty(&custom).unwrap();
+        assert!(Settings::parse_lenient(&text).unwrap().middle_click_up);
+    }
+
+    #[test]
+    fn middle_drag_scroll_defaults_off_and_round_trips() {
+        assert!(!Settings::default().middle_drag_scroll);
+        assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().middle_drag_scroll);
+        let custom = Settings { middle_drag_scroll: true, ..Default::default() };
+        let text = toml::to_string_pretty(&custom).unwrap();
+        assert!(Settings::parse_lenient(&text).unwrap().middle_drag_scroll);
+    }
+
+    #[test]
+    fn the_click_for_the_convert_ring_is_the_wheel_until_a_key_is_chosen() {
+        use rf_settings::RingClick as R;
+        let click = |text: &str| Settings::parse_lenient(text).unwrap().menu.convert_ring_click;
+        assert_eq!(click("[menu]\nconvert_ring = true\n"), R::Wheel, "a file from before the choice");
+        let mut custom = Settings::default();
+        custom.menu.convert_ring_click = R::Ctrl;
+        assert_eq!(click(&toml::to_string_pretty(&custom).unwrap()), R::Ctrl);
+        // ctrl, shift, alt
+        let keys = [(false, false, false), (true, false, false), (false, true, false), (false, false, true), (true, true, false)];
+        let opens = |c: R| keys.map(|(ctrl, shift, alt)| c.is(ctrl, shift, alt));
+        assert_eq!(opens(R::Wheel), [true; 5], "as before, whatever is held");
+        assert_eq!(opens(R::Ctrl), [false, true, false, false, false]);
+        assert_eq!(opens(R::Shift), [false, false, true, false, false]);
+        assert_eq!(opens(R::Alt), [false, false, false, true, false]);
+    }
+}
+
+#[cfg(test)]
+mod hidden_recent_tests {
+    use super::HiddenRecent;
+
+    #[test]
+    fn a_removal_hides_the_same_path_until_it_is_used_again() {
+        let h = HiddenRecent { path: r"C:\a.txt".into(), used_ms: 100 };
+        assert!(h.hides(r"c:\A.TXT", 100), "paths compare without case");
+        assert!(h.hides(r"C:\a.txt", 90), "an older use is the one removed");
+        assert!(!h.hides(r"C:\a.txt", 110), "used again later: shown again");
+        assert!(!h.hides(r"C:\b.txt", 100), "another path");
+    }
+
+    /// Measurement for the perf review (finding 3): `cargo test -p rf-app --lib settings_parse_timing --release -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn settings_parse_timing() {
+        use super::Settings;
+        let good = toml::to_string_pretty(&Settings::default()).unwrap();
+        let keys = good.lines().filter(|l| l.contains(" = ")).count();
+        let t = std::time::Instant::now();
+        for _ in 0..20 {
+            Settings::parse_lenient(&good).unwrap();
+        }
+        let fast = t.elapsed() / 20;
+        // a duplicate-free bad key forces the old key-by-key loop
+        let bad = good.lines().map(|l| if l.starts_with("theme = ") { "theme = \"mor\"" } else { l }).collect::<Vec<_>>().join("\n");
+        let t = std::time::Instant::now();
+        for _ in 0..20 {
+            Settings::parse_lenient(&bad).unwrap();
+        }
+        let slow = t.elapsed() / 20;
+        let table: toml::Table = toml::from_str(&good).unwrap();
+        let t = std::time::Instant::now();
+        let whole_ok = <Settings as serde::Deserialize>::deserialize(toml::Value::Table(table.clone())).is_ok();
+        eprintln!("top-level keys {}, whole deserialize ok={whole_ok} in {:?}", table.len(), t.elapsed());
+        eprintln!("settings lines ~{keys}: whole-file parse {fast:?}, key-by-key parse {slow:?}");
+    }
+}
