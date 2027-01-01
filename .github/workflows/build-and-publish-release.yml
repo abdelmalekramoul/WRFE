@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           cargo check --release --locked -p gpui_renderer_d3d11
-          digest=$(find target -path '*gpui_renderer_d3d11-*' -name shaders.sha256 | head -n 1)
+          digest=$(find target -path '*gpui_renderer_d3d11*' -name shaders.sha256 | head -n 1)
           test -n "$digest"
           mkdir shaders
           cp "$(dirname "$digest")"/*.cso "$digest" shaders/
